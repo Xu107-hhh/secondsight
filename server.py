@@ -10,8 +10,18 @@ import uvicorn
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 
-API_KEY = os.environ.get("DASHSCOPE_API_KEY", "")
-UPSTREAM = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
+# 双后端：默认 DashScope（生产）；设 MS_TOKEN 时走魔搭 api-inference（免费过渡方案）
+# UPSTREAM_PROVIDER=ms 时按 MODEL_OVERRIDE 重写模型名（如 Qwen/Qwen3.5-27B，原生多模态）
+PROVIDER = os.environ.get("UPSTREAM_PROVIDER", "dashscope").strip().lower()
+if PROVIDER == "ms":
+    API_KEY = os.environ.get("MS_TOKEN", "")
+    UPSTREAM = "https://api-inference.modelscope.cn/v1/chat/completions"
+    MODEL_OVERRIDE = os.environ.get("MODEL_OVERRIDE", "Qwen/Qwen3.5-27B")
+else:
+    API_KEY = os.environ.get("DASHSCOPE_API_KEY", "")
+    UPSTREAM = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
+    MODEL_OVERRIDE = ""
+
 RATE_LIMIT_PER_HOUR = int(os.environ.get("RATE_LIMIT_PER_HOUR", "40"))
 MAX_TOKENS_CAP = 1024
 
@@ -47,6 +57,8 @@ async def llm(request: Request):
         body["max_tokens"] = min(int(body.get("max_tokens", MAX_TOKENS_CAP)), MAX_TOKENS_CAP)
     except (TypeError, ValueError):
         body["max_tokens"] = MAX_TOKENS_CAP
+    if MODEL_OVERRIDE:
+        body["model"] = MODEL_OVERRIDE
     async with httpx.AsyncClient(timeout=120) as client:
         upstream = await client.post(
             UPSTREAM,
