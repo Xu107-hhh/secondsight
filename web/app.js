@@ -23,14 +23,44 @@
     recording: false,
     camStream: null,
     recog: null,
+    busy: false,             // 一次提问进行中，防重复发送
   };
 
   const PLACEHOLDER = {
-    find: '点麦克风说话，或输入：我的降压药在哪？',
-    read: '拍一张药盒或单据，然后问：这个药怎么吃？',
-    buy: '拍一张辅具商品页，然后问：这个适合我妈吗？',
-    travel: '问一个出行问题：电动轮椅能带上高铁吗？',
+    find: '例：我的降压药在哪？',
+    read: '拍一张药盒，问：这个药怎么吃？',
+    buy: '拍辅具商品页，问：适合我妈吗？',
+    travel: '例：电动轮椅能上高铁吗？',
   };
+
+  // 单色描边图标（与页面印刷风一致；createElementNS 构建，不用 innerHTML）
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const FLOW_ICONS = {
+    find: [{ c: [11, 11, 7] }, { d: 'M21 21l-4.3-4.3' }],
+    read: [{ d: 'M12 6c-2-1.6-4.5-2-8-2v14c3.5 0 6 .4 8 2 2-1.6 4.5-2 8-2V4c-3.5 0-6 .4-8 2z' }, { d: 'M12 6v14' }],
+    buy: [{ c: [9.5, 20, 1.4] }, { c: [17, 20, 1.4] }, { d: 'M3 4h2.2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h7.6a1.5 1.5 0 0 0 1.5-1.2L20 8H6' }],
+    travel: [{ d: 'M6 6h12v8a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z' }, { d: 'M6 10h12' }, { d: 'M8.5 21l1.6-4M15.5 21l-1.6-4' }],
+  };
+  function svgIcon(parts, size) {
+    const s = document.createElementNS(SVGNS, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('width', size); s.setAttribute('height', size);
+    s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor');
+    s.setAttribute('stroke-width', '2'); s.setAttribute('stroke-linecap', 'round');
+    s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true');
+    for (const p of parts) {
+      if (p.c) {
+        const c = document.createElementNS(SVGNS, 'circle');
+        c.setAttribute('cx', p.c[0]); c.setAttribute('cy', p.c[1]); c.setAttribute('r', p.c[2]);
+        s.appendChild(c);
+      } else {
+        const e = document.createElementNS(SVGNS, 'path');
+        e.setAttribute('d', p.d);
+        s.appendChild(e);
+      }
+    }
+    return s;
+  }
 
   // ---------- 基础渲染 ----------
 
@@ -42,11 +72,11 @@
   }
 
   /**
-   * 渲染一条消息。
-   * opts: { image, evidence, tier, meta, preset, ragNote, bad }
+   * 渲染一条消息。全部用 DOM API 构建，textContent 落值，杜绝注入。
+   * opts: { image, evidence, tier, meta, preset, ragNote, bad, welcome, welcomeNote }
    */
   function addMsg(role, text, opts = {}) {
-    const wrap = el('div', `msg msg-${role}`);
+    const wrap = el('div', `msg msg-${role}${opts.welcome ? ' msg-welcome' : ''}`);
     if (opts.image) {
       const img = el('img');
       img.src = opts.image;
@@ -55,11 +85,33 @@
     }
     if (opts.preset) wrap.appendChild(el('span', 'badge-preset', '预置场景演示'));
     if (opts.tier) wrap.appendChild(el('span', `tier tier-${opts.tier}`, opts.tier));
-    if (text) wrap.appendChild(el('div', 'msg-text'));
-    if (text) wrap.lastChild.textContent = text;   // textContent 防注入
+    if (opts.welcome) {
+      // 欢迎卡：静态内容逐节点构建（结构样式在 .w-* 类中）
+      const eyebrow = el('div', 'w-eyebrow', '开始之前 · HOW TO USE');
+      const head = el('div', 'w-head');
+      head.append('拍一张照片，');
+      const em = document.createElement('em');
+      em.textContent = '一句话把事办完';
+      head.appendChild(em);
+      head.append('。');
+      const body = el('div', 'w-body', '找物——东西在哪 · 读物——药怎么吃 · 买对——辅具适不适合 · 出行——怎么带上车');
+      const note = el('div', 'w-note', opts.welcomeNote || '');
+      wrap.append(eyebrow, head, body, note);
+    } else if (text) {
+      const t = el('div', 'msg-text');
+      t.textContent = text;
+      wrap.appendChild(t);
+    }
     if (opts.ragNote) wrap.appendChild(el('div', 'rag-note', opts.ragNote));
-    if (opts.evidence) wrap.appendChild(el('div', 'msg-evidence', '依据：' + opts.evidence));
+    if (opts.evidence) wrap.appendChild(el('div', 'msg-evidence', opts.evidence));
     if (opts.meta) wrap.appendChild(el('div', `msg-meta${opts.bad ? ' bad' : ''}`, opts.meta));
+    // 重听：低视力用户可对任意 AI 回答重放朗读（真无障碍刚需，不是装饰）
+    if (role === 'ai' && text && !opts.welcome) {
+      const replay = el('button', 'msg-replay', '重听这条回答');
+      replay.setAttribute('aria-label', '重新朗读这条回答');
+      replay.addEventListener('click', () => speak(text));
+      wrap.appendChild(replay);
+    }
     els.log.appendChild(wrap);
     els.log.scrollIntoView({ block: 'end', behavior: 'smooth' });
     $('#main').scrollTop = $('#main').scrollHeight;
@@ -76,15 +128,12 @@
 
   function welcome() {
     const micLine = els.mic.disabled
-      ? '· 语音输入需要 Chrome/Edge，当前浏览器请直接打字'
-      : '· 点下面的麦克风开始说话，或直接打字';
-    addMsg('ai',
-      '你好，我是看见。你可以：\n' +
-      '· 找物——拍一张照片，问我东西在哪\n' +
-      '· 读物——拍药盒、快递单，我读给你，还能追问\n' +
-      '· 买对——拍辅具商品页，我帮你判断适不适合\n' +
-      '· 出行——问我轮椅、助行器怎么带上车\n' +
-      micLine + '。也可以先点下方场景卡看演示，再"用这张图继续问"。');
+      ? '语音输入需要 Chrome/Edge，当前浏览器请直接打字提问'
+      : '点下方麦克风开始说话，或直接打字；想先看效果，点下方场景卡';
+    addMsg('ai', '', {
+      welcome: true,
+      welcomeNote: micLine + '。预置场景看完可按"用这张图继续问"发起真实模型调用。',
+    });
   }
 
   // ---------- 场景库 ----------
@@ -101,10 +150,9 @@
         thumb.onerror = () => { thumb.style.visibility = 'hidden'; };
         card.appendChild(thumb);
       } else {
-        // 无图场景（出行=纯语音问答）用品牌色图标瓦片，不再误导"待补照片"
+        // 无图场景（出行=纯语音问答）用单色图标瓦片，与印刷风一致
         const tile = el('div', 'scene-thumb scene-thumb-text');
-        tile.textContent = { travel: '🚄', find: '🔎', read: '📖', buy: '🛒' }[s.flow] || '💬';
-        tile.setAttribute('aria-hidden', 'true');
+        tile.appendChild(svgIcon(FLOW_ICONS[s.flow] || FLOW_ICONS.find, 30));
         card.appendChild(tile);
       }
       card.appendChild(el('span', 'scene-name', s.name));
@@ -152,7 +200,7 @@
       });
       // 交互闭环：看完预置演示，允许评委"就这张图"发起真实提问
       if (s.image) {
-        const askBtn = el('button', 'text-btn scene-ask-btn', '🖼 用这张图继续问（真实调用）');
+        const askBtn = el('button', 'text-btn scene-ask-btn', '用这张图继续问（真实调用）');
         askBtn.addEventListener('click', async () => {
           setMode('live');
           try {
@@ -241,7 +289,7 @@
   }
 
   async function sendLive(question) {
-    if (!question.trim()) return;
+    if (!question.trim() || state.busy) return;
     // 追问复用：同功能流 5 分钟内的上一张照片自动带上，"拍药盒→读→追问"不失明
     const recent = state.lastImageByFlow[state.flow];
     const followupImage = recent && (Date.now() - recent.at < 5 * 60 * 1000) ? recent.data : null;
@@ -264,6 +312,8 @@
 
     els.input.value = '';
     clearPendingImage();
+    state.busy = true;
+    els.send.disabled = true;
     typingOn();
 
     try {
@@ -284,10 +334,13 @@
       typingOff();
       addMsg('ai', '这次调用没有成功：' + err.message + '\n可以检查网络/Key，或点下方"预置模式"先演示。', { meta: '调用失败', bad: true });
     }
+    state.busy = false;
+    els.send.disabled = false;
     els.input.focus();
   }
 
   function send() {
+    if (state.busy) return;
     const q = els.input.value.trim();
     if (!q) { els.input.focus(); return; }
     if (state.mode === 'preset') {
