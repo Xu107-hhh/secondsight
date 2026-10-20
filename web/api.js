@@ -53,13 +53,27 @@ const API = (() => {
     const started = performance.now();
 
     let res;
-    try {
-      res = await fetch(url, { method: 'POST', headers, body });
-    } catch (err) {
-      throw new Error('网络请求失败（断网、跨域或代理不可达）：' + err.message);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        res = await fetch(url, { method: 'POST', headers, body });
+      } catch (err) {
+        throw new Error('网络请求失败（断网、跨域或代理不可达）：' + err.message);
+      }
+      // 免费档突发限流：等 12 秒自动重试一次（演示现场最常见的抖动）
+      if (res.status === 429 && attempt === 0) {
+        await new Promise(r => setTimeout(r, 12000));
+        continue;
+      }
+      break;
     }
     if (!res.ok) {
       const detail = (await res.text()).slice(0, 300);
+      if (res.status === 401 || res.status === 403) {
+        throw new Error(`Key 无效或过期（HTTP ${res.status}）：请检查设置里的 API Key/代理；${detail.slice(0, 120)}`);
+      }
+      if (res.status === 429) {
+        throw new Error('服务限流（429）：刚回答得太密集，请稍等十几秒再试。' + detail.slice(0, 120));
+      }
       throw new Error(`模型返回 HTTP ${res.status}：${detail}`);
     }
     const data = await res.json();

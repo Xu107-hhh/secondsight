@@ -75,13 +75,16 @@
   function typingOff() { document.getElementById('typing')?.remove(); }
 
   function welcome() {
+    const micLine = els.mic.disabled
+      ? '· 语音输入需要 Chrome/Edge，当前浏览器请直接打字'
+      : '· 点下面的麦克风开始说话，或直接打字';
     addMsg('ai',
       '你好，我是看见。你可以：\n' +
       '· 找物——拍一张照片，问我东西在哪\n' +
       '· 读物——拍药盒、快递单，我读给你，还能追问\n' +
       '· 买对——拍辅具商品页，我帮你判断适不适合\n' +
       '· 出行——问我轮椅、助行器怎么带上车\n' +
-      '点下面的麦克风开始说话。');
+      micLine + '。也可以先点下方场景卡看演示，再"用这张图继续问"。');
   }
 
   // ---------- 场景库 ----------
@@ -91,12 +94,19 @@
     for (const s of SCENES) {
       const card = el('button', 'scene-card');
       card.dataset.id = s.id;
-      const thumb = el('img', 'scene-thumb');
-      thumb.src = s.image || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
-        `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="68"><rect width="120" height="68" fill="#efe9df"/><text x="60" y="40" font-size="14" text-anchor="middle" fill="#a89f92">待补照片</text></svg>`);
-      thumb.alt = '';
-      thumb.onerror = () => { thumb.style.visibility = 'hidden'; };
-      card.appendChild(thumb);
+      if (s.image) {
+        const thumb = el('img', 'scene-thumb');
+        thumb.src = s.image;
+        thumb.alt = '';
+        thumb.onerror = () => { thumb.style.visibility = 'hidden'; };
+        card.appendChild(thumb);
+      } else {
+        // 无图场景（出行=纯语音问答）用品牌色图标瓦片，不再误导"待补照片"
+        const tile = el('div', 'scene-thumb scene-thumb-text');
+        tile.textContent = { travel: '🚄', find: '🔎', read: '📖', buy: '🛒' }[s.flow] || '💬';
+        tile.setAttribute('aria-hidden', 'true');
+        card.appendChild(tile);
+      }
       card.appendChild(el('span', 'scene-name', s.name));
       card.appendChild(el('span', 'scene-q', s.question));
       card.addEventListener('click', () => runPresetScene(s));
@@ -134,12 +144,35 @@
     typingOn();
     setTimeout(() => {
       typingOff();
-      addMsg('ai', s.answer, {
+      const wrap = addMsg('ai', s.answer, {
         preset: true,
         evidence: s.evidence,
         tier: s.tier || null,
         meta: '预置演示数据 · 非本次实时调用',
       });
+      // 交互闭环：看完预置演示，允许评委"就这张图"发起真实提问
+      if (s.image) {
+        const askBtn = el('button', 'text-btn scene-ask-btn', '🖼 用这张图继续问（真实调用）');
+        askBtn.addEventListener('click', async () => {
+          setMode('live');
+          try {
+            const res = await fetch(s.image);
+            const blob = await res.blob();
+            const dataUrl = await new Promise((resolve) => {
+              const fr = new FileReader();
+              fr.onload = () => resolve(fr.result);
+              fr.onerror = () => resolve(null);
+              fr.readAsDataURL(blob);
+            });
+            if (!dataUrl) throw new Error('图加载失败');
+            setPendingImage(dataUrl);
+            addMsg('ai', '照片已就绪，直接输入你的问题就行（这将是真实模型调用）。', { meta: '提示' });
+          } catch (err) {
+            addMsg('ai', '场景图加载失败，可以直接拍照或从相册选图。', { meta: '提示', bad: true });
+          }
+        });
+        wrap.appendChild(askBtn);
+      }
       speak(s.answer);
     }, 700);
   }
@@ -214,7 +247,7 @@
     const followupImage = recent && (Date.now() - recent.at < 5 * 60 * 1000) ? recent.data : null;
     const image = state.pendingImage || followupImage;
     if (['find', 'read', 'buy'].includes(state.flow) && !image) {
-      addMsg('ai', '先拍一张照片或从下面预置场景里选一张，再问我。', { meta: '提示' });
+      addMsg('ai', '先拍一张照片或从相册选一张，再问我。\n提示：点下方场景卡可看离线演示，再按"用这张图继续问"就能发起真实提问。', { meta: '提示' });
       return;
     }
     if (!API.ready()) {
