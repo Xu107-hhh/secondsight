@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>看见 SecondSight · 场景评测台</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; margin: 0;
+         background: #faf7f2; color: #1d1a17; padding: 24px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: #5c554d; font-size: 14px; margin-bottom: 16px; }
+  .bar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+  button { font: inherit; cursor: pointer; border-radius: 10px; border: 2px solid #e5ddd2;
+           background: #fff; padding: 8px 16px; }
+  button.primary { background: #e83c00; border-color: #e83c00; color: #fff; font-weight: 700; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .summary { font-size: 15px; font-weight: 700; color: #0a7d43; }
+  table { border-collapse: collapse; width: 100%; background: #fff; font-size: 14px; }
+  th, td { border: 1px solid #e5ddd2; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #f4f1ec; }
+  td.ok { color: #0a7d43; font-weight: 700; }
+  td.bad { color: #b3261e; font-weight: 700; }
+  td.dim { color: #8a5a00; }
+  .ans { max-width: 420px; }
+  .evi { color: #5c554d; font-size: 12px; margin-top: 4px; }
+  .meta { color: #0a7d43; font-size: 12px; margin-top: 4px; }
+  .meta.bad { color: #b3261e; }
+  .hint { background: #fff3d6; border-radius: 6px; padding: 4px 8px; font-size: 12px; display: inline-block; margin-top: 4px; }
+</style>
+</head>
+<body>
+<h1>场景评测台 · 看见 SecondSight</h1>
+<div class="sub">逐场景发起真实模型调用，人工判定 ✓/✗（自动提示 = 回答是否命中评测基准关键词）。配置沿用主页面右上角"设置"（API Key 或代理，同源 /llm 自动探测）。</div>
+
+<div class="bar">
+  <button id="run-all" class="primary">运行全部（逐个）</button>
+  <button id="copy-md">复制 Markdown 结果表</button>
+  <span id="summary" class="summary">待运行：0 / 0</span>
+</div>
+
+<table id="eval-table">
+  <thead>
+    <tr><th>#</th><th>流</th><th>场景</th><th>问题 / 基准</th><th class="ans">模型回答</th><th>判定</th></tr>
+  </thead>
+  <tbody id="tbody"></tbody>
+</table>
+
+<script src="prompts.js"></script>
+<script src="api.js"></script>
+<script src="rag-data.js"></script>
+<script src="rag.js"></script>
+<script src="scenes.js"></script>
+<script>
+(() => {
+  'use strict';
+  const results = new Map(); // id -> {ok, answer, evidence, meta}
+
+  // 与主页面一致的 JSON 解析
+  function parseModelJSON(raw) {
+    let text = String(raw).trim();
+    const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fenced) text = fenced[1].trim();
+    const s = text.indexOf('{'), e = text.lastIndexOf('}');
+    if (s >= 0 && e > s) {
+      try {
+        const o = JSON.parse(text.slice(s, e + 1));
+        return { answer: o.answer || text, evidence: o.evidence || '', tier: o.tier || '' };
+      } catch (err) { /* 整体文本兜底 */ }
+    }
+    return { answer: text, evidence: '', tier: '' };
+  }
+
+  // 场景图片 → base64（文件缺失返回 null）
+  async function imageToDataUrl(url) {
+    if (!url) return null;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      return await new Promise((resolve) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => resolve(null);
+        r.readAsDataURL(blob);
+      });
+    } catch (e) { return null; }
+  }
+
+  // 与主页面 buildMessages 同构：系统提示 + RAG + 档案 + 图文
+  function buildMessages(flow, question, imageDataUrl, ragQuery) {
+    const cfg = API.getCfg();
+    const profile = { uname: cfg.uname || '', height: cfg.height || '', condition: cfg.condition || '', home: cfg.home || '' };
+    let ragContext = '';
+    if (['read', 'travel', 'buy'].includes(flow)) {
+      ragContext = RAG.formatContext(RAG.searchFor(flow, ragQuery || question, 3));
+    }
+    const system = buildSystemPrompt(flow, ragContext, profile);
+    const messages = [{ role: 'system', content: system }];
+    if (imageDataUrl) {
+      messages.push({ role: 'user', content: [
+        { type: 'image_url', image_url: { url: imageDataUrl } },
+        { type: 'text', text: question },
+      ]});
+    } else {
+      messages.push({ role: 'user', content: question });
+    }
+    return { messages, model: imageDataUrl ? cfg.vlModel : cfg.textModel };
+  }
+
+  // 评测基准关键词命中提示（仅提示，最终人工判定）
+  function hitHint(scene, answer) {
+    if (!scene.expect) return '';
+    const keys = scene.expect.split(/[+/，、\s]+/).filter(k => k.length >= 2);
+    const hit = keys.filter(k => answer.includes(k));
+    return hit.length ? `命中基准：${hit.join('、')}` : '未命中基准关键词，请人工判定';
+  }
+
+  const tbody = document.getElementById('tbody');
+  function rowOf(scene, i) {
+    const tr = document.createElement('tr');
+    tr.id = 'row-' + scene.id;
+    const imgNote = ['find', 'read', 'buy'].includes(scene.flow)
+      ? (scene.image ? '有图' : '<span class="dim">缺照片</span>') : '—';
+    tr.innerHTML = `
+      <td>${i + 1}</td>
+      <td>${scene.flow}</td>
+      <td>${scene.name}<div style="font-size:12px;color:#5c554d">${imgNote}</div></td>
+      <td>${scene.question}<div class="hint">${scene.expect || ''}</div></td>
+      <td class="ans" id="ans-${scene.id}">—</td>
+      <td id="verdict-${scene.id}"><button data-run="${scene.id}">运行</button></td>`;
+    return tr;
+  }
+
+  SCENES.forEach((s, i) => tbody.appendChild(rowOf(s, i)));
+
+  function setVerdict(id, state, text) {
+    const cell = document.getElementById('verdict-' + id);
+    if (state === 'pending') { cell.innerHTML = '运行中…'; return; }
+    cell.innerHTML = `
+      <button data-judge="${id}" data-ok="1">✓</button>
+      <button data-judge="${id}" data-ok="0">✗</button>
+      <span id="verdict-text-${id}"></span>`;
+    const t = document.getElementById('verdict-text-' + id);
+    t.textContent = text || '';
+    t.className = state; // ok | bad | ''
+  }
+
+  async function runScene(scene) {
+    if (!API.ready()) {
+      const cell = document.getElementById('ans-' + scene.id);
+      cell.innerHTML = '<span class="meta bad">未配置模型连接：先在主页面右上角设置（新标签打开 index.html），或部署后走 /llm</span>';
+      return;
+    }
+    setVerdict(scene.id, 'pending');
+    const ansCell = document.getElementById('ans-' + scene.id);
+    ansCell.textContent = '调用中…';
+    try {
+      const needsImage = ['find', 'read', 'buy'].includes(scene.flow);
+      const img = needsImage ? await imageToDataUrl(scene.image) : null;
+      if (needsImage && !img) {
+        ansCell.innerHTML = '<span class="hint">照片缺失（scenes/ 未放置），跳过</span>';
+        setVerdict(scene.id, '', '缺图');
+        results.set(scene.id, { ok: null, answer: '缺图', evidence: '' });
+        updateSummary();
+        return;
+      }
+      const { messages, model } = buildMessages(scene.flow, scene.question, img, scene.ragQuery);
+      const t0 = performance.now();
+      const r = await API.chatWithRepair({ model, messages });
+      const parsed = parseModelJSON(r.text);
+      const hint = hitHint(scene, parsed.answer);
+      ansCell.innerHTML = '';
+      ansCell.textContent = parsed.answer;
+      const evi = document.createElement('div');
+      evi.className = 'evi';
+      evi.textContent = '依据：' + (parsed.evidence || '—');
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = `${model} · ${((r.latencyMs || (performance.now() - t0)) / 1000).toFixed(1)}s · ${hint}`;
+      ansCell.appendChild(evi); ansCell.appendChild(meta);
+      setVerdict(scene.id, '', '');
+      results.set(scene.id, { ok: null, answer: parsed.answer, evidence: parsed.evidence, hint, model });
+    } catch (err) {
+      ansCell.innerHTML = '';
+      ansCell.textContent = '失败：' + err.message;
+      ansCell.className = 'ans';
+      setVerdict(scene.id, '', '');
+      results.set(scene.id, { ok: false, answer: 'ERROR: ' + err.message, evidence: '' });
+    }
+    updateSummary();
+  }
+
+  function updateSummary() {
+    let done = 0, ok = 0, judged = 0;
+    for (const s of SCENES) {
+      const r = results.get(s.id);
+      if (r) { done++; if (r.ok === true) { ok++; judged++; } else if (r.ok === false) judged++; }
+    }
+    document.getElementById('summary').textContent =
+      `已运行 ${done} / ${SCENES.length}　人工判定 ${judged}　✓ ${ok}　成功率 ${judged ? Math.round(ok / judged * 100) + '%' : '—'}`;
+  }
+
+  document.getElementById('tbody').addEventListener('click', async (ev) => {
+    const runId = ev.target.getAttribute && ev.target.getAttribute('data-run');
+    if (runId) {
+      const scene = SCENES.find(s => s.id === runId);
+      if (scene) await runScene(scene);
+      return;
+    }
+    const judgeId = ev.target.getAttribute && ev.target.getAttribute('data-judge');
+    if (judgeId) {
+      const ok = ev.target.getAttribute('data-ok') === '1';
+      const r = results.get(judgeId) || { answer: '' };
+      r.ok = ok; results.set(judgeId, r);
+      const t = document.getElementById('verdict-text-' + judgeId);
+      t.textContent = ok ? '✓' : '✗';
+      t.className = ok ? 'ok' : 'bad';
+      updateSummary();
+    }
+  });
+
+  let running = false;
+  document.getElementById('run-all').addEventListener('click', async () => {
+    if (running) return;
+    running = true;
+    const btn = document.getElementById('run-all');
+    btn.disabled = true;
+    btn.textContent = '运行中（含限流间隔）…';
+    for (const s of SCENES) {
+      await runScene(s);
+      // 真实 API 有突发限流（429），逐场景之间固定间隔
+      await new Promise(r => setTimeout(r, 6000));
+    }
+    btn.disabled = false;
+    btn.textContent = '运行全部（逐个）';
+    running = false;
+  });
+
+  document.getElementById('copy-md').addEventListener('click', () => {
+    const lines = ['| # | 流 | 场景 | 问题 | 基准 | 回答 | 判定 |', '|---|---|---|---|---|---|---|'];
+    SCENES.forEach((s, i) => {
+      const r = results.get(s.id);
+      const verdict = !r ? '—' : r.ok === true ? '✓' : r.ok === false ? '✗' : '未判定';
+      const answer = r ? String(r.answer).replace(/\|/g, '/').replace(/\n/g, ' ') : '—';
+      lines.push(`| ${i + 1} | ${s.flow} | ${s.name} | ${s.question} | ${s.expect || ''} | ${answer} | ${verdict} |`);
+    })
+    const md = lines.join('\n');
+    navigator.clipboard.writeText(md).then(
+      () => alert('已复制 Markdown 表格，可粘贴到 AI实践说明/评测记录'),
+      () => console.log(md),
+    );
+  });
+
+  updateSummary();
+})();
+</script>
+</body>
+</html>

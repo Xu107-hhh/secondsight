@@ -1,0 +1,67 @@
+# 看见 SecondSight · 创空间后端
+# 作用：1) 托管零构建前端静态页  2) /llm 接口代理 DashScope（Key 存环境变量，不下发浏览器）
+# 评委打开创空间链接即可直接体验，无需配置任何 Key。
+import os
+import time
+import collections
+
+import httpx
+import uvicorn
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.staticfiles import StaticFiles
+
+API_KEY = os.environ.get("DASHSCOPE_API_KEY", "")
+UPSTREAM = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
+RATE_LIMIT_PER_HOUR = int(os.environ.get("RATE_LIMIT_PER_HOUR", "40"))
+MAX_TOKENS_CAP = 1024
+
+app = FastAPI()
+
+_hits: dict = collections.defaultdict(list)
+
+
+def rate_ok(ip: str) -> bool:
+    now = time.time()
+    window = _hits[ip]
+    window[:] = [t for t in window if now - t < 3600]
+    if len(window) >= RATE_LIMIT_PER_HOUR:
+        return False
+    window.append(now)
+    return True
+
+
+@app.get("/llm")
+async def llm_health():
+    return {"ok": bool(API_KEY)}
+
+
+@app.post("/llm")
+async def llm(request: Request):
+    if not API_KEY:
+        raise HTTPException(500, "DASHSCOPE_API_KEY 未配置")
+    ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "?")
+    if not rate_ok(ip.split(",")[0].strip()):
+        raise HTTPException(429, "体验次数已达本小时上限，稍后再试")
+    body = await request.json()
+    try:
+        body["max_tokens"] = min(int(body.get("max_tokens", MAX_TOKENS_CAP)), MAX_TOKENS_CAP)
+    except (TypeError, ValueError):
+        body["max_tokens"] = MAX_TOKENS_CAP
+    async with httpx.AsyncClient(timeout=120) as client:
+        upstream = await client.post(
+            UPSTREAM,
+            json=body,
+            headers={"Authorization": "Bearer " + API_KEY},
+        )
+    return Response(
+        content=upstream.text,
+        status_code=upstream.status_code,
+        media_type="application/json",
+    )
+
+
+# 静态前端挂根路径（web/ 目录内容 = demo/ 全部文件）；API 路由需先注册再 mount
+app.mount("/", StaticFiles(directory="web", html=True), name="web")
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "7860")))

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>看见 SecondSight · 任务式视障视觉管家</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip-link" href="#chat-log">跳到对话区</a>
+
+<header class="app-header">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">👁️</span>
+    <div class="brand-text">
+      <h1>看见 <span class="en">SecondSight</span></h1>
+      <p class="tagline">你说话，我看见，事情就办完</p>
+    </div>
+  </div>
+  <div class="header-actions">
+    <span id="mode-pill" class="pill pill-live" role="status">实时模式</span>
+    <button id="btn-settings" class="icon-btn" aria-label="打开设置">⚙️<span class="icon-btn-text">设置</span></button>
+  </div>
+</header>
+
+<nav class="flows" aria-label="功能选择">
+  <button class="flow-btn is-active" data-flow="find" aria-pressed="true">
+    <span class="flow-ico" aria-hidden="true">🔎</span><span class="flow-name">找物</span><span class="flow-hint">东西放哪了</span>
+  </button>
+  <button class="flow-btn" data-flow="read" aria-pressed="false">
+    <span class="flow-ico" aria-hidden="true">📖</span><span class="flow-name">读物</span><span class="flow-hint">药盒·快递单</span>
+  </button>
+  <button class="flow-btn" data-flow="buy" aria-pressed="false">
+    <span class="flow-ico" aria-hidden="true">🛒</span><span class="flow-name">买对</span><span class="flow-hint">辅具适配</span>
+  </button>
+  <button class="flow-btn" data-flow="travel" aria-pressed="false">
+    <span class="flow-ico" aria-hidden="true">🚄</span><span class="flow-name">出行</span><span class="flow-hint">辅具带不带的走</span>
+  </button>
+</nav>
+
+<main id="main">
+  <section id="chat-log" role="log" aria-label="对话记录" aria-live="polite"></section>
+
+  <section id="scene-strip" aria-label="预置场景库">
+    <div class="strip-head">
+      <h2>预置场景</h2>
+      <button id="btn-mode" class="text-btn">切换到预置模式</button>
+    </div>
+    <div id="scene-list" class="scene-list" role="list"></div>
+    <p class="strip-note">预置模式用于弱网/断网演示，回答为预先记录的演示结果，页面会明确标注，不冒充实时回答。</p>
+  </section>
+</main>
+
+<footer class="composer">
+  <div id="pending-image" class="pending-image" hidden>
+    <img id="pending-img-preview" alt="待识别的照片">
+    <button id="btn-remove-image" class="text-btn">✕ 移除照片</button>
+  </div>
+  <div class="composer-row">
+    <button id="btn-camera" class="big-btn" aria-label="拍照识别"><span aria-hidden="true">📷</span></button>
+    <button id="btn-album" class="big-btn" aria-label="从相册选择照片"><span aria-hidden="true">🖼️</span></button>
+    <button id="btn-mic" class="big-btn" aria-label="开始语音输入"><span aria-hidden="true">🎤</span></button>
+    <label for="msg-input" class="visually-hidden">输入你的问题</label>
+    <input id="msg-input" type="text" autocomplete="off" placeholder="点麦克风说话，或输入问题">
+    <button id="btn-send" class="send-btn" aria-label="发送问题">发送</button>
+  </div>
+  <p class="disclaimer">天猫AI黑客松参赛演示 · 生活辅助工具，不构成医疗建议</p>
+</footer>
+
+<!-- 相机弹层 -->
+<div id="camera-modal" class="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-label="拍照">
+    <video id="cam-video" autoplay playsinline muted></video>
+    <div class="modal-actions">
+      <button id="btn-capture" class="send-btn">拍照识别</button>
+      <button id="btn-close-camera" class="text-btn">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 设置弹层 -->
+<div id="settings-modal" class="modal" hidden>
+  <div class="modal-card settings-card" role="dialog" aria-modal="true" aria-label="设置">
+    <h2>设置</h2>
+    <fieldset>
+      <legend>模型连接</legend>
+      <label>API Key（只存在本机浏览器，用于直连演示）<input id="set-apikey" type="password" placeholder="DashScope API Key"></label>
+      <label>代理地址（公开部署时填，避免暴露 Key）<input id="set-proxy" type="text" placeholder="如 http://localhost:8787/llm"></label>
+      <label>视觉模型<input id="set-vlmodel" type="text" value="qwen-vl-max"></label>
+      <label>文本模型<input id="set-textmodel" type="text" value="qwen-max"></label>
+    </fieldset>
+    <fieldset>
+      <legend>用户档案（"买对"适配判定用）</legend>
+      <label>称呼<input id="set-uname" type="text" placeholder="如：我妈"></label>
+      <label>身高体型<input id="set-height" type="text" placeholder="如：160cm，偏瘦"></label>
+      <label>身体状况<input id="set-condition" type="text" placeholder="如：偏瘫，左侧无力，右手可操作"></label>
+      <label>居住环境<input id="set-home" type="text" placeholder="如：老小区无电梯，户门宽约75cm"></label>
+    </fieldset>
+    <fieldset>
+      <legend>语音与显示</legend>
+      <label>朗读语速（0.5 – 1.5）<input id="set-rate" type="number" min="0.5" max="1.5" step="0.1" value="1"></label>
+      <label>字号
+        <select id="set-font">
+          <option value="1">标准</option>
+          <option value="1.2">大</option>
+          <option value="1.4">特大</option>
+        </select>
+      </label>
+      <label class="checkbox-line"><input id="set-autotts" type="checkbox" checked> 自动朗读回答</label>
+    </fieldset>
+    <div class="modal-actions">
+      <button id="btn-save-settings" class="send-btn">保存设置</button>
+      <button id="btn-close-settings" class="text-btn">关闭</button>
+    </div>
+  </div>
+</div>
+
+<input id="file-input" type="file" accept="image/*" hidden>
+
+<script src="prompts.js"></script>
+<script src="api.js"></script>
+<script src="rag-data.js"></script>
+<script src="rag.js"></script>
+<script src="scenes.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
