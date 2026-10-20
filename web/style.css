@@ -331,6 +331,21 @@ button { font: inherit; cursor: pointer; }
 .checkbox-line { display: flex; align-items: center; gap: 8px; }
 .checkbox-line input { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }
 
+/* 手机优先提示：仅桌面宽屏显示（手机上本来就用手机体验，无需提示） */
+.mobile-hint {
+  display: none;
+  max-width: 780px; margin: 0 auto; padding: 0 14px;
+}
+@media (min-width: 900px) {
+  .mobile-hint {
+    display: block;
+    font-size: .78rem; color: var(--ink-soft); line-height: 1.6;
+    background: var(--preset-bg); border: 1px solid #ecd9a8;
+    border-radius: 12px; padding: 8px 14px; margin-top: 10px;
+  }
+  .mobile-hint strong { color: var(--accent-deep); }
+}
+
 @media (max-width: 560px) {
   .flow-hint, .icon-btn-text { display: none; }
   .msg { max-width: 94%; }
