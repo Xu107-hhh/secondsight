@@ -80,6 +80,32 @@ const API = (() => {
     return data.text;
   }
 
+  // 主路径：WAV 字节直接作为请求体（Content-Type: audio/wav）。
+  // 实测 ms.show 网关深扫含 data:*;base64 的大 JSON（+10~15s），裸二进制不受影响；
+  // 失败时回退 JSON base64（兼容旧服务端）。
+  async function transcribeAudioWav(wavBlob) {
+    try {
+      const res = await fetch(asrUrl(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'audio/wav' },
+        body: wavBlob,
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && typeof data.text === 'string') return data.text;
+      }
+      throw new Error(`raw HTTP ${res.status}`);
+    } catch (e) {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(fr.result);
+        fr.onerror = () => reject(new Error('音频读取失败'));
+        fr.readAsDataURL(wavBlob);
+      });
+      return transcribeAudio(dataUrl);
+    }
+  }
+
   // 服务端 TTS（cosyvoice-v2）：speechSynthesis 在大陆 Chrome/安卓常无声（连不上/无声卡后端），
   // 播报走服务端真实模型调用，本地合成只作兜底
   function ttsUrl() {
@@ -96,14 +122,21 @@ const API = (() => {
   }
 
   async function synthesizeSpeech(text, rate) {
-    const res = await fetch(ttsUrl(), {
+    const res = await fetch(ttsUrl() + '?fmt=bin', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
       body: asciiSafeJSON({ text, rate: rate || 1 }),
     });
     if (!res.ok) {
       const detail = (await res.text()).slice(0, 120);
       throw new Error(`HTTP ${res.status}：${detail}`);
+    }
+    const ctype = res.headers.get('content-type') || '';
+    // 服务端二进制直返（主路径，避开网关对 base64 JSON 的深扫）；旧服务端兜底 JSON dataURL
+    if (ctype.startsWith('audio/')) {
+      const blob = await res.blob();
+      if (!blob.size) throw new Error('合成返回空音频');
+      return URL.createObjectURL(blob);
     }
     const data = await res.json();
     if (!data || typeof data.audio !== 'string' || !data.audio.startsWith('data:audio/')) {
@@ -166,5 +199,5 @@ const API = (() => {
     return /\{[\s\S]*\}/.test(repaired.text) ? repaired : first;
   }
 
-  return { chat, chatWithRepair, getCfg, saveCfg, ready, autodetectProxy, autodetectAsr, transcribeAudio, autodetectTts, synthesizeSpeech };
+  return { chat, chatWithRepair, getCfg, saveCfg, ready, autodetectProxy, autodetectAsr, transcribeAudio, transcribeAudioWav, autodetectTts, synthesizeSpeech };
 })();

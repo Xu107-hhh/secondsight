@@ -7,6 +7,7 @@
 # 评委打开创空间链接即可直接体验，无需配置任何 Key。
 import base64
 import os
+import tempfile
 import time
 import collections
 
@@ -37,7 +38,7 @@ TTS_VOICE = os.environ.get("TTS_VOICE", "longxiaochun_v2")  # 温暖女声，适
 TTS_ENABLED = PROVIDER != "ms" and bool(API_KEY)
 TTS_TEXT_LIMIT = 300  # 单条播报字符上限：控制合成时延与网关体积（mp3 约 16KB/秒）
 TTS_CACHE_LIMIT = 48  # LRU 缓存条数：重听/预置场景第二次播报秒回（~48×300KB≈14MB 内存，可承受）
-_TTS_CACHE: "collections.OrderedDict[str, str]" = collections.OrderedDict()
+_TTS_CACHE: "collections.OrderedDict[str, bytes]" = collections.OrderedDict()
 RATE_LIMIT_PER_HOUR = int(os.environ.get("RATE_LIMIT_PER_HOUR", "40"))
 MAX_TOKENS_CAP = 1024
 ASR_BODY_LIMIT = 8 * 1024 * 1024  # base64 后 ~6MB 原始音频上限（前端录音上限 20 秒，远小于此）
@@ -113,19 +114,66 @@ async def asr_health():
     return {"ok": ASR_ENABLED}
 
 
+def _asr_result(rsp):
+    """dashscope ASR 返回 → 文本；上游错误转 HTTPException。"""
+    if rsp.status_code != 200:
+        raise HTTPException(502, f"ASR 上游错误 {rsp.status_code}：{getattr(rsp, 'code', '')} {getattr(rsp, 'message', '')}"[:280])
+    try:
+        text = rsp.output.choices[0].message.content[0]["text"]
+        if not isinstance(text, str):
+            raise ValueError("text 非字符串")
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(502, "ASR 返回格式异常")
+    return {"text": text}
+
+
 @app.post("/asr")
 async def asr(request: Request):
     if not ASR_ENABLED:
         raise HTTPException(500, "语音转写未配置（需要 DASHSCOPE_API_KEY）")
     if not rate_ok(client_key(request, "asr:")):
         raise HTTPException(429, "体验次数已达本小时上限，稍后再试")
+    ctype = (request.headers.get("content-type") or "").lower()
+
+    if ctype.startswith("audio/"):
+        # 裸音频字节直传（前端主路径）：请求体不含 base64 字符串。
+        # 实测 ms.show 网关对含 data:*;base64 的大 JSON 报文做深度扫描（+10~15s），
+        # 二进制体与图片 GET 同路径，不受影响——语音输入全链路提速的关键。
+        raw = await request.body()
+        if not raw:
+            raise HTTPException(400, "音频体为空")
+        if len(raw) > ASR_BODY_LIMIT:
+            raise HTTPException(413, "音频过大")
+
+        def call_asr_file():
+            fd, path = tempfile.mkstemp(suffix=".wav")
+            try:
+                with os.fdopen(fd, "wb") as f:
+                    f.write(raw)
+                # audio 传本地文件路径（固定后缀临时文件，内容为音频数据，无用户可控目标）
+                return MultiModalConversation.call(
+                    api_key=API_KEY,
+                    model=ASR_MODEL,
+                    messages=[{"role": "user", "content": [{"audio": path}]}],
+                    asr_options={"language": "zh", "enable_itn": True},
+                    result_format="message",
+                )
+            finally:
+                os.unlink(path)
+
+        rsp = await run_in_threadpool(call_asr_file)
+        return _asr_result(rsp)
+
+    # 兼容路径：JSON {audio: data:audio/wav;base64,...}
     try:
         payload = await request.json()
     except Exception:
         raise HTTPException(400, "请求体不是合法 JSON")
     audio = payload.get("audio") if isinstance(payload, dict) else None
     if not isinstance(audio, str) or not audio.startswith("data:audio/") or "base64" not in audio[:64]:
-        raise HTTPException(400, "audio 必须是 data:audio/*;base64,... 形式")
+        raise HTTPException(400, "audio 必须是 data:audio/*;base64,... 形式（或直接以 audio/* 内容类型发送音频字节）")
     if len(audio) > ASR_BODY_LIMIT:
         raise HTTPException(413, "音频过大")
 
@@ -140,17 +188,7 @@ async def asr(request: Request):
         )
 
     rsp = await run_in_threadpool(call_asr)
-    try:
-        if rsp.status_code != 200:
-            raise HTTPException(502, f"ASR 上游错误 {rsp.status_code}：{getattr(rsp, 'code', '')} {getattr(rsp, 'message', '')}"[:280])
-        text = rsp.output.choices[0].message.content[0]["text"]
-        if not isinstance(text, str):
-            raise ValueError("text 非字符串")
-    except HTTPException:
-        raise
-    except Exception:
-        raise HTTPException(502, "ASR 返回格式异常")
-    return {"text": text}
+    return _asr_result(rsp)
 
 
 @app.get("/tts")
@@ -183,9 +221,12 @@ async def tts(request: Request):
     # 缓存命中：重听按钮、预置场景第二次播放直接返回（上游拥堵时体验差别巨大）
     cache_key = f"{round(rate, 2)}|{text}"
     cached = _TTS_CACHE.get(cache_key)
+    want_binary = "audio/mpeg" in (request.headers.get("accept") or "") or request.query_params.get("fmt") == "bin"
     if cached:
         _TTS_CACHE.move_to_end(cache_key)
-        return {"audio": cached, "cached": True}
+        if want_binary:
+            return Response(content=cached, media_type="audio/mpeg", headers={"X-Cached": "1"})
+        return {"audio": "data:audio/mpeg;base64," + base64.b64encode(cached).decode("ascii"), "cached": True}
 
     def call_tts():
         # 固定调用 dashscope 内置端点；模型/音色/格式均为服务端常量，请求里无用户可控目标
@@ -204,11 +245,14 @@ async def tts(request: Request):
         raise HTTPException(502, "语音合成上游错误")
     if len(audio) < 200:
         raise HTTPException(502, "语音合成返回空音频")
-    audio_url = "data:audio/mpeg;base64," + base64.b64encode(audio).decode("ascii")
-    _TTS_CACHE[cache_key] = audio_url
+    _TTS_CACHE[cache_key] = audio
     if len(_TTS_CACHE) > TTS_CACHE_LIMIT:
         _TTS_CACHE.popitem(last=False)
-    return {"audio": audio_url, "bytes": len(audio), "cached": False}
+    if want_binary:
+        # 二进制直返（前端主路径）：JSON+base64 会被 ms.show 网关深扫（+10~15s），
+        # 裸 mp3 与静态图片同路径，实测秒级——自动朗读延迟的治本点
+        return Response(content=audio, media_type="audio/mpeg", headers={"X-Cached": "0"})
+    return {"audio": "data:audio/mpeg;base64," + base64.b64encode(audio).decode("ascii"), "bytes": len(audio), "cached": False}
 
 
 # 静态前端挂根路径（web/ 目录内容 = demo/ 全部文件）；API 路由需先注册再 mount

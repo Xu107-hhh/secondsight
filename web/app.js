@@ -32,6 +32,7 @@
     micBusy: false,          // 麦克风权限请求进行中（防重复点击）
     ttsAvailable: false,     // 服务端语音合成（/tts → cosyvoice-v2）可用
     audioEl: null,           // 播报共用的音频元素（复用可解锁 iOS 自动播放限制）
+    ttsObjectUrl: null,      // 当前播报音频的 blob: URL（切换时 revoke 释放内存）
     ttsSeq: 0,               // 播报序号：新一轮播报/停止使旧请求结果作废
   };
 
@@ -558,8 +559,8 @@
     const tip = document.getElementById('typing');
     if (tip) tip.textContent = '正在转写语音…';
     try {
-      const wav = await blobToWav16kMono(blob);
-      const text = await API.transcribeAudio(wav);
+      const wavBlob = await blobToWav16kMono(blob);
+      const text = await API.transcribeAudioWav(wavBlob);
       typingOff();
       const clean = text.trim();
       if (clean) {
@@ -574,7 +575,7 @@
     }
   }
 
-  // 任意录音格式 → 解码 → 16kHz 单声道 → WAV base64：ASR 输入统一，体积可控（20s ≈ 430KB）
+  // 任意录音格式 → 解码 → 16kHz 单声道 → WAV Blob：ASR 直传字节，体积可控（20s ≈ 630KB）
   async function blobToWav16kMono(blob) {
     const buf = await blob.arrayBuffer();
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -588,10 +589,10 @@
     src.connect(off.destination);
     src.start();
     const rendered = await off.startRendering();
-    return encodeWavBase64(rendered.getChannelData(0), rate);
+    return new Blob([encodeWavBuffer(rendered.getChannelData(0), rate)], { type: 'audio/wav' });
   }
 
-  function encodeWavBase64(samples, rate) {
+  function encodeWavBuffer(samples, rate) {
     const buf = new ArrayBuffer(44 + samples.length * 2);
     const v = new DataView(buf);
     const wstr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
@@ -604,12 +605,7 @@
       const s = Math.max(-1, Math.min(1, samples[i]));
       v.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
     }
-    const bytes = new Uint8Array(buf);
-    let bin = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) {
-      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    }
-    return 'data:audio/wav;base64,' + btoa(bin);
+    return buf;
   }
 
   // ---------- 语音朗读（播报） ----------
@@ -626,12 +622,20 @@
         if (state.audioEl.load) state.audioEl.load();
       } catch (e) { /* 忽略 */ }
     }
+    if (state.ttsObjectUrl) {
+      try { URL.revokeObjectURL(state.ttsObjectUrl); } catch (e) { /* 忽略 */ }
+      state.ttsObjectUrl = null;
+    }
     if ('speechSynthesis' in window) speechSynthesis.cancel();
   }
 
-  function playAudioDataUrl(dataUrl) {
+  function playAudioDataUrl(url) {
     if (!state.audioEl) state.audioEl = new Audio();
-    state.audioEl.src = dataUrl;
+    if (state.ttsObjectUrl && state.ttsObjectUrl !== url) {
+      try { URL.revokeObjectURL(state.ttsObjectUrl); } catch (e) { /* 忽略 */ }
+    }
+    if (url.startsWith('blob:')) state.ttsObjectUrl = url;
+    state.audioEl.src = url;
     state.audioEl.play().catch(() => { /* 被自动播放策略拦截：点"重听这条回答"（手势内）必可播 */ });
   }
 
@@ -683,7 +687,8 @@
     audioUnlocked = true;
     try {
       if (!state.audioEl) state.audioEl = new Audio();
-      state.audioEl.src = encodeWavBase64(new Float32Array(320), 16000); // 20ms 静音
+      const silent = new Blob([encodeWavBuffer(new Float32Array(320), 16000)], { type: 'audio/wav' }); // 20ms 静音
+      state.audioEl.src = URL.createObjectURL(silent);
       const p = state.audioEl.play();
       if (p && p.catch) p.catch(() => {});
     } catch (e) { /* 解锁尽力而为 */ }
