@@ -27,6 +27,17 @@ MAX_TOKENS_CAP = 1024
 
 app = FastAPI()
 
+
+# 静态资源一律 no-cache：浏览器每次导航都带条件请求回源校验（未变更则 304 秒回）。
+# 根因修复：此前未设缓存头，浏览器对 JS/图片走启发式缓存，重新部署后访问端
+# 仍长时间停留在旧资源上（2026-10-21 反馈的"图片没替换/还提示填Key"即此问题）。
+@app.middleware("http")
+async def cache_control(request: Request, call_next):
+    resp = await call_next(request)
+    resp.headers.setdefault("Cache-Control", "no-cache")
+    return resp
+
+
 _hits: dict = collections.defaultdict(list)
 
 

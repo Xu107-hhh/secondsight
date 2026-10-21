@@ -7,7 +7,7 @@ const SCENES = [
   // ── 找物 ×5 ──
   {
     id: 's1', flow: 'find', name: '桌面三只药瓶',
-    image: 'scenes/s1-desk-meds.jpg',
+    image: 'scenes/s1-desk-meds.jpg?v=21c',
     question: '我的降压药在哪？',
     answer: '在你面前的桌上，左数第二瓶，蓝色瓶盖那瓶。\n瓶身上写着"氨氯地平"，就是它。',
     evidence: '画面中桌面上并排三只药瓶，第二只为蓝色盖，瓶身可见"氨氯地平"字样。',
@@ -15,7 +15,7 @@ const SCENES = [
   },
   {
     id: 's1b', flow: 'find', name: '数药瓶（确认）',
-    image: 'scenes/s1-desk-meds.jpg',
+    image: 'scenes/s1-desk-meds.jpg?v=21c',
     question: '桌上一共有几只药瓶？',
     answer: '三只。左边白盖、中间蓝盖、右边绿盖。',
     evidence: '画面桌面并排三只药瓶。',
@@ -23,7 +23,7 @@ const SCENES = [
   },
   {
     id: 's2', flow: 'find', name: '沙发上的遥控器',
-    image: 'scenes/s2-sofa-remote.jpg',
+    image: 'scenes/s2-sofa-remote.jpg?v=21c',
     question: '电视遥控器在哪？',
     answer: '在你右手边的沙发上，两个靠垫中间，黑色那个，带红色电源键。',
     evidence: '画面右侧沙发两靠垫之间夹着黑色遥控器，可见红色电源键。',
@@ -31,7 +31,7 @@ const SCENES = [
   },
   {
     id: 's8', flow: 'find', name: '厨房里的药盒',
-    image: 'scenes/s8-kitchen-meds.jpg',
+    image: 'scenes/s8-kitchen-meds.jpg?v=21c',
     question: '早上的药在哪？',
     answer: '在你正前方的料理台上，白色分药盒，紧挨着水壶的左边。\n最左边那格已经空了。',
     evidence: '画面中料理台水壶左侧有一只白色七格分药盒。',
@@ -39,7 +39,7 @@ const SCENES = [
   },
   {
     id: 's8b', flow: 'find', name: '周一的药吃了吗',
-    image: 'scenes/s8-kitchen-meds.jpg',
+    image: 'scenes/s8-kitchen-meds.jpg?v=21c',
     question: '今天周一，我的药吃过了吗？',
     answer: '吃过了。分药盒最左边那格（周一的）已经空了，后面的格子还是满的。',
     evidence: '画面白色七格分药盒左起第一格空置，其余格满。',
@@ -48,7 +48,7 @@ const SCENES = [
   // ── 读物 ×5 ──
   {
     id: 's3', flow: 'read', name: '二甲双胍药盒',
-    image: 'scenes/s3-metformin-box.jpg',
+    image: 'scenes/s3-metformin-box.jpg?v=21c',
     question: '这个药怎么吃？我早上饭前吃行吗？',
     answer: '药盒上写着：盐酸二甲双胍片，一次0.5克，一日两次。\n这个药要随餐吃，建议您早晚吃饭时或饭后马上吃，别空腹吃，胃会不舒服。',
     evidence: '画面药盒用法用量栏"一次0.5g，一日2次"；参考资料《盐酸二甲双胍片说明书》：随餐服用。',
@@ -56,7 +56,7 @@ const SCENES = [
   },
   {
     id: 's3c', flow: 'read', name: '同服追问（不编造测试）',
-    image: 'scenes/s3-metformin-box.jpg',
+    image: 'scenes/s3-metformin-box.jpg?v=21c',
     ragQuery: '二甲双胍 阿司匹林 一起吃 相互作用',
     question: '那它能和阿司匹林一起吃吗？',
     answer: '说明书里没有写这两样能不能一起吃。\n您要是长期吃阿司匹林，加这个药之前问一下医生或药师，别自己决定。',
@@ -65,7 +65,7 @@ const SCENES = [
   },
   {
     id: 's3d', flow: 'read', name: '规格与天数追问',
-    image: 'scenes/s3-metformin-box.jpg',
+    image: 'scenes/s3-metformin-box.jpg?v=21c',
     ragQuery: '二甲双胍 用法用量 0.5g',
     question: '这盒药一共多少片？一盒能吃几天？',
     answer: '一盒20片，每片0.5克。按一天两次一次一片，一盒正好吃10天。',
@@ -74,7 +74,7 @@ const SCENES = [
   },
   {
     id: 's4', flow: 'read', name: '快递单',
-    image: 'scenes/s4-express.jpg',
+    image: 'scenes/s4-express.jpg?v=21c',
     question: '快递到了吗？是谁寄的？',
     answer: '到了，单子上已签收。\n寄件人是王芳，从杭州寄来的。',
     evidence: '画面快递单寄件人栏"王芳"，寄出地"杭州"，已签收。',
@@ -82,7 +82,7 @@ const SCENES = [
   },
   {
     id: 's4b', flow: 'read', name: '快递·收件人追问',
-    image: 'scenes/s4-express.jpg',
+    image: 'scenes/s4-express.jpg?v=21c',
     question: '那是寄给谁的？',
     answer: '收件人一栏写的是李桂兰，运单号 SF 开头那一串。',
     evidence: '画面快递单收件人"李桂兰"。',
@@ -91,7 +91,7 @@ const SCENES = [
   // ── 买对 ×5 ──
   {
     id: 's5', flow: 'buy', name: '手动轮椅商品页',
-    image: 'scenes/s5-wheelchair-page.jpg',
+    image: 'scenes/s5-wheelchair-page.jpg?v=21c',
     question: '这个轮椅适合我妈吗？她160cm，偏瘦。',
     answer: '商品页写：座宽45厘米、整体宽58厘米、承重100公斤、自重12.5公斤、折叠后32厘米。\n您妈妈160cm偏瘦，座宽合适；整体宽58厘米比您家75厘米的户门小，能过。结论：适合，先练习折叠收纳。',
     evidence: '商品页参数：座宽45cm/整体宽58cm/承重100kg/自重12.5kg；档案：160cm偏瘦、户门75cm。',
@@ -100,7 +100,7 @@ const SCENES = [
   },
   {
     id: 's5b', flow: 'buy', name: '轮椅·过门追问',
-    image: 'scenes/s5-wheelchair-page.jpg',
+    image: 'scenes/s5-wheelchair-page.jpg?v=21c',
     question: '我家户门只有75厘米宽，过得去吗？',
     answer: '能过。这台整体宽58厘米，比您家门窄17厘米；折叠后只有32厘米，进出更宽裕。',
     evidence: '商品页：整体宽58cm、折叠后32cm；用户档案：户门75cm。',
@@ -109,7 +109,7 @@ const SCENES = [
   },
   {
     id: 's5c', flow: 'buy', name: '轮椅·承重追问',
-    image: 'scenes/s5-wheelchair-page.jpg',
+    image: 'scenes/s5-wheelchair-page.jpg?v=21c',
     question: '我爸85公斤，这个轮椅承重行吗？',
     answer: '行，最大承重100公斤，还有余量。\n但要留意自重12.5公斤，家里人搬上楼不轻松。',
     evidence: '商品页：最大承重100kg、自重12.5kg。',
@@ -118,7 +118,7 @@ const SCENES = [
   },
   {
     id: 's6', flow: 'buy', name: '助行器商品页（偏瘫场景）',
-    image: 'scenes/s6-walker-page.jpg',
+    image: 'scenes/s6-walker-page.jpg?v=21c',
     question: '这个助行器适合我爸吗？他中风后右边没劲。',
     answer: '商品页写明是"双手扶持框式结构"。\n叔叔右侧无力，单手撑不住框式助行器，不建议买；建议看四脚拐（健侧手持）或高靠背轮椅，把他的身高告诉我，我帮您算高度。',
     evidence: '商品页"使用方式：双手扶持"；用户提问：中风后右侧无力。',
@@ -127,7 +127,7 @@ const SCENES = [
   },
   {
     id: 's6b', flow: 'buy', name: '助行器·高度追问',
-    image: 'scenes/s6-walker-page.jpg',
+    image: 'scenes/s6-walker-page.jpg?v=21c',
     ragQuery: '四脚拐 高度 肘关节 腕横纹',
     question: '那他用四脚拐的话，高度怎么算？',
     answer: '让他自然站立、双手垂下，把手调到和手腕横纹平齐（大约髋部大转子的高度），扶上去肘关节微弯15-30度就对了。',
@@ -138,7 +138,7 @@ const SCENES = [
   // ── 出行 ×5（纯文本+RAG，含诚实失败场景 s20） ──
   {
     id: 's7', flow: 'travel', name: '电动轮椅上高铁',
-    image: 'scenes/s7-station.jpg',
+    image: 'scenes/s7-station.jpg?v=21c',
     question: '电动轮椅能带上高铁吗？下周去上海。',
     answer: '可以带，但要提前做两件事：\n1. 出发前在12306 App预约重点旅客服务，或打12306，说明您用电动轮椅；\n2. 带好电池类型和参数说明（额定能量不超过100Wh的一般直接放行，超了要先跟车站确认）。\n当天提前半小时到站，走无障碍通道，工作人员会帮您安排上车。',
     evidence: '参考资料[1]铁路规定整理：折叠轮椅免费携带、重点旅客服务预约、电动轮椅按车站规定确认电池。',
@@ -146,7 +146,7 @@ const SCENES = [
   },
   {
     id: 's16', flow: 'travel', name: '电动轮椅·飞机锂电池',
-    image: 'scenes/s16-airport-checkin.jpg',
+    image: 'scenes/s16-airport-checkin.jpg?v=21c',
     question: '坐飞机，电动轮椅的锂电池有什么规定？',
     answer: '看电池能量：不超过100Wh的一般可托运；超过100Wh、不超过160Wh要先经航空公司批准。\n记得提前48-72小时向航司申请轮椅服务，并提供电池类型和能量证明。',
     evidence: '参考资料民航规定整理：100Wh/160Wh门槛、提前48-72小时申请。',
@@ -154,7 +154,7 @@ const SCENES = [
   },
   {
     id: 's17', flow: 'travel', name: '导盲犬进地铁',
-    image: 'scenes/s17-guide-dog-metro.jpg',
+    image: 'scenes/s17-guide-dog-metro.jpg?v=21c',
     question: '我的导盲犬能陪我坐地铁吗？',
     answer: '可以。各地地铁都允许佩戴导盲鞍的导盲犬随视障乘客进站乘车。\n进站时联系车站工作人员，走无障碍闸机通道更方便。',
     evidence: '参考资料城市地铁无障碍出行整理：导盲犬佩戴导盲鞍可随行、有无障碍闸机。',
@@ -162,7 +162,7 @@ const SCENES = [
   },
   {
     id: 's19', flow: 'travel', name: '机场轮椅服务预约',
-    image: 'scenes/s19-airport-service.jpg',
+    image: 'scenes/s19-airport-service.jpg?v=21c',
     question: '下周二坐飞机，轮椅服务要提前多久申请？在哪申请？',
     answer: '各航司一般要求起飞前48-72小时提出，最晚不小于24小时。\n在承运航司的App、客服电话或售票渠道申请特殊旅客服务；当天带好残疾证早点到机场，有专人轮椅和陪护。',
     evidence: '参考资料民航规定整理：48-72小时申请、最晚24小时。',
@@ -170,7 +170,7 @@ const SCENES = [
   },
   {
     id: 's20', flow: 'travel', name: '公交固定（资料未覆盖）',
-    image: 'scenes/s20-bus-area.jpg',
+    image: 'scenes/s20-bus-area.jpg?v=21c',
     question: '坐公交车，轮椅怎么固定？司机有义务帮我吗？',
     answer: '我的资料里暂时没有各城市公交轮椅固定的统一规定，这个不能瞎说。\n建议乘车前问司机或打当地公交热线，确认是不是无障碍车型（有踏板和轮椅区的车型才能固定）。',
     evidence: '参考资料未覆盖公交细则，按规则如实说明并给确认路径。',

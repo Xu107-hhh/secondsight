@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#e8470a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23e8470a'/%3E%3Cellipse cx='50' cy='50' rx='34' ry='22' fill='none' stroke='%23fff' stroke-width='9'/%3E%3Ccircle cx='50' cy='50' r='11' fill='%23fff'/%3E%3C/svg%3E">
 <title>看见 SecondSight · 任务式视障视觉管家</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=21c">
 </head>
 <body>
 <a class="skip-link" href="#chat-log">跳到对话区</a>
@@ -92,6 +92,7 @@
     <h2>设置</h2>
     <fieldset>
       <legend>模型连接</legend>
+      <p id="set-conn" role="status" style="margin:0 0 10px;font-size:12.5px;color:#8a5a00;"></p>
       <label>API Key（只存在本机浏览器，用于直连演示）<input id="set-apikey" type="password" placeholder="DashScope API Key"></label>
       <label>代理地址（公开部署时填，避免暴露 Key）<input id="set-proxy" type="text" placeholder="如 http://localhost:8787/llm"></label>
       <label>视觉模型<input id="set-vlmodel" type="text" value="qwen3.8-flash"></label>
@@ -125,11 +126,11 @@
 
 <input id="file-input" type="file" accept="image/*" hidden>
 
-<script src="prompts.js"></script>
-<script src="api.js"></script>
-<script src="rag-data.js"></script>
-<script src="rag.js"></script>
-<script src="scenes.js"></script>
-<script src="app.js"></script>
+<script src="prompts.js?v=21c"></script>
+<script src="api.js?v=21c"></script>
+<script src="rag-data.js?v=21c"></script>
+<script src="rag.js?v=21c"></script>
+<script src="scenes.js?v=21c"></script>
+<script src="app.js?v=21c"></script>
 </body>
 </html>

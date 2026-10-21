@@ -481,6 +481,13 @@
 
   function fillSettingsForm() {
     const cfg = API.getCfg();
+    // 连接状态：内置 /llm 服务在线部署时自动接入，评委无需任何配置
+    const conn = $('#set-conn');
+    if (conn) {
+      conn.textContent = cfg.proxy === '/llm'
+        ? '✓ 已连接内置在线模型服务（密钥保留在服务端，无需填写 API Key）'
+        : ((cfg.apiKey || cfg.proxy) ? '当前为自定义连接' : '在线部署会自动连接内置服务；本地演示可临时填 API Key');
+    }
     $('#set-apikey').value = cfg.apiKey || '';
     $('#set-proxy').value = cfg.proxy || '';
     $('#set-vlmodel').value = cfg.vlModel || 'qwen3.8-flash';
@@ -578,7 +585,7 @@
     welcome();
     const detected = await API.autodetectProxy();
     if (detected) {
-      addMsg('ai', '已连接在线模型服务，点麦克风说话，或选一个预置场景开始。', { meta: '就绪' });
+      addMsg('ai', '已连接内置在线模型服务（无需 API Key），点麦克风说话，或选一个预置场景开始。', { meta: '就绪' });
     } else if (!API.ready()) {
       addMsg('ai', '提示：首次使用请点右上角"设置"填入 DashScope API Key（本地演示用），或先浏览下方预置场景。', { meta: '提示' });
     }
