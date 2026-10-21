@@ -483,7 +483,7 @@
     const cfg = API.getCfg();
     $('#set-apikey').value = cfg.apiKey || '';
     $('#set-proxy').value = cfg.proxy || '';
-    $('#set-vlmodel').value = cfg.vlModel || 'qwen-vl-max';
+    $('#set-vlmodel').value = cfg.vlModel || 'qwen3.8-flash';
     $('#set-textmodel').value = cfg.textModel || 'qwen-max';
     $('#set-uname').value = cfg.uname || '';
     $('#set-height').value = cfg.height || '';
@@ -498,7 +498,7 @@
     API.saveCfg({
       apiKey: $('#set-apikey').value.trim(),
       proxy: $('#set-proxy').value.trim(),
-      vlModel: $('#set-vlmodel').value.trim() || 'qwen-vl-max',
+      vlModel: $('#set-vlmodel').value.trim() || 'qwen3.8-flash',
       textModel: $('#set-textmodel').value.trim() || 'qwen-max',
       uname: $('#set-uname').value.trim(),
       height: $('#set-height').value.trim(),

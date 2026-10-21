@@ -13,7 +13,7 @@ const API = (() => {
     apiKey: '',
     proxy: '',
     baseUrl: DEFAULT_BASE,
-    vlModel: 'qwen-vl-max',
+    vlModel: 'qwen3.8-flash',   // 百炼工作空间可用（qwen-vl-max 不在该空间模型列表）
     textModel: 'qwen-max',
   };
   try { Object.assign(cfg, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); } catch (e) { /* 首次使用无配置 */ }
