@@ -36,6 +36,8 @@ TTS_MODEL = os.environ.get("TTS_MODEL", "cosyvoice-v2")
 TTS_VOICE = os.environ.get("TTS_VOICE", "longxiaochun_v2")  # 温暖女声，适合"读给你听"
 TTS_ENABLED = PROVIDER != "ms" and bool(API_KEY)
 TTS_TEXT_LIMIT = 300  # 单条播报字符上限：控制合成时延与网关体积（mp3 约 16KB/秒）
+TTS_CACHE_LIMIT = 48  # LRU 缓存条数：重听/预置场景第二次播报秒回（~48×300KB≈14MB 内存，可承受）
+_TTS_CACHE: "collections.OrderedDict[str, str]" = collections.OrderedDict()
 RATE_LIMIT_PER_HOUR = int(os.environ.get("RATE_LIMIT_PER_HOUR", "40"))
 MAX_TOKENS_CAP = 1024
 ASR_BODY_LIMIT = 8 * 1024 * 1024  # base64 后 ~6MB 原始音频上限（前端录音上限 20 秒，远小于此）
@@ -178,6 +180,13 @@ async def tts(request: Request):
     except (TypeError, ValueError):
         pass
 
+    # 缓存命中：重听按钮、预置场景第二次播放直接返回（上游拥堵时体验差别巨大）
+    cache_key = f"{round(rate, 2)}|{text}"
+    cached = _TTS_CACHE.get(cache_key)
+    if cached:
+        _TTS_CACHE.move_to_end(cache_key)
+        return {"audio": cached, "cached": True}
+
     def call_tts():
         # 固定调用 dashscope 内置端点；模型/音色/格式均为服务端常量，请求里无用户可控目标
         synth = SpeechSynthesizer(
@@ -195,7 +204,11 @@ async def tts(request: Request):
         raise HTTPException(502, "语音合成上游错误")
     if len(audio) < 200:
         raise HTTPException(502, "语音合成返回空音频")
-    return {"audio": "data:audio/mpeg;base64," + base64.b64encode(audio).decode("ascii"), "bytes": len(audio)}
+    audio_url = "data:audio/mpeg;base64," + base64.b64encode(audio).decode("ascii")
+    _TTS_CACHE[cache_key] = audio_url
+    if len(_TTS_CACHE) > TTS_CACHE_LIMIT:
+        _TTS_CACHE.popitem(last=False)
+    return {"audio": audio_url, "bytes": len(audio), "cached": False}
 
 
 # 静态前端挂根路径（web/ 目录内容 = demo/ 全部文件）；API 路由需先注册再 mount

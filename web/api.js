@@ -15,6 +15,10 @@ const API = (() => {
     baseUrl: DEFAULT_BASE,
     vlModel: 'qwen3.8-flash',   // 百炼工作空间可用（qwen-vl-max 不在该空间模型列表）
     textModel: 'qwen3.8-flash', // 任务级评测通过（不编造+诚实失败），比旗舰快2-3s；备选 qwen3.8-max-0902
+    rate: 1,
+    fs: '1',
+    autoTts: true,  // 回答自动朗读：默认开（语音优先产品）。注意 speak() 用 === false 判关闭，
+                    // 历史版本此处缺省导致新访客 cfg.autoTts 为 undefined、播报被静默关闭（2026-10-21 实测抓到）
   };
   try { Object.assign(cfg, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); } catch (e) { /* 首次使用无配置 */ }
 

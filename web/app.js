@@ -139,7 +139,7 @@
     if (role === 'ai' && text && !opts.welcome) {
       const replay = el('button', 'msg-replay', '重听这条回答');
       replay.setAttribute('aria-label', '重新朗读这条回答');
-      replay.addEventListener('click', () => speak(text));
+      replay.addEventListener('click', () => speak(text, wrap));
       wrap.appendChild(replay);
     }
     els.log.appendChild(wrap);
@@ -254,7 +254,7 @@
         });
         wrap.appendChild(askBtn);
       }
-      speak(s.answer);
+      speak(s.answer, wrap);
     }, 700);
   }
 
@@ -364,14 +364,14 @@
       typingOff();
 
       const parsed = parseModelJSON(result.text);
-      addMsg('ai', parsed.answer, {
+      const answerWrap = addMsg('ai', parsed.answer, {
         evidence: parsed.evidence,
         tier: parsed.tier,
         ragNote,
         meta: `✓ 实时调用 ${result.model} · ${(result.latencyMs / 1000).toFixed(1)}s`,
       });
       state.history.push({ role: 'assistant', text: parsed.answer });
-      speak(parsed.answer);
+      speak(parsed.answer, answerWrap);
     } catch (err) {
       typingOff();
       addMsg('ai', '这次调用没有成功：' + err.message + '\n可以检查网络/Key，或点下方"预置模式"先演示。', { meta: '调用失败', bad: true });
@@ -645,19 +645,34 @@
     speechSynthesis.speak(u);
   }
 
-  async function speak(text) {
+  async function speak(text, wrap) {
     const cfg = API.getCfg();
-    if (!cfg.autoTts || !text) return;
+    if (cfg.autoTts === false || !text) return; // 只有显式关闭才不读（缺省=开，见 api.js 注释）
     const clean = String(text).replace(/\s*\n\s*/g, '。').slice(0, 280);
     stopSpeaking();
     const seq = state.ttsSeq;
+    // 合成期间把"重听"按钮变成状态指示：上游慢时用户知道"语音在路上"，不是坏了
+    const btn = wrap ? wrap.querySelector('.msg-replay') : null;
+    const resetBtn = () => {
+      if (btn) {
+        btn.classList.remove('is-synth');
+        btn.textContent = '重听这条回答';
+        btn.removeAttribute('aria-busy');
+      }
+    };
     if (state.ttsAvailable) {
+      if (btn) {
+        btn.classList.add('is-synth');
+        btn.textContent = '正在合成语音…';
+        btn.setAttribute('aria-busy', 'true');
+      }
       try {
         const dataUrl = await API.synthesizeSpeech(clean, cfg.rate || 1);
-        if (seq !== state.ttsSeq) return; // 已被新一轮播报取代，丢弃旧音频
+        if (seq !== state.ttsSeq) { resetBtn(); return; } // 已被新一轮播报取代，丢弃旧音频
         playAudioDataUrl(dataUrl);
         return;
       } catch (err) { /* 服务端合成失败 → 本地合成兜底 */ }
+      finally { resetBtn(); }
     }
     localSpeak(clean, cfg);
   }
