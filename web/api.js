@@ -76,6 +76,38 @@ const API = (() => {
     return data.text;
   }
 
+  // 服务端 TTS（cosyvoice-v2）：speechSynthesis 在大陆 Chrome/安卓常无声（连不上/无声卡后端），
+  // 播报走服务端真实模型调用，本地合成只作兜底
+  function ttsUrl() {
+    return cfg.proxy ? cfg.proxy.replace(/\/llm\/?$/, '/tts') : '/tts';
+  }
+
+  async function autodetectTts() {
+    try {
+      const res = await fetch(ttsUrl(), { method: 'GET' });
+      if (!res.ok) return false;
+      const data = await res.json();
+      return Boolean(data && data.ok);
+    } catch (e) { return false; }
+  }
+
+  async function synthesizeSpeech(text, rate) {
+    const res = await fetch(ttsUrl(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: asciiSafeJSON({ text, rate: rate || 1 }),
+    });
+    if (!res.ok) {
+      const detail = (await res.text()).slice(0, 120);
+      throw new Error(`HTTP ${res.status}：${detail}`);
+    }
+    const data = await res.json();
+    if (!data || typeof data.audio !== 'string' || !data.audio.startsWith('data:audio/')) {
+      throw new Error('合成返回格式异常');
+    }
+    return data.audio;
+  }
+
   /**
    * 通用对话调用（OpenAI 兼容格式）。
    * @returns {Promise<{text:string, latencyMs:number, model:string}>}
@@ -130,5 +162,5 @@ const API = (() => {
     return /\{[\s\S]*\}/.test(repaired.text) ? repaired : first;
   }
 
-  return { chat, chatWithRepair, getCfg, saveCfg, ready, autodetectProxy, autodetectAsr, transcribeAudio };
+  return { chat, chatWithRepair, getCfg, saveCfg, ready, autodetectProxy, autodetectAsr, transcribeAudio, autodetectTts, synthesizeSpeech };
 })();

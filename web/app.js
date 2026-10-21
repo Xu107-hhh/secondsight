@@ -30,6 +30,9 @@
     audioChunks: [],
     recTimer: null,
     micBusy: false,          // 麦克风权限请求进行中（防重复点击）
+    ttsAvailable: false,     // 服务端语音合成（/tts → cosyvoice-v2）可用
+    audioEl: null,           // 播报共用的音频元素（复用可解锁 iOS 自动播放限制）
+    ttsSeq: 0,               // 播报序号：新一轮播报/停止使旧请求结果作废
   };
 
   const PLACEHOLDER = {
@@ -38,6 +41,27 @@
     buy: '拍辅具商品页，问：适合我妈吗？',
     travel: '例：电动轮椅能上高铁吗？',
   };
+
+  const FLOW_NAMES = { find: '找物', read: '读物', buy: '买对', travel: '出行' };
+
+  // 意图自动路由：语音用户不该被迫"先选功能再说话"。只收录高区分度词，
+  // 宁可不切（保持当前功能），不可切错（提示词与 RAG 语料全靠它分流）
+  const FLOW_KEYWORDS = {
+    travel: ['高铁', '动车', '火车', '地铁', '飞机', '航班', '登机', '托运', '12306', '机场', '长途车', '安检'],
+    buy: ['买哪个', '值得买', '能买', '选购', '下单', '座宽', '承重', '净重', '折叠后', '辅具'],
+    read: ['说明书', '怎么吃', '怎么服用', '饭前', '饭后', '一起吃', '同吃', '一日几次', '一次吃几', '用量', '忌口', '快递单', '单号', '保质期', '生产日期', '有效期'],
+    find: ['在哪', '在哪里', '哪儿', '放哪了', '放在', '找不到', '不见了', '帮我找', '找一下'],
+  };
+
+  function detectFlowFromQuestion(q) {
+    let best = null;
+    let bestHits = 0;
+    for (const flow of ['travel', 'buy', 'read', 'find']) {
+      const hits = FLOW_KEYWORDS[flow].reduce((n, w) => n + (q.includes(w) ? 1 : 0), 0);
+      if (hits > bestHits) { best = flow; bestHits = hits; }
+    }
+    return bestHits > 0 ? best : null;
+  }
 
   // 单色描边图标（与页面印刷风一致；createElementNS 构建，不用 innerHTML）
   const SVGNS = 'http://www.w3.org/2000/svg';
@@ -134,13 +158,14 @@
 
   function welcome() {
     const micLine = els.mic.disabled
-      ? '语音输入需要 Chrome/Edge，当前浏览器请直接打字提问'
+      ? '当前浏览器不支持语音输入，请直接打字提问'
       : (state.asrAvailable
-          ? '点下方麦克风开始说话（AI 实时转写），也可以直接打字；想先看效果，点下方场景卡'
-          : '点下方麦克风开始说话，或直接打字；想先看效果，点下方场景卡');
+          ? '点麦克风说话（AI 实时转写），或直接打字'
+          : '点麦克风说话，或直接打字');
+    const ttsLine = state.ttsAvailable ? '；回答会自动朗读给你听' : '';
     addMsg('ai', '', {
       welcome: true,
-      welcomeNote: micLine + '。预置场景看完可按"用这张图继续问"发起真实模型调用。',
+      welcomeNote: micLine + ttsLine + '。不用先选功能——说"我的降压药在哪""这个药怎么吃""电动轮椅能上高铁吗"，我会自动切到对应功能。想先看效果，点下方场景卡。',
     });
   }
 
@@ -298,6 +323,14 @@
 
   async function sendLive(question) {
     if (!question.trim() || state.busy) return;
+    stopSpeaking();
+    // 意图自动路由：≥6 字且强特征命中另一个功能时切换（更短的大概率是追问，不切）
+    let routedNote = null;
+    const routed = question.length >= 6 ? detectFlowFromQuestion(question) : null;
+    if (routed && routed !== state.flow) {
+      routedNote = `已自动切换到「${FLOW_NAMES[routed]}」（原「${FLOW_NAMES[state.flow]}」）`;
+      setFlow(routed);
+    }
     // 追问复用：同功能流 5 分钟内的上一张照片自动带上，"拍药盒→读→追问"不失明
     const recent = state.lastImageByFlow[state.flow];
     const followupImage = recent && (Date.now() - recent.at < 5 * 60 * 1000) ? recent.data : null;
@@ -314,6 +347,7 @@
 
     const usedFollowup = !state.pendingImage && Boolean(followupImage);
     addMsg('user', question, { image });
+    if (routedNote) addMsg('ai', routedNote, { meta: '自动识别' });
     if (usedFollowup) addMsg('ai', '（继续看刚才那张照片）', { meta: '追问' });
     state.history.push({ role: 'user', text: question });
     if (image) state.lastImageByFlow[state.flow] = { data: image, at: Date.now() };
@@ -457,6 +491,7 @@
   function startRecording() {
     if (!state.recog) return;
     try {
+      stopSpeaking(); // 用户要说话了，先停掉上一条播报
       state.recog.start();
       state.recording = true;
       els.mic.classList.add('recording');
@@ -477,6 +512,7 @@
   async function startServerRecording() {
     if (state.micBusy) return;
     state.micBusy = true;
+    stopSpeaking(); // 用户要说话了，先停掉上一条播报
     // 立即给视觉反馈：等浏览器权限弹窗期间，按钮不能看起来"没反应"
     els.mic.classList.add('recording');
     els.mic.setAttribute('aria-label', '正在打开麦克风');
@@ -576,18 +612,66 @@
     return 'data:audio/wav;base64,' + btoa(bin);
   }
 
-  // ---------- 语音朗读 ----------
+  // ---------- 语音朗读（播报） ----------
+  // 主路径：服务端 CosyVoice 合成（真实模型调用，任何浏览器有声）；
+  // 兜底：浏览器 speechSynthesis（大陆 Chrome/安卓常无声，所以只作降级）
+  // 自动播放：iOS/Safari 要求"手势内播放过一次"，首次任意点击时用 20ms 静音解锁共用音频元素
 
-  function speak(text) {
-    const cfg = API.getCfg();
-    if (!cfg.autoTts || !('speechSynthesis' in window) || !text) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.replace(/\n/g, '。'));
+  function stopSpeaking() {
+    state.ttsSeq++;
+    if (state.audioEl) {
+      try {
+        state.audioEl.pause();
+        state.audioEl.removeAttribute('src');
+        if (state.audioEl.load) state.audioEl.load();
+      } catch (e) { /* 忽略 */ }
+    }
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+  }
+
+  function playAudioDataUrl(dataUrl) {
+    if (!state.audioEl) state.audioEl = new Audio();
+    state.audioEl.src = dataUrl;
+    state.audioEl.play().catch(() => { /* 被自动播放策略拦截：点"重听这条回答"（手势内）必可播 */ });
+  }
+
+  function localSpeak(text, cfg) {
+    if (!('speechSynthesis' in window)) return;
+    const u = new SpeechSynthesisUtterance(text);
     u.lang = 'zh-CN';
     u.rate = cfg.rate || 1;
     const zh = speechSynthesis.getVoices().find(v => v.lang && v.lang.startsWith('zh'));
     if (zh) u.voice = zh;
     speechSynthesis.speak(u);
+  }
+
+  async function speak(text) {
+    const cfg = API.getCfg();
+    if (!cfg.autoTts || !text) return;
+    const clean = String(text).replace(/\s*\n\s*/g, '。').slice(0, 280);
+    stopSpeaking();
+    const seq = state.ttsSeq;
+    if (state.ttsAvailable) {
+      try {
+        const dataUrl = await API.synthesizeSpeech(clean, cfg.rate || 1);
+        if (seq !== state.ttsSeq) return; // 已被新一轮播报取代，丢弃旧音频
+        playAudioDataUrl(dataUrl);
+        return;
+      } catch (err) { /* 服务端合成失败 → 本地合成兜底 */ }
+    }
+    localSpeak(clean, cfg);
+  }
+
+  let audioUnlocked = false;
+  function unlockAudio() {
+    if (audioUnlocked) return;
+    audioUnlocked = true;
+    try {
+      if (!state.audioEl) state.audioEl = new Audio();
+      state.audioEl.src = encodeWavBase64(new Float32Array(320), 16000); // 20ms 静音
+      const p = state.audioEl.play();
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) { /* 解锁尽力而为 */ }
   }
 
   // ---------- 设置 ----------
@@ -688,6 +772,8 @@
         els.settings.hidden = true;
       }
     });
+    // 首次任意点击解锁音频：iOS/Safari 需要手势内播放过一次，之后的自动朗读才不会静音
+    document.addEventListener('pointerdown', unlockAudio, { once: true, capture: true });
     // 点击遮罩关闭
     [els.camModal, els.settings].forEach(m =>
       m.addEventListener('click', (e) => { if (e.target === m) { if (m === els.camModal) closeCamera(); else m.hidden = true; } }));
@@ -700,16 +786,17 @@
     applyFontSize();
     setFlow('find');
     setMode('live');
-    // 先探测服务能力（对话代理 + 服务端语音转写），欢迎语按实际能力提示
-    const [detected, asrOk] = await Promise.all([API.autodetectProxy(), API.autodetectAsr()]);
+    // 先探测服务能力（对话代理 + 语音转写 + 语音合成），欢迎语按实际能力提示
+    const [detected, asrOk, ttsOk] = await Promise.all([API.autodetectProxy(), API.autodetectAsr(), API.autodetectTts()]);
     state.asrAvailable = asrOk && Boolean(navigator.mediaDevices && window.MediaRecorder);
+    state.ttsAvailable = ttsOk;
     if (!state.recog && !state.asrAvailable) {
       els.mic.disabled = true;
       els.mic.title = '当前浏览器不支持语音输入，请用 Chrome/Edge 或直接打字';
     }
     welcome();
     if (detected) {
-      addMsg('ai', '已连接内置在线模型服务（无需 API Key），点麦克风说话，或选一个预置场景开始。', { meta: '就绪' });
+      addMsg('ai', '已连接内置在线模型服务（无需 API Key）' + (state.ttsAvailable ? '，回答会自动朗读' : '') + '。点麦克风说话，或选一个预置场景开始。', { meta: '就绪' });
     } else if (!API.ready()) {
       addMsg('ai', '提示：首次使用请点右上角"设置"填入 DashScope API Key（本地演示用），或先浏览下方预置场景。', { meta: '提示' });
     }

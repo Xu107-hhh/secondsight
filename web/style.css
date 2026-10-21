@@ -79,7 +79,7 @@ button { font: inherit; cursor: pointer; }
 /* ---------- 报头（双细线 = 报纸排版惯例） ---------- */
 .app-header {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; padding: 14px 20px 12px;
+  gap: 12px; padding: 10px 18px 9px;
   background: var(--card);
   border-bottom: 2.5px solid var(--ink);
   position: relative; z-index: 5;
@@ -88,9 +88,9 @@ button { font: inherit; cursor: pointer; }
   content: ""; position: absolute; left: 0; right: 0; bottom: -5.5px;
   height: 1px; background: var(--ink);
 }
-.brand { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .logo {
-  width: 52px; height: 52px; border-radius: 11px;
+  width: 42px; height: 42px; border-radius: 10px;
   display: inline-flex; align-items: center; justify-content: center;
   background: var(--ink);
   box-shadow: var(--shadow-sm);
@@ -139,33 +139,29 @@ button { font: inherit; cursor: pointer; }
 .icon-btn:hover { border-color: var(--ink); box-shadow: var(--shadow-sm); transform: translateY(-1px); }
 .icon-btn-text { font-size: .78rem; color: var(--ink-soft); }
 
-/* ---------- 功能索引（四张检索卡） ---------- */
+/* ---------- 功能索引（紧凑横条：意图可自动路由，这里只是快捷方式+当前功能指示） ---------- */
 .flows {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
-  max-width: 780px; width: 100%; margin: 0 auto; padding: 14px 16px 6px;
+  display: flex; gap: 8px; max-width: 780px; width: 100%;
+  margin: 0 auto; padding: 10px 16px 8px; overflow-x: auto;
 }
 .flow-ico { color: var(--ink); display: inline-flex; }
-.flow-ico svg { display: block; }
+.flow-ico svg { display: block; width: 18px; height: 18px; }
 .flow-btn.is-active .flow-ico { color: var(--red); }
 .flow-btn {
-  position: relative;
-  display: flex; flex-direction: column; align-items: center; gap: 3px;
-  background: var(--card); border: 1.5px solid var(--line-strong); border-radius: var(--radius);
-  padding: 12px 6px 11px; color: var(--ink);
+  flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 44px; /* 触控目标不小于 44px（无障碍底线），高度只占原来一半 */
+  background: var(--card); border: 1.5px solid var(--line-strong); border-radius: 10px;
+  padding: 8px 12px; color: var(--ink); white-space: nowrap;
   transition: border-color .15s, box-shadow .18s, transform .15s;
 }
-.flow-btn:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--ink); }
-.flow-ico { font-size: 1.5rem; line-height: 1; }
-.flow-name { font-weight: 800; letter-spacing: 3px; }.flow-hint { font-size: .71rem; color: var(--ink-soft); letter-spacing: .5px; }
+.flow-btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); border-color: var(--ink); }
+.flow-name { font-weight: 800; letter-spacing: 2px; font-size: .95rem; }
+.flow-hint { display: none; } /* 紧凑化：说明文案并入欢迎卡与占位符，功能条只留图标+名称 */
 .flow-btn.is-active {
   border: 2px solid var(--ink); background: var(--card);
-  box-shadow: 3px 3px 0 var(--red);
+  box-shadow: 2.5px 2.5px 0 var(--red);
 }
 .flow-btn.is-active .flow-name { color: var(--red-deep); }
-.flow-btn.is-active::before {
-  content: ""; position: absolute; top: 6px; right: 6px;
-  width: 7px; height: 7px; border-radius: 50%; background: var(--red);
-}
 
 /* 手机优先提示（仅桌面宽屏）：与其他区块同宽对齐 */
 .mobile-hint { display: none; max-width: 780px; margin: 0 auto; }
@@ -293,7 +289,7 @@ button { font: inherit; cursor: pointer; }
 @keyframes dots { to { width: 1.2em; } }
 
 /* ---------- 预置场景栏（海报同款虚线卡） ---------- */
-#scene-strip { max-width: 780px; margin: 22px auto 10px; }
+#scene-strip { max-width: 780px; margin: 14px auto 10px; }
 .strip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .strip-head h2 {
   font-size: .95rem; margin: 0; letter-spacing: 2px; font-weight: 800;
@@ -435,6 +431,8 @@ button { font: inherit; cursor: pointer; }
 /* ---------- 响应式 ---------- */
 @media (max-width: 560px) {
   .flow-hint, .icon-btn-text, .track-chip { display: none; }
+  .flows { padding: 8px 12px 6px; gap: 6px; }
+  .flow-btn { flex: 0 0 auto; padding: 8px 10px; gap: 5px; }
   .msg { max-width: 94%; }
   .msg-welcome { max-width: 100%; }
   .brand-text h1 { font-size: 1.12rem; }

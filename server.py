@@ -2,7 +2,10 @@
 # 作用：1) 托管零构建前端静态页  2) /llm 代理 DashScope 对话（Key 存环境变量，不下发浏览器）
 #       3) /asr 语音转文字（qwen3-asr-flash）——浏览器原生语音识别在大陆 Chrome/WebView2 不可用，
 #          服务端转写让评委"点麦克风说话"在任何浏览器都真实可用
+#       4) /tts 语音合成（cosyvoice-v2）——同理 speechSynthesis 在大陆环境常无声，
+#          服务端合成让"回答自动读出来"在任何浏览器都真实可用（语音闭环的输出侧）
 # 评委打开创空间链接即可直接体验，无需配置任何 Key。
+import base64
 import os
 import time
 import collections
@@ -10,6 +13,7 @@ import collections
 import httpx
 import uvicorn
 from dashscope import MultiModalConversation
+from dashscope.audio.tts_v2 import AudioFormat, SpeechSynthesizer
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
@@ -28,9 +32,17 @@ else:
 
 ASR_MODEL = os.environ.get("ASR_MODEL", "qwen3-asr-flash")
 ASR_ENABLED = PROVIDER != "ms" and bool(API_KEY)
+TTS_MODEL = os.environ.get("TTS_MODEL", "cosyvoice-v2")
+TTS_VOICE = os.environ.get("TTS_VOICE", "longxiaochun_v2")  # 温暖女声，适合"读给你听"
+TTS_ENABLED = PROVIDER != "ms" and bool(API_KEY)
+TTS_TEXT_LIMIT = 300  # 单条播报字符上限：控制合成时延与网关体积（mp3 约 16KB/秒）
 RATE_LIMIT_PER_HOUR = int(os.environ.get("RATE_LIMIT_PER_HOUR", "40"))
 MAX_TOKENS_CAP = 1024
 ASR_BODY_LIMIT = 8 * 1024 * 1024  # base64 后 ~6MB 原始音频上限（前端录音上限 20 秒，远小于此）
+
+# TTS SDK 从环境变量读 Key（构造器不收 key 参数）；平台已注入 DASHSCOPE_API_KEY，此处兜底
+if PROVIDER != "ms" and API_KEY:
+    os.environ.setdefault("DASHSCOPE_API_KEY", API_KEY)
 
 app = FastAPI()
 
@@ -139,8 +151,56 @@ async def asr(request: Request):
     return {"text": text}
 
 
+@app.get("/tts")
+async def tts_health():
+    return {"ok": TTS_ENABLED}
+
+
+@app.post("/tts")
+async def tts(request: Request):
+    if not TTS_ENABLED:
+        raise HTTPException(500, "语音合成未配置（需要 DASHSCOPE_API_KEY）")
+    if not rate_ok(client_key(request, "tts:")):
+        raise HTTPException(429, "体验次数已达本小时上限，稍后再试")
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(400, "请求体不是合法 JSON")
+    text = payload.get("text") if isinstance(payload, dict) else None
+    if not isinstance(text, str):
+        raise HTTPException(400, "text 必须是字符串")
+    text = text.strip()
+    if not text or len(text) > TTS_TEXT_LIMIT:
+        raise HTTPException(400, f"text 需为 1-{TTS_TEXT_LIMIT} 字")
+    rate = 1.0
+    try:
+        rate = min(2.0, max(0.5, float(payload.get("rate", 1.0))))
+    except (TypeError, ValueError):
+        pass
+
+    def call_tts():
+        # 固定调用 dashscope 内置端点；模型/音色/格式均为服务端常量，请求里无用户可控目标
+        synth = SpeechSynthesizer(
+            model=TTS_MODEL,
+            voice=TTS_VOICE,
+            format=AudioFormat.MP3_16000HZ_MONO_128KBPS,
+            speech_rate=rate,
+        )
+        audio = synth.call(text)
+        return bytes(audio or b"")
+
+    try:
+        audio = await run_in_threadpool(call_tts)
+    except Exception:
+        raise HTTPException(502, "语音合成上游错误")
+    if len(audio) < 200:
+        raise HTTPException(502, "语音合成返回空音频")
+    return {"audio": "data:audio/mpeg;base64," + base64.b64encode(audio).decode("ascii"), "bytes": len(audio)}
+
+
 # 静态前端挂根路径（web/ 目录内容 = demo/ 全部文件）；API 路由需先注册再 mount
 app.mount("/", StaticFiles(directory="web", html=True), name="web")
+
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "7860")))
