@@ -20,6 +20,12 @@ const API = (() => {
 
   function getCfg() { return { ...cfg }; }
 
+  // 部署网关（ms.show）会拒绝请求体含原始 UTF-8 字节的 POST：非 ASCII 一律转 \uXXXX（JSON 语义不变）
+  function asciiSafeJSON(obj) {
+    return JSON.stringify(obj).replace(/[\u0080-\uFFFF]/g,
+      c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+  }
+
   function saveCfg(patch) {
     Object.assign(cfg, patch);
     localStorage.setItem(STORE_KEY, JSON.stringify(cfg));
@@ -49,7 +55,7 @@ const API = (() => {
     const headers = { 'Content-Type': 'application/json' };
     if (!cfg.proxy) headers['Authorization'] = 'Bearer ' + cfg.apiKey;
 
-    const body = JSON.stringify({ model, messages, temperature, max_tokens: maxTokens });
+    const body = asciiSafeJSON({ model, messages, temperature, max_tokens: maxTokens });
     const started = performance.now();
 
     let res;
