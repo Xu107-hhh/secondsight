@@ -46,6 +46,36 @@ const API = (() => {
     return false;
   }
 
+  // 服务端 ASR（qwen3-asr-flash）：浏览器原生语音识别在大陆 Chrome（Google 后端不通）、
+  // WebView2（无后端）等环境不可用，录音转写全部走服务端真实模型调用
+  function asrUrl() {
+    return cfg.proxy ? cfg.proxy.replace(/\/llm\/?$/, '/asr') : '/asr';
+  }
+
+  async function autodetectAsr() {
+    try {
+      const res = await fetch(asrUrl(), { method: 'GET' });
+      if (!res.ok) return false;
+      const data = await res.json();
+      return Boolean(data && data.ok);
+    } catch (e) { return false; }
+  }
+
+  async function transcribeAudio(dataUrlWav) {
+    const res = await fetch(asrUrl(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: asciiSafeJSON({ audio: dataUrlWav }),
+    });
+    if (!res.ok) {
+      const detail = (await res.text()).slice(0, 120);
+      throw new Error(`HTTP ${res.status}：${detail}`);
+    }
+    const data = await res.json();
+    if (!data || typeof data.text !== 'string') throw new Error('转写返回格式异常');
+    return data.text;
+  }
+
   /**
    * 通用对话调用（OpenAI 兼容格式）。
    * @returns {Promise<{text:string, latencyMs:number, model:string}>}
@@ -100,5 +130,5 @@ const API = (() => {
     return /\{[\s\S]*\}/.test(repaired.text) ? repaired : first;
   }
 
-  return { chat, chatWithRepair, getCfg, saveCfg, ready, autodetectProxy };
+  return { chat, chatWithRepair, getCfg, saveCfg, ready, autodetectProxy, autodetectAsr, transcribeAudio };
 })();

@@ -24,6 +24,11 @@
     camStream: null,
     recog: null,
     busy: false,             // 一次提问进行中，防重复发送
+    asrAvailable: false,     // 服务端语音转写（/asr → qwen3-asr-flash）可用
+    mediaRecorder: null,     // 服务端转写路径的录音器与状态
+    recorderStream: null,
+    audioChunks: [],
+    recTimer: null,
   };
 
   const PLACEHOLDER = {
@@ -129,7 +134,9 @@
   function welcome() {
     const micLine = els.mic.disabled
       ? '语音输入需要 Chrome/Edge，当前浏览器请直接打字提问'
-      : '点下方麦克风开始说话，或直接打字；想先看效果，点下方场景卡';
+      : (state.asrAvailable
+          ? '点下方麦克风开始说话（AI 实时转写），也可以直接打字；想先看效果，点下方场景卡'
+          : '点下方麦克风开始说话，或直接打字；想先看效果，点下方场景卡');
     addMsg('ai', '', {
       welcome: true,
       welcomeNote: micLine + '。预置场景看完可按"用这张图继续问"发起真实模型调用。',
@@ -418,12 +425,10 @@
   // ---------- 语音输入（Chrome/Edge） ----------
 
   function setupMic() {
+    // 原生识别仅作兜底：大陆 Chrome 连不上 Google 识别后端、WebView2 没有识别后端，
+    // 线上主路径是下方"服务端转写"（/asr → qwen3-asr-flash，真实模型调用）
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) {
-      els.mic.disabled = true;
-      els.mic.title = '当前浏览器不支持语音输入，请用 Chrome/Edge';
-      return;
-    }
+    if (!SR) return;
     const recog = new SR();
     recog.lang = 'zh-CN';
     recog.interimResults = true;
@@ -439,7 +444,11 @@
     };
     recog.onerror = (ev) => {
       stopRecording();
-      if (ev.error !== 'no-speech') addMsg('ai', '语音识别出错：' + ev.error + '，可以直接打字输入。', { meta: '提示', bad: true });
+      if (ev.error === 'no-speech') {
+        addMsg('ai', '没听清，请再试一次，或直接打字提问。', { meta: '提示' });
+      } else {
+        addMsg('ai', '语音识别出错：' + ev.error + '，可以直接打字输入。', { meta: '提示', bad: true });
+      }
     };
     recog.onend = () => stopRecording();
     state.recog = recog;
@@ -459,6 +468,100 @@
     els.mic.classList.remove('recording');
     els.mic.setAttribute('aria-label', '开始语音输入');
     els.input.placeholder = PLACEHOLDER[state.flow] || PLACEHOLDER.find;
+  }
+
+  // ---------- 语音输入·服务端转写（qwen3-asr-flash，真实模型调用） ----------
+  // 与原生识别同交互：点一下开录，再点一下结束 → 转写填入输入框并自动发送
+
+  async function startServerRecording() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      state.recorderStream = stream;
+      state.mediaRecorder = new MediaRecorder(stream);
+      state.audioChunks = [];
+      state.mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size) state.audioChunks.push(e.data); };
+      state.mediaRecorder.onstop = onRecorderStop;
+      state.mediaRecorder.start();
+      state.recording = true;
+      els.mic.classList.add('recording');
+      els.mic.setAttribute('aria-label', '正在录音，再点一次结束');
+      els.input.placeholder = '在听…请说（再点一次结束）';
+      state.recTimer = setTimeout(() => { if (state.recording) stopServerRecording(); }, 20000); // 单次最长 20 秒
+    } catch (err) {
+      addMsg('ai', '麦克风打不开（' + err.message + '）。请允许浏览器使用麦克风，或直接打字提问。', { meta: '提示', bad: true });
+    }
+  }
+
+  function stopServerRecording() {
+    clearTimeout(state.recTimer);
+    if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') state.mediaRecorder.stop();
+  }
+
+  async function onRecorderStop() {
+    els.mic.classList.remove('recording');
+    els.mic.setAttribute('aria-label', '开始语音输入');
+    els.input.placeholder = PLACEHOLDER[state.flow] || PLACEHOLDER.find;
+    state.recording = false;
+    state.recorderStream?.getTracks().forEach(t => t.stop());
+    state.recorderStream = null;
+    const blob = new Blob(state.audioChunks, { type: (state.mediaRecorder && state.mediaRecorder.mimeType) || 'audio/webm' });
+    if (!blob.size) return;
+    typingOn();
+    const tip = document.getElementById('typing');
+    if (tip) tip.textContent = '正在转写语音…';
+    try {
+      const wav = await blobToWav16kMono(blob);
+      const text = await API.transcribeAudio(wav);
+      typingOff();
+      const clean = text.trim();
+      if (clean) {
+        els.input.value = clean;
+        send(); // 转写完成自动发送（与原生语音行为一致）
+      } else {
+        addMsg('ai', '没听清，请再点一次麦克风重说。', { meta: '提示' });
+      }
+    } catch (err) {
+      typingOff();
+      addMsg('ai', '语音转写没有成功：' + err.message + '，可以直接打字提问。', { meta: '提示', bad: true });
+    }
+  }
+
+  // 任意录音格式 → 解码 → 16kHz 单声道 → WAV base64：ASR 输入统一，体积可控（20s ≈ 430KB）
+  async function blobToWav16kMono(blob) {
+    const buf = await blob.arrayBuffer();
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AC();
+    let decoded;
+    try { decoded = await ctx.decodeAudioData(buf); } finally { ctx.close(); }
+    const rate = 16000;
+    const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(decoded.duration * rate)), rate);
+    const src = off.createBufferSource();
+    src.buffer = decoded;
+    src.connect(off.destination);
+    src.start();
+    const rendered = await off.startRendering();
+    return encodeWavBase64(rendered.getChannelData(0), rate);
+  }
+
+  function encodeWavBase64(samples, rate) {
+    const buf = new ArrayBuffer(44 + samples.length * 2);
+    const v = new DataView(buf);
+    const wstr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    wstr(0, 'RIFF'); v.setUint32(4, 36 + samples.length * 2, true); wstr(8, 'WAVE');
+    wstr(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    wstr(36, 'data'); v.setUint32(40, samples.length * 2, true);
+    let o = 44;
+    for (let i = 0; i < samples.length; i++, o += 2) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      v.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    }
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return 'data:audio/wav;base64,' + btoa(bin);
   }
 
   // ---------- 语音朗读 ----------
@@ -541,8 +644,11 @@
     els.input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
 
     els.mic.addEventListener('click', () => {
-      if (!state.recog) return;
-      state.recording ? (state.recog.stop(), stopRecording()) : startRecording();
+      if (state.asrAvailable) {
+        state.recording ? stopServerRecording() : startServerRecording();
+      } else if (state.recog) {
+        state.recording ? (state.recog.stop(), stopRecording()) : startRecording();
+      }
     });
 
     els.camera.addEventListener('click', openCamera);
@@ -582,8 +688,14 @@
     applyFontSize();
     setFlow('find');
     setMode('live');
+    // 先探测服务能力（对话代理 + 服务端语音转写），欢迎语按实际能力提示
+    const [detected, asrOk] = await Promise.all([API.autodetectProxy(), API.autodetectAsr()]);
+    state.asrAvailable = asrOk && Boolean(navigator.mediaDevices && window.MediaRecorder);
+    if (!state.recog && !state.asrAvailable) {
+      els.mic.disabled = true;
+      els.mic.title = '当前浏览器不支持语音输入，请用 Chrome/Edge 或直接打字';
+    }
     welcome();
-    const detected = await API.autodetectProxy();
     if (detected) {
       addMsg('ai', '已连接内置在线模型服务（无需 API Key），点麦克风说话，或选一个预置场景开始。', { meta: '就绪' });
     } else if (!API.ready()) {
