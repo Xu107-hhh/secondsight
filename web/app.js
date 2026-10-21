@@ -29,6 +29,7 @@
     recorderStream: null,
     audioChunks: [],
     recTimer: null,
+    micBusy: false,          // 麦克风权限请求进行中（防重复点击）
   };
 
   const PLACEHOLDER = {
@@ -474,6 +475,12 @@
   // 与原生识别同交互：点一下开录，再点一下结束 → 转写填入输入框并自动发送
 
   async function startServerRecording() {
+    if (state.micBusy) return;
+    state.micBusy = true;
+    // 立即给视觉反馈：等浏览器权限弹窗期间，按钮不能看起来"没反应"
+    els.mic.classList.add('recording');
+    els.mic.setAttribute('aria-label', '正在打开麦克风');
+    els.input.placeholder = '正在打开麦克风…如浏览器弹出询问，请点"允许"';
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       state.recorderStream = stream;
@@ -483,12 +490,17 @@
       state.mediaRecorder.onstop = onRecorderStop;
       state.mediaRecorder.start();
       state.recording = true;
-      els.mic.classList.add('recording');
+      state.micBusy = false;
       els.mic.setAttribute('aria-label', '正在录音，再点一次结束');
       els.input.placeholder = '在听…请说（再点一次结束）';
       state.recTimer = setTimeout(() => { if (state.recording) stopServerRecording(); }, 20000); // 单次最长 20 秒
     } catch (err) {
-      addMsg('ai', '麦克风打不开（' + err.message + '）。请允许浏览器使用麦克风，或直接打字提问。', { meta: '提示', bad: true });
+      state.micBusy = false;
+      state.recording = false;
+      els.mic.classList.remove('recording');
+      els.mic.setAttribute('aria-label', '开始语音输入');
+      els.input.placeholder = PLACEHOLDER[state.flow] || PLACEHOLDER.find;
+      addMsg('ai', '麦克风打不开（' + err.message + '）。请检查：①浏览器地址栏左侧的麦克风权限设为"允许"；②Windows 设置 → 隐私和安全性 → 麦克风 已开启。也可以直接打字提问。', { meta: '提示', bad: true });
     }
   }
 
