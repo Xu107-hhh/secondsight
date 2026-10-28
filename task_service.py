@@ -265,7 +265,7 @@ class TaskService:
             return dict(id=str(uuid.uuid4()), revision=0, domain="general", status="active", goal="",
                         facts=[], history=[], images=[], evidence=[], missing=[], next_steps=[],
                         warnings=[], restrictions=[], answer="", category="", provider="", reuse_aid=False,
-                        comparisons=[], image_origins=[])
+                        comparisons=[], image_origins=[], selected_source_ids=[])
         try:
             raw = json.dumps(state, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
             if len(raw.encode()) > 96_000:
@@ -390,8 +390,10 @@ class TaskService:
         if state["status"] == "ended":
             raise TaskError(422, "本次任务已结束，请开始新任务。")
         if request.action == "evidence" and not text and not request.images:
-            sources = self._select_sources(state["domain"], state["category"], state["provider"],
-                                           " ".join(str(f["value"]) for f in state["facts"]))
+            # The signed selection already passed route/model/region checks on its turn.
+            # Reconstructing from extracted facts would lose unextracted scope such as 国内.
+            sources = [self.sources[source_id] for source_id in state.get("selected_source_ids", [])
+                       if source_id in self.sources]
             state["evidence"], warnings = self._evidence(state["evidence"], sources)
             state["warnings"] = list(dict.fromkeys(state["warnings"] + warnings))
             answer = "；".join(f'{e["title"]}，{e["location"]}，核验日期{e["verified_on"]}：{e["quote"]}' for e in state["evidence"])
@@ -522,6 +524,7 @@ class TaskService:
         # Every substantive turn supersedes the prior answer, even if extraction missed a condition.
         state.update(revision=old["revision"] + 1, domain=domain, goal=result.goal,
                      images=changed_images, category=category, provider=provider, reuse_aid=reuse,
+                     selected_source_ids=[source["id"] for source in sources],
                      evidence=evidence, missing=result.missing, next_steps=result.next_steps,
                      warnings=list(dict.fromkeys(result.warnings + fact_warnings + reference_warnings)),
                      restrictions=result.restrictions)

@@ -510,6 +510,25 @@ class TaskServiceTests(unittest.IsolatedAsyncioTestCase):
             prompt = json.loads(self.model.messages[0][-1]["content"][0]["text"])
             self.assertNotIn("east-dog", [s["id"] for s in prompt["sources"]])
 
+    async def test_evidence_replay_preserves_previously_verified_domestic_scope(self):
+        self.sources.append({**self.sources[-1], "id": "east-dog", "provider": "中国东方航空",
+                             "region": "中国大陆国内航线", "text": "国内导盲犬须提前申请。"})
+        service = self.service(reply(domain="travel", facts=[], evidence=[
+            dict(source_id="east-dog", quote="国内导盲犬须提前申请。")]))
+        first = await service.process_turn({"text": "我要坐东航国内航班，携带导盲犬"})
+        self.assertEqual([entry["source_id"] for entry in first["evidence"]], ["east-dog"])
+        replay = await service.process_turn({"state": first["state"], "action": "evidence"})
+        self.assertEqual(replay["evidence"], first["evidence"])
+        self.assertIn("国内导盲犬须提前申请", replay["speech"])
+        self.assertEqual(len(self.model.messages), 1)
+
+    async def test_evidence_replay_still_revalidates_current_registry_text(self):
+        service = self.service(reply(evidence=[dict(source_id="mag", quote="不能在行走时操作。")]))
+        first = await service.process_turn({"text": "放大器"})
+        service.sources["mag"]["text"] = "资料已更新，旧内容已撤下。"
+        replay = await service.process_turn({"state": first["state"], "action": "evidence"})
+        self.assertEqual(replay["evidence"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
