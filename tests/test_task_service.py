@@ -401,6 +401,115 @@ class TaskServiceTests(unittest.IsolatedAsyncioTestCase):
         second = await service.process_turn({"state": first["state"], "text": "现在看Luna 6放大器"})
         self.assertFalse(any(f["key"] in ("product_model", "width") for f in second["state"]["facts"]))
 
+    async def test_inherited_aid_images_require_consent_across_repeated_travel_turns(self):
+        service = self.service(reply(), reply(domain="travel"), reply(domain="travel"), reply(domain="travel"))
+        first = await service.process_turn({"text": "看放大器", "images": [image()]})
+        second = await service.process_turn({"state": first["state"], "text": "我要坐国航飞机", "images": [image()]})
+        third = await service.process_turn({"state": second["state"], "text": "继续确认", "images": [image("renamed")]})
+        for messages in self.model.messages[1:]:
+            self.assertFalse(any(part["type"] == "image_url" for part in messages[-1]["content"]))
+            self.assertEqual(json.loads(messages[-1]["content"][0]["text"])["images"], [])
+        await service.process_turn({"state": third["state"], "text": "允许沿用辅具", "images": [image()], "reuse_aid": True})
+        self.assertTrue(any(part["type"] == "image_url" for part in self.model.messages[-1][-1]["content"]))
+
+    async def test_new_travel_photo_is_available_while_old_aid_photo_is_withheld(self):
+        service = self.service(reply(), reply(domain="travel"))
+        first = await service.process_turn({"text": "放大器", "images": [image()]})
+        new_photo = {"id": "ticket", "label": "机票", "data_url": "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\nnew ticket").decode()}
+        await service.process_turn({"state": first["state"], "text": "国航飞机", "images": [image(), new_photo]})
+        sent = [p["image_url"]["url"] for p in self.model.messages[1][-1]["content"] if p["type"] == "image_url"]
+        self.assertEqual(sent, [new_photo["data_url"]])
+
+    async def test_unspaced_model_switch_invalidates_old_dimensions_and_sources(self):
+        self.sources.append({**self.sources[0], "id": "mag2", "model": "Luna 6"})
+        service = self.service(reply(facts=[fact("product_model", "Snow 12", "Snow 12"),
+                                           fact("width", 30, "宽30厘米", "cm", subject="Snow 12")]), reply())
+        first = await service.process_turn({"text": "助视器是Snow 12，Snow 12宽30厘米"})
+        second = await service.process_turn({"state": first["state"], "text": "现在改用Luna6助视器"})
+        self.assertEqual(second["state"]["facts"], [])
+        prompt = json.loads(self.model.messages[1][-1]["content"][0]["text"])
+        self.assertEqual([s["id"] for s in prompt["sources"]], ["mag2"])
+
+    async def test_negated_rail_and_positive_air_correction_selects_air(self):
+        service = self.service(reply(domain="travel"), reply(domain="travel"))
+        first = await service.process_turn({"text": "我要坐高铁"})
+        second = await service.process_turn({"state": first["state"], "text": "不坐高铁了，改坐飞机"})
+        self.assertEqual(second["state"]["category"], "air")
+        self.assertEqual(second["state"]["provider"], "")
+        prompt = json.loads(self.model.messages[1][-1]["content"][0]["text"])
+        self.assertEqual(prompt["sources"], [])
+
+    async def test_ambiguous_airlines_clear_saved_provider_and_request_confirmation(self):
+        service = self.service(reply(domain="travel"), reply(domain="travel"))
+        first = await service.process_turn({"text": "我要坐国航飞机"})
+        second = await service.process_turn({"state": first["state"], "text": "可能国航或者东航，帮我确认"})
+        self.assertEqual(second["state"]["provider"], "")
+        self.assertIn("运营方", "".join(second["missing"]))
+        prompt = json.loads(self.model.messages[1][-1]["content"][0]["text"])
+        self.assertEqual(prompt["sources"], [])
+
+    async def test_from_air_china_change_eastern_is_an_explicit_provider_correction(self):
+        service = self.service(reply(domain="travel"))
+        result = await service.process_turn({"text": "从国航改东航"})
+        self.assertEqual(result["state"]["provider"], "中国东方航空")
+
+    async def test_uncited_travel_claim_and_unsafe_action_are_withdrawn(self):
+        service = self.service(reply(domain="travel", answer="国航所有航班都不用申请，可以直接登机。",
+                                     evidence=[], next_steps=["直接登机，不必确认"]))
+        result = await service.process_turn({"text": "国航航班能带辅具吗"})
+        self.assertNotIn("都不用申请", result["answer"])
+        self.assertNotIn("直接登机", "".join(result["next_steps"]))
+        self.assertIn("确认", result["answer"])
+
+    async def test_subject_swapped_numbers_in_multi_quantity_quote_are_not_facts(self):
+        quote = "A重1200克，B重1公斤"
+        service = self.service(reply(facts=[fact("weight", 1, quote, "kg", subject="A"),
+                                           fact("weight", 1200, quote, "g", subject="B")]))
+        result = await service.process_turn({"text": "比较盲杖，" + quote})
+        self.assertEqual(result["state"]["facts"], [])
+        self.assertEqual(result["comparisons"], [])
+
+    async def test_product_number_requires_subject_in_the_atomic_quote(self):
+        service = self.service(reply(facts=[fact("weight", 1, "B重1公斤", "kg", subject="A")]))
+        result = await service.process_turn({"text": "比较盲杖，A重1200克，B重1公斤"})
+        self.assertEqual(result["state"]["facts"], [])
+
+    async def test_subject_from_other_clause_cannot_bind_a_different_quantity(self):
+        service = self.service(reply(facts=[fact("weight", 1, "A长85厘米，B重1公斤", "kg", subject="A")]))
+        result = await service.process_turn({"text": "比较盲杖，A长85厘米，B重1公斤"})
+        self.assertEqual(result["state"]["facts"], [])
+
+    async def test_restrictions_are_visible_in_top_level_warnings(self):
+        service = self.service(reply(restrictions=["不能在行走时操作"], warnings=["电池容量未确认"]))
+        result = await service.process_turn({"text": "放大器"})
+        self.assertIn("不能在行走时操作", result["warnings"])
+        self.assertIn("电池容量未确认", result["warnings"])
+
+    async def test_aid_image_weight_with_default_user_subject_does_not_leak(self):
+        service = self.service(reply(facts=[fact("weight", 228, "重量228克", "g", origin="image", image_id="photo-1")]),
+                               reply(domain="travel"))
+        first = await service.process_turn({"text": "看看这个放大器", "images": [image()]})
+        await service.process_turn({"state": first["state"], "text": "坐国航飞机", "images": [image()]})
+        prompt = json.loads(self.model.messages[1][-1]["content"][0]["text"])
+        self.assertEqual(prompt["model_observations"], [])
+        self.assertEqual(prompt["confirmed_user_facts"], [])
+
+    async def test_known_and_uncatalogued_airlines_are_still_ambiguous(self):
+        service = self.service(reply(domain="travel"))
+        result = await service.process_turn({"text": "可能坐国航或厦门航空飞机"})
+        self.assertEqual(result["state"]["provider"], "")
+        prompt = json.loads(self.model.messages[0][-1]["content"][0]["text"])
+        self.assertEqual(prompt["sources"], [])
+
+    async def test_domestic_only_rules_require_explicit_route_scope(self):
+        self.sources.append({**self.sources[-1], "id": "east-dog", "provider": "中国东方航空",
+                             "region": "中国大陆国内航线", "text": "国内导盲犬须提前申请。"})
+        for text in ("我要乘东航飞洛杉矶，带导盲犬", "东航带导盲犬", "东航飞加拿大带导盲犬"):
+            service = self.service(reply(domain="travel"))
+            await service.process_turn({"text": text})
+            prompt = json.loads(self.model.messages[0][-1]["content"][0]["text"])
+            self.assertNotIn("east-dog", [s["id"] for s in prompt["sources"]])
+
 
 if __name__ == "__main__":
     unittest.main()
