@@ -1,136 +1,96 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#e8470a">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23e8470a'/%3E%3Cellipse cx='50' cy='50' rx='34' ry='22' fill='none' stroke='%23fff' stroke-width='9'/%3E%3Ccircle cx='50' cy='50' r='11' fill='%23fff'/%3E%3C/svg%3E">
-<title>看见 SecondSight · 任务式视障视觉管家</title>
-<link rel="stylesheet" href="style.css?v=24">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f5ed">
+  <title>看见 SecondSight · 一起把事情办好</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23ba390c'/%3E%3Cpath d='M7 24Q24 4 41 24Q24 44 7 24Z' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='24' cy='24' r='6' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css?v=2">
+  <script defer src="task-api.js?v=2"></script>
+  <script defer src="task-client.js?v=2"></script>
+  <script defer src="app.js?v=2"></script>
 </head>
 <body>
-<a class="skip-link" href="#chat-log">跳到对话区</a>
-
-<header class="app-header">
-  <div class="brand">
-    <span class="logo" aria-hidden="true"><svg viewBox="0 0 44 44" width="34" height="34"><ellipse cx="22" cy="22" rx="16" ry="10.5" fill="none" stroke="#fdf9f0" stroke-width="3.4"/><circle cx="22" cy="22" r="5" fill="#e04717"/><circle cx="22" cy="22" r="10.5" fill="none" stroke="#e04717" stroke-width="1.4" opacity=".55"/></svg></span>
-    <div class="brand-text">
-      <h1>看见 <span class="en">SecondSight</span></h1>
-      <p class="tagline">你说话，我看见，事情就办完</p>
+  <a class="skip-link" href="#composer">跳到输入区</a>
+  <a class="skip-link second-skip" href="#answer">跳到最新回答</a>
+  <header class="app-header">
+    <a class="brand" href="./" aria-label="看见 SecondSight 首页">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M6 24Q24 3 42 24Q24 45 6 24Z"/><circle cx="24" cy="24" r="6"/></svg></span>
+      <span><strong>看见</strong><span class="brand-en">SecondSight</span></span>
+    </a>
+    <button id="open-settings" class="quiet-button" type="button" aria-haspopup="dialog">阅读与语音设置</button>
+  </header>
+  <main id="main">
+    <section class="intro" aria-labelledby="welcome-title">
+      <div><p class="intro-note">你的辅具与出行助手</p><h1 id="welcome-title">把眼前的事，<br>一步步办好。</h1></div>
+      <p class="intro-description">说说你想做什么，也可以拍下商品参数或说明书。<br class="desktop-break">我们一起核对条件、查清依据，再走下一步。</p>
+    </section>
+    <div class="workspace">
+      <section id="composer" class="compose-panel" aria-labelledby="compose-title" tabindex="-1">
+        <div class="section-heading"><h2 id="compose-title">先从一句话开始</h2><span class="small-note">可随时打断</span></div>
+        <button id="mic" class="voice-button" type="button" aria-describedby="voice-help" aria-pressed="false">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="11" y="3" width="10" height="17" rx="5"/><path d="M6 15v1a10 10 0 0 0 20 0v-1M16 26v4M11 30h10"/></svg>
+          <span id="mic-label">点击说话</span><span id="record-clock" class="record-clock" aria-hidden="true" hidden></span>
+        </button>
+        <p id="voice-help" class="help-text">再点一次结束并发送，最长录音 20 秒。</p>
+        <p id="status" class="activity-status" role="status" aria-live="polite" aria-atomic="true">准备好了。语音、文字、照片都可以。</p>
+        <form id="task-form">
+          <label for="question">也可以打字告诉我</label>
+          <textarea id="question" rows="3" maxlength="4000" placeholder="例如：帮我比较 Snow 12 和 Luna 6 助视器。" aria-describedby="input-help"></textarea>
+          <p id="input-help" class="help-text">补充信息会留在当前任务里。换个问题，也能接着说。</p>
+          <div id="photos" class="photos" aria-label="当前任务照片"></div>
+          <div class="photo-actions">
+            <button id="camera" type="button" class="outline-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>拍照</button>
+            <button id="upload" type="button" class="outline-button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 6-6 4 4 3-3 5 5"/><circle cx="16" cy="8" r="1"/></svg>上传照片</button>
+            <span id="photo-count" class="small-note">最多 4 张</span>
+          </div>
+          <input id="photo-files" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+          <label class="check-row" for="reuse-aid"><input id="reuse-aid" type="checkbox"><span>出行时，使用本任务已确认的辅具信息</span></label>
+          <div class="submit-row"><button id="send" class="primary-button" type="submit">发送并继续</button><button id="stop" class="outline-button" type="button">停止全部</button></div>
+        </form>
+        <div id="error-panel" class="error-panel" hidden><p id="error-text"></p><button id="retry" type="button" class="outline-button">重试这次请求</button></div>
+        <div id="start-prompts" class="start-prompts"><p>还没想好怎么说？</p>
+          <button type="button" data-prompt="帮我比较 Snow 12 和 Luna 6 助视器。请先告诉我还需要哪些使用条件。">比较两款助视器</button>
+          <button type="button" data-prompt="我是视障乘客，独自坐火车需要准备什么？我会携带盲杖。">带盲杖坐火车</button>
+        </div>
+      </section>
+      <section id="task-panel" class="task-panel" aria-labelledby="task-title">
+        <div class="section-heading"><h2 id="task-title">当前任务</h2><span id="task-status" class="status-pill">尚未开始</span></div>
+        <p id="task-goal" class="task-goal">把想做的事告诉我，我们从这里开始。</p><p id="task-revision" class="small-note" hidden></p>
+        <div id="task-details" hidden><h3>还需要确认</h3><ul id="task-missing" class="plain-list"></ul><h3>接下来可以做</h3><ol id="task-next" class="plain-list"></ol></div>
+        <div class="task-actions"><button id="new-task" type="button" class="outline-button">新建任务</button><button id="end-task" type="button" class="quiet-button" disabled>结束任务</button></div>
+        <p class="help-text">任务和照片仅保留在当前页面。刷新或新建任务后清空。</p>
+      </section>
+      <section id="answer-panel" class="answer-panel" aria-labelledby="answer-title">
+        <div class="section-heading"><h2 id="answer-title">我们一起核对</h2><span id="answer-indicator" class="small-note">等待你的问题</span></div>
+        <div id="answer-empty" class="answer-empty"><svg viewBox="0 0 128 100" aria-hidden="true"><path d="M15 51Q64 0 113 51Q64 102 15 51Z"/><circle cx="64" cy="51" r="18"/><path d="M53 51h22M64 40v22"/></svg><h3>先了解，再决定。</h3><p>适用条件、信息缺口和可核对的来源，<br>会和回答一起放在这里。</p><p class="help-text">照片用于了解眼前的信息。识别不清时，我会请你补充。</p></div>
+        <article id="answer" tabindex="-1" hidden>
+          <p id="answer-text" class="answer-text"></p>
+          <div class="answer-actions"><button id="relisten" type="button" class="outline-button">重听回答</button><button id="continue" type="button" class="outline-button">继续补充</button></div>
+          <section id="warnings-section" class="restrictions" hidden><h3>适用条件与提醒</h3><ul id="warnings" class="plain-list"></ul></section>
+          <section id="changes-section" class="changes-section" hidden><h3>这次更新了什么</h3><ul id="changes" class="plain-list"></ul></section>
+          <details id="evidence-details" class="evidence-details"><summary id="evidence-summary">查看依据与来源</summary><div id="evidence-list"></div></details>
+          <div class="query-actions" aria-label="继续核对"><button id="query-evidence" type="button" class="quiet-button">核对并朗读依据</button><button id="query-next" type="button" class="quiet-button">告诉我下一步</button></div>
+        </article>
+        <details id="history-panel" class="history-panel" hidden><summary>查看本任务的对话记录</summary><div id="history"></div></details>
+      </section>
     </div>
-  </div>
-  <div class="header-actions">
-    <span class="track-chip" aria-hidden="true">科技无碍赛道</span>
-    <span id="mode-pill" class="pill pill-live" role="status">实时模式</span>
-    <button id="btn-settings" class="icon-btn" aria-label="打开设置"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h3M11 17h9"/><circle cx="16" cy="7" r="2.4"/><circle cx="9" cy="17" r="2.4"/></svg><span class="icon-btn-text">设置</span></button>
-  </div>
-</header>
-
-<nav class="flows" aria-label="功能选择（说完话会自动切换，也可手动点选）">
-  <button class="flow-btn is-active" data-flow="find" aria-pressed="true">
-    <span class="flow-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span><span class="flow-name">找物</span><span class="flow-hint">东西放哪了</span>
-  </button>
-  <button class="flow-btn" data-flow="read" aria-pressed="false">
-    <span class="flow-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-1.6-4.5-2-8-2v14c3.5 0 6 .4 8 2 2-1.6 4.5-2 8-2V4c-3.5 0-6 .4-8 2z"/><path d="M12 6v14"/></svg></span><span class="flow-name">读物</span><span class="flow-hint">药盒·快递单</span>
-  </button>
-  <button class="flow-btn" data-flow="buy" aria-pressed="false">
-    <span class="flow-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2.2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h7.6a1.5 1.5 0 0 0 1.5-1.2L20 8H6"/></svg></span><span class="flow-name">买对</span><span class="flow-hint">辅具适配</span>
-  </button>
-  <button class="flow-btn" data-flow="travel" aria-pressed="false">
-    <span class="flow-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="14" rx="3"/><path d="M6 10h12"/><circle cx="9.5" cy="13.2" r=".9"/><circle cx="14.5" cy="13.2" r=".9"/><path d="M8.5 21l1.6-4M15.5 21l-1.6-4M12 17v4"/></svg></span><span class="flow-name">出行</span><span class="flow-hint">辅具带不带的走</span>
-  </button>
-</nav>
-
-<div class="mobile-hint" role="note">
-  本作品为<strong>手机优先</strong>的语音相机助手：手机浏览器打开即可用摄像头与语音。
-  电脑上体验请允许浏览器使用<strong>摄像头/麦克风</strong>，效果相同。
-</div>
-
-<main id="main">
-  <section id="chat-log" role="log" aria-label="对话记录" aria-live="polite"></section>
-
-  <section id="scene-strip" aria-label="预置场景库">
-    <div class="strip-head">
-      <h2>预置场景</h2>
-      <button id="btn-mode" class="text-btn">切换到预置模式</button>
-    </div>
-    <div id="scene-list" class="scene-list" role="list"></div>
-    <p class="strip-note">预置模式用于弱网/断网演示，回答为预先记录的演示结果，页面会明确标注，不冒充实时回答。</p>
-  </section>
-</main>
-
-<footer class="composer">
-  <div id="pending-image" class="pending-image" hidden>
-    <img id="pending-img-preview" alt="待识别的照片">
-    <button id="btn-remove-image" class="text-btn">✕ 移除照片</button>
-  </div>
-  <div class="composer-row">
-    <button id="btn-camera" class="big-btn" aria-label="拍照识别"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7l1.5-2.5h3L15 7"/><circle cx="12" cy="13.3" r="3.2"/></svg></button>
-    <button id="btn-album" class="big-btn" aria-label="从相册选择照片"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M20 16l-5-5-9 9"/></svg></button>
-    <button id="btn-mic" class="big-btn" aria-label="开始语音输入"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
-    <label for="msg-input" class="visually-hidden">输入你的问题</label>
-    <input id="msg-input" type="text" autocomplete="off" placeholder="点麦克风说话，或输入问题">
-    <button id="btn-send" class="send-btn" aria-label="发送问题"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11.5L21 3.5l-6 17.5-3.5-7z"/><path d="M21 3.5L11.5 14"/></svg>发送</button>
-  </div>
-  <p class="disclaimer">天猫AI黑客松参赛演示 · 生活辅助工具，不构成医疗建议</p>
-</footer>
-
-<!-- 相机弹层 -->
-<div id="camera-modal" class="modal" hidden>
-  <div class="modal-card" role="dialog" aria-modal="true" aria-label="拍照">
-    <video id="cam-video" autoplay playsinline muted></video>
-    <div class="modal-actions">
-      <button id="btn-capture" class="send-btn">拍照识别</button>
-      <button id="btn-close-camera" class="text-btn">关闭</button>
-    </div>
-  </div>
-</div>
-
-<!-- 设置弹层 -->
-<div id="settings-modal" class="modal" hidden>
-  <div class="modal-card settings-card" role="dialog" aria-modal="true" aria-label="设置">
-    <h2>设置</h2>
-    <fieldset>
-      <legend>模型连接</legend>
-      <p id="set-conn" role="status" style="margin:0 0 10px;font-size:12.5px;color:#8a5a00;"></p>
-      <label>API Key（只存在本机浏览器，用于直连演示）<input id="set-apikey" type="password" placeholder="DashScope API Key"></label>
-      <label>代理地址（公开部署时填，避免暴露 Key）<input id="set-proxy" type="text" placeholder="如 http://localhost:8787/llm"></label>
-      <label>视觉模型<input id="set-vlmodel" type="text" value="qwen3.8-flash"></label>
-      <label>文本模型<input id="set-textmodel" type="text" value="qwen3.8-flash"></label>
-    </fieldset>
-    <fieldset>
-      <legend>用户档案（"买对"适配判定用）</legend>
-      <label>称呼<input id="set-uname" type="text" placeholder="如：我妈"></label>
-      <label>身高体型<input id="set-height" type="text" placeholder="如：160cm，偏瘦"></label>
-      <label>身体状况<input id="set-condition" type="text" placeholder="如：偏瘫，左侧无力，右手可操作"></label>
-      <label>居住环境<input id="set-home" type="text" placeholder="如：老小区无电梯，户门宽约75cm"></label>
-    </fieldset>
-    <fieldset>
-      <legend>语音与显示</legend>
-      <label>朗读语速（0.5 – 1.5）<input id="set-rate" type="number" min="0.5" max="1.5" step="0.1" value="1"></label>
-      <label>字号
-        <select id="set-font">
-          <option value="1">标准</option>
-          <option value="1.2">大</option>
-          <option value="1.4">特大</option>
-        </select>
-      </label>
-      <label class="checkbox-line"><input id="set-autotts" type="checkbox" checked> 自动朗读回答</label>
-    </fieldset>
-    <div class="modal-actions">
-      <button id="btn-save-settings" class="send-btn">保存设置</button>
-      <button id="btn-close-settings" class="text-btn">关闭</button>
-    </div>
-  </div>
-</div>
-
-<input id="file-input" type="file" accept="image/*" hidden>
-
-<script src="prompts.js?v=24"></script>
-<script src="api.js?v=24"></script>
-<script src="rag-data.js?v=24"></script>
-<script src="rag.js?v=24"></script>
-<script src="scenes.js?v=24"></script>
-<script src="app.js?v=24"></script>
+  </main>
+  <footer class="page-footer"><p>看见 SecondSight <span>陪你核对每一步</span></p><nav aria-label="演示与评测"><a href="eval-v2.html">任务评测</a><a href="eval.html">早期版本评测</a></nav></footer>
+  <dialog id="camera-dialog" aria-labelledby="camera-title">
+    <div class="dialog-heading"><h2 id="camera-title">拍下要核对的信息</h2><button id="close-camera" type="button" class="quiet-button">关闭相机</button></div>
+    <p id="camera-help">将参数、型号或说明文字放在画面中，尽量拍清楚。</p><video id="camera-video" autoplay playsinline muted aria-label="相机预览"></video>
+    <div class="dialog-actions"><button id="capture" type="button" class="primary-button" disabled>拍下这张</button><button id="camera-upload" type="button" class="outline-button">改为上传照片</button></div>
+  </dialog>
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <div class="dialog-heading"><h2 id="settings-title">阅读与语音</h2><button id="close-settings" class="quiet-button" type="button">完成</button></div>
+    <label for="font-size">文字大小</label><select id="font-size"><option value="normal">标准</option><option value="large">大字</option><option value="largest">特大字</option></select>
+    <label for="speech-rate">朗读语速</label><select id="speech-rate"><option value="0.8">慢一点</option><option value="1">标准速度</option><option value="1.2">快一点</option><option value="1.4">更快</option></select>
+    <label class="check-row" for="auto-speak"><input id="auto-speak" type="checkbox" checked><span>自动朗读回答</span></label>
+    <p class="help-text">正在使用读屏软件时，可关闭自动朗读，按自己的节奏阅读。</p><p class="help-text">只在此浏览器保存字号、语速与朗读偏好，不保存任务或照片。</p>
+    <button id="clear-storage" type="button" class="outline-button">清除本地偏好</button>
+    <details class="advanced-settings"><summary>连接信息</summary><p id="health-status">正在检查服务连接…</p><button id="check-health" type="button" class="outline-button">重新检查</button></details><p id="settings-status" class="help-text"></p>
+  </dialog>
 </body>
 </html>

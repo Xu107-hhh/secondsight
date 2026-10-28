@@ -1,0 +1,34 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const p = path.join(__dirname, '../web/task-api.js');
+const impl = fs.existsSync(p) ? require(p) : {};
+test('turn uses same-origin contract, safe JSON and injected fetch', async () => {
+  assert.equal(typeof impl.createTaskAPI, 'function');
+  let request; const body = { state: null, text: '轮椅', images: [], action: 'turn', reuse_aid: false };
+  const api = impl.createTaskAPI({ fetch: async (url, options) => { request = { url, options }; return { ok: true, json: async () => ({ state: {}, answer: '结果', speech: '结果', evidence: [], missing: [], next_steps: [], changes: [], warnings: [] }) }; } });
+  await api.turn(body);
+  assert.equal(request.url, '/task/turn');
+  assert.ok(!/[^\x00-\x7f]/.test(request.options.body));
+  assert.deepEqual(JSON.parse(request.options.body), body);
+});
+test('ASR sends raw audio/wav and TTS uses binary endpoint without truncation', async () => {
+  assert.equal(typeof impl.createTaskAPI, 'function'); const sent = [];
+  const api = impl.createTaskAPI({ fetch: async (url, options) => { sent.push({ url, options }); return { ok: true, json: async () => ({ text: '转写' }), blob: async () => new Blob(['mp3'], { type: 'audio/mpeg' }) }; } });
+  const wav = new Blob(['wav'], { type: 'audio/wav' });
+  assert.equal(await api.transcribe(wav), '转写');
+  assert.equal(sent[0].options.body, wav); assert.equal(sent[0].options.headers['Content-Type'], 'audio/wav');
+  await api.synthesize('先确认。', 1.2);
+  assert.equal(sent[1].url, '/tts?fmt=bin'); assert.equal(JSON.parse(sent[1].options.body).text, '先确认。');
+});
+test('deadline aborts requests and returns actionable error', async () => {
+  assert.equal(typeof impl.createTaskAPI, 'function'); let aborted = false;
+  const api = impl.createTaskAPI({ timeoutMs: 10, fetch: (_url, options) => new Promise((_resolve, reject) => options.signal.addEventListener('abort', () => { aborted = true; reject(new DOMException('Aborted', 'AbortError')); })) });
+  await assert.rejects(api.health(), /超时/); assert.equal(aborted, true);
+});
+test('upstream error text cannot leak provider payload or credentials', async () => {
+  assert.equal(typeof impl.createTaskAPI, 'function');
+  const api = impl.createTaskAPI({ fetch: async () => ({ ok: false, status: 502, json: async () => ({ detail: 'Bearer sk-private upstream secret' }) }) });
+  await assert.rejects(api.health(), error => /服务/.test(error.message) && !/sk-private/.test(error.message));
+});
