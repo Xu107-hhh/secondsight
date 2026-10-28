@@ -25,3 +25,7 @@ node_modules/
 
 # 扫描器本地状态
 .mimosa/
+
+# v2本地浏览器验证产物
+.playwright-cli/
+outputs/

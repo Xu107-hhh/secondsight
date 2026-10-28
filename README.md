@@ -20,7 +20,55 @@ models: #关联模型
 license: Apache License 2.0
 ---
 
-# 看见 SecondSight
+# 看见 SecondSight v2
+
+面向能够使用智能手机的视障成年人，用语音、图片及可核查资料完成辅具理解、比较和出行准备。辅具首版覆盖助视器、盲杖；出行首版覆盖铁路和民航。
+
+**这是独立的 v2 开发版本，尚未替换线上 v1。** 分支 `feat/secondsight-v2`；v1 回退标签 `v1-finalist-20261028`，提交 `76aa96e`。原 `secondsight` 目录和线上空间继续保留。
+
+## Windows 本地运行
+
+建议使用已安装的 Python 3.12。当前机器默认 `python` 指向的 Anaconda SSL 环境有故障，请用 `py -3.12` 建立隔离环境：
+
+```powershell
+cd 'D:\Xu Data\竞赛\天猫ai黑客松\secondsight-v2'
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+$env:PORT = '7862'
+# 真实调用需要在当前 PowerShell 环境设置 DASHSCOPE_API_KEY，不要保存到代码或提交到 Git。
+.\.venv\Scripts\python.exe server.py
+```
+
+打开 http://localhost:7862 。不配置模型密钥时，页面、资料及评测标准可以查看，真实问答会明确提示服务未配置，不会返回模拟答案。语音还需要可用的百炼 ASR/TTS 模型额度。手机相机和麦克风要求安全上下文；手机访问普通局域网 HTTP 地址通常无法授权，真实手机验收需使用 HTTPS 测试部署或浏览器认可的安全上下文。
+
+## 实现与资料
+
+- `POST /task/turn`：统一任务服务；保存目标、条件、图片版本、缺失信息和依据。条件或图片更新后重新判断，切换任务域不会直接清空已确认用户条件。
+- `GET /task/health`：是否配置在线模型；`GET /task/sources`：可核验资料登记表。
+- `/asr`、`/tts`、`/llm`：保留既有服务；新任务默认模型为 `qwen3.8-flash`，可用服务端 `TASK_MODEL` 环境变量调整。
+- 图片和任务不写浏览器持久存储或服务端文件，只在当前页面内存保留。浏览器仅保存字号、语速、自动朗读偏好，可清除。
+- 任务快照有服务端签名；当前单进程重启后旧任务失效，页面会提示新建。首版不支持多进程负载均衡或账号云同步。
+- 来源和引用位置见 [资料核验记录](docs/v2-sources.md)；英文资料的中文转述有明确标识。引用通过登记编号和原文匹配检查，不等于语义正确性保证。
+
+## 验证与交付边界
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_*.py' -v
+node --test tests/*.test.cjs
+```
+
+新评测入口 http://localhost:7862/eval-v2.html ：20个任务（辅具8、出行8、跨任务4），支持 v2、同资料通用 Qwen、v1提示词适配器。运行后逐项人工判定，导出 JSON / Markdown。图片案例需按说明上传素材。每次真实调用都会消耗所配置服务额度；在隔离测试服务连续跑多组时可按需要设置 `RATE_LIMIT_PER_HOUR`，不要改线上 v1 的配置。
+
+v1提示词适配器不是旧前端整机体验，对照结果应明确说明。旧 `eval.html` 和20场景报告保留为历史资产，不能代表当前模型表现。真实模型20场景成绩、真实手机读屏、三次现场连续演示及真实用户验证，只有实际执行后才能记为通过。
+
+协作见 [v2团队任务与验收](docs/v2-team-board.md)，回退及部署隔离见 [v1回退说明](docs/v1-rollback.md)。
+
+---
+
+<details>
+<summary>v1 README 归档（历史状态，以下模型、数据及线上链接不代表 v2 已上线）</summary>
+
+# 看见 SecondSight（v1 归档）
 
 > 面向视障与低视力人群的任务式视觉助手 —— 拍一张照片，AI 帮你 **找物 · 读物 · 买对 · 出行**，语音播报答案。
 > 天猫 AI 黑客松·高校挑战赛 2026 ｜ 科技无碍赛道 ｜ 决赛项目（11/5-7 杭州 48H 封闭开发，11/8 评审）
@@ -103,3 +151,5 @@ python server.py                        # 打开 http://localhost:7860
 1. **任何 Key/token 永不进仓库**——只存在于环境变量。看到 `sk-`/`ms-` 开头的字符串出现在代码、文档、截图、提交信息里，立刻停下来。
 2. 本仓库保持**私有**直到比赛结束；赛后是否开源另行讨论（开源会是很好的作品集）。
 3. 线上空间名 `secondsight`、用户名 `XuYi137` **不能改**（提交表单里的链接会 404）。
+
+</details>

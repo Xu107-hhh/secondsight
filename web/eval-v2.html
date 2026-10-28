@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>看见 · v2 对照评测</title>
+<style>
+:root{font-family:system-ui,"Microsoft YaHei",sans-serif;color:#172322;background:#f6f4ee}body{max-width:1100px;margin:0 auto;padding:24px}h1{font-size:30px}button,select,input,textarea{font:inherit}button,select{min-height:44px;padding:8px 14px;border:1px solid #546965;border-radius:8px;background:white;color:#172322}button{cursor:pointer}button:disabled{opacity:.5;cursor:wait}a{color:#864019}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #bd501e;outline-offset:3px}.bar{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}.notice{padding:16px;border-left:4px solid #b7471d;background:#fff8e8;line-height:1.7}.case{margin:18px 0;padding:20px;background:white;border:1px solid #d5dcd8;border-radius:12px}.case h2{font-size:20px}.case p{line-height:1.6}.result{white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f5f2;padding:12px;max-height:420px;overflow:auto}.judging{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}.judging label{display:grid;gap:5px}textarea{width:100%;box-sizing:border-box;min-height:70px}.bad{color:#a12516}.muted{color:#53615d}input[type=file]{max-width:100%;min-height:44px}details{margin:10px 0}summary{cursor:pointer;min-height:32px}#status{min-height:24px}
+</style></head><body>
+<a href="/">← 返回看见</a><h1>v2 对照评测</h1>
+<p class="notice">20个任务：辅具8个、出行8个、跨任务4个。这里运行真实模型调用，不提供模拟成功结果。每条结果都需人工核实；团队代理测试不能代替真实视障用户试用。接口耗时不包含拍照、语音输入和用户阅读时间。</p>
+<div class="bar"><label>版本 <select id="variant"><option value="v2">v2 任务服务</option><option value="general">通用 Qwen（同资料，允许追问）</option><option value="v1">v1 提示词适配器（非旧版整机体验）</option></select></label><button id="run-all">逐项运行</button><button id="stop">停止</button><button id="json">导出 JSON</button><button id="markdown">导出 Markdown</button></div>
+<p id="status" role="status" aria-live="polite">正在检查模型服务…</p><p id="summary" class="muted">尚无评测结果</p>
+<details><summary>公平对照与使用说明</summary><p>v2和通用Qwen使用同一服务端资料登记表。通用助手会收到用户条件、历史对话和同一批图片，并可提出澄清问题。v1适配器沿用旧四流提示词和旧检索；它适合观察管线差异，不能代替v1手机交互测试。图片案例必须手动上传指定素材，未上传将记为缺素材，不计成功。资料更新后请重新运行并导出新记录。新任务与评测不写入浏览器持久存储，刷新后记录清空，请先导出。</p><p>默认每小时限流可能不足以连续运行全部三组，请在隔离的本地测试服务设置适当限额，保持串行调用。不要为跑分修改线上v1配置。</p></details>
+<main id="cases"></main>
+<script src="prompts.js"></script><script src="rag-data.js"></script><script src="rag.js"></script><script src="eval-core.js"></script><script src="eval-v2.js"></script>
+</body></html>

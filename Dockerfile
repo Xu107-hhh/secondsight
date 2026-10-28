@@ -3,6 +3,8 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY server.py .
+COPY task_service.py .
+COPY data ./data
 COPY web ./web
 ENV PORT=7860
 EXPOSE 7860

@@ -10,6 +10,9 @@ import os
 import tempfile
 import time
 import collections
+import json
+import ipaddress
+from pathlib import Path
 
 import httpx
 import uvicorn
@@ -17,7 +20,10 @@ from dashscope import MultiModalConversation
 from dashscope.audio.tts_v2 import AudioFormat, SpeechSynthesizer
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
+from task_service import TaskError, TaskService, TaskTurnRequest
 
 # 双后端：默认 DashScope（生产）；设 MS_TOKEN 时走魔搭 api-inference（免费过渡方案，无 ASR）
 # UPSTREAM_PROVIDER=ms 时按 MODEL_OVERRIDE 重写模型名（如 Qwen/Qwen3.5-27B，原生多模态）
@@ -40,7 +46,7 @@ TTS_TEXT_LIMIT = 300  # 单条播报字符上限：控制合成时延与网关�
 TTS_CACHE_LIMIT = 48  # LRU 缓存条数：重听/预置场景第二次播报秒回（~48×300KB≈14MB 内存，可承受）
 _TTS_CACHE: "collections.OrderedDict[str, bytes]" = collections.OrderedDict()
 RATE_LIMIT_PER_HOUR = int(os.environ.get("RATE_LIMIT_PER_HOUR", "40"))
-MAX_TOKENS_CAP = 1024
+MAX_TOKENS_CAP = 4096  # v2同资料通用助手对照使用同等输出预算；v1适配器仍请求1024
 ASR_BODY_LIMIT = 8 * 1024 * 1024  # base64 后 ~6MB 原始音频上限（前端录音上限 20 秒，远小于此）
 
 # TTS SDK 从环境变量读 Key（构造器不收 key 参数）；平台已注入 DASHSCOPE_API_KEY，此处兜底
@@ -48,6 +54,82 @@ if PROVIDER != "ms" and API_KEY:
     os.environ.setdefault("DASHSCOPE_API_KEY", API_KEY)
 
 app = FastAPI()
+
+TASK_MODEL = os.environ.get("TASK_MODEL", "qwen3.8-flash")
+SOURCE_PATH = Path(__file__).parent / "data" / "sources.json"
+TRUSTED_PROXY_IPS = {ip.strip() for ip in os.environ.get("TRUSTED_PROXY_IPS", "").split(",") if ip.strip()}
+
+
+async def complete_task(messages):
+    """Bounded, real model call. Provider errors never echo credentials or user data."""
+    if not API_KEY:
+        raise TaskError(503, "在线模型尚未配置，请联系服务提供者；已输入的内容会保留。")
+    try:
+        async with httpx.AsyncClient(timeout=45) as client:
+            response = await client.post(
+                UPSTREAM,
+                json={"model": MODEL_OVERRIDE or TASK_MODEL, "messages": messages,
+                      "temperature": 0.2, "max_tokens": 4096,
+                      "response_format": {"type": "json_object"}},
+                headers={"Authorization": "Bearer " + API_KEY},
+            )
+    except httpx.TimeoutException:
+        raise TaskError(504, "核对时间较长，请稍后重试；你刚才提供的资料仍然保留。") from None
+    except httpx.HTTPError:
+        raise TaskError(502, "模型连接暂时不可用，请检查网络后重试。") from None
+    if response.status_code == 429:
+        raise TaskError(429, "在线服务暂时繁忙，请稍后再试。")
+    if response.status_code in (401, 403):
+        raise TaskError(503, "在线模型连接需要管理员检查配置。")
+    if not response.is_success:
+        raise TaskError(502, "模型服务暂时无法完成核对，请重试。")
+    try:
+        content = response.json()["choices"][0]["message"]["content"]
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError()
+        return content
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise TaskError(502, "模型没有返回可用结果，请重试。") from None
+
+
+task_service = TaskService(complete=complete_task, sources_path=SOURCE_PATH,
+                           model=MODEL_OVERRIDE or TASK_MODEL, timeout=55)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+    # Pydantic's default errors echo input, which may contain complete uploaded photos.
+    if request.url.path == "/task/turn":
+        return JSONResponse(status_code=422, content={"detail": "任务内容格式不正确或图片过大，请检查后重试。"})
+    return JSONResponse(status_code=422, content={"detail": "请求格式不正确。"})
+
+
+@app.get("/task/health")
+async def task_health():
+    return {"ok": bool(API_KEY), "model": MODEL_OVERRIDE or TASK_MODEL}
+
+
+@app.get("/task/sources")
+async def task_sources():
+    return json.loads(SOURCE_PATH.read_text(encoding="utf-8"))
+
+
+@app.post("/task/turn")
+async def task_turn(payload: TaskTurnRequest, request: Request):
+    if payload.action == "turn" and not API_KEY:
+        raise HTTPException(503, "在线模型尚未配置，请联系服务提供者；已输入的内容会保留。")
+    peer = request.client.host if request.client else "?"
+    if peer in TRUSTED_PROXY_IPS:
+        try:
+            peer = str(ipaddress.ip_address(request.headers.get("x-forwarded-for", "").split(",")[0].strip()))
+        except ValueError:
+            pass
+    if not rate_ok("task:" + peer):
+        raise HTTPException(429, "本小时体验次数已达上限，请稍后再试。")
+    try:
+        return await task_service.process_turn(payload)
+    except TaskError as error:
+        raise HTTPException(error.status_code, error.detail) from None
 
 
 # 静态资源一律 no-cache：浏览器每次导航都带条件请求回源校验（未变更则 304 秒回）。
@@ -260,4 +342,4 @@ app.mount("/", StaticFiles(directory="web", html=True), name="web")
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "7860")))
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "7860")), proxy_headers=False)
