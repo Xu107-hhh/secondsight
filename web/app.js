@@ -13,6 +13,7 @@
   let speechGeneration = 0; let speechController = null; let playingAudio = null; let audioUrl = null;
   let asrController = null;
   let healthGeneration = 0;
+  let statusRevision = 0;
   const client = createTaskClient(api, { onChange: render });
   const node = (tag, className, text) => {
     const element = document.createElement(tag);
@@ -21,6 +22,7 @@
     return element;
   };
   function status(text, error = false) {
+    statusRevision++;
     $('status').textContent = text;
     $('status').classList.toggle('is-error', error);
   }
@@ -134,6 +136,7 @@
     status(action === 'end' ? '任务已结束。可以新建任务。' : '回答已更新。可以重听、补充信息或查看依据。');
     if (action === 'evidence') $('evidence-details').open = true;
     if (prefs.autoSpeak || action === 'evidence' || action === 'next') speak(result.speech);
+    else $('answer').focus({ preventScroll: false });
   }
   function audioPlayback(blob, signal) {
     return new Promise((resolve, reject) => {
@@ -359,10 +362,21 @@
     stopSpeech(); prefs = savePreferences(storage, { font: $('font-size').value, rate: Number($('speech-rate').value), autoSpeak: $('auto-speak').checked });
     applyPreferences(); $('settings-status').textContent = '阅读与语音偏好已更新。';
   }
-  async function checkHealth() {
-    const generation = ++healthGeneration; $('health-status').textContent = '正在检查服务连接…';
-    try { const data = await api.health(); if (generation === healthGeneration) $('health-status').textContent = data.ok ? `服务可用。当前服务：${data.model || '已连接'}` : '服务尚未就绪，请稍后重试。'; }
-    catch (_) { if (generation === healthGeneration) $('health-status').textContent = '暂时无法连接服务。请检查网络，或联系提供此页面的人。'; }
+  async function checkHealth(announce = false) {
+    const generation = ++healthGeneration; const revision = statusRevision;
+    $('health-status').textContent = '正在检查服务连接…';
+    const reportUnavailable = message => {
+      if (generation !== healthGeneration) return;
+      $('health-status').textContent = message;
+      const current = client.snapshot();
+      if (announce && revision === statusRevision && !current.busy && !current.error) status(message, true);
+    };
+    try {
+      const data = await api.health();
+      if (generation !== healthGeneration) return;
+      if (data.ok) $('health-status').textContent = `服务可用。当前服务：${data.model || '已连接'}`;
+      else reportUnavailable('服务尚未就绪。请稍后重试，或联系提供此页面的人。');
+    } catch (_) { reportUnavailable('暂时无法连接服务。请检查网络后重试，或联系提供此页面的人。'); }
   }
   $('task-form').addEventListener('submit', event => { event.preventDefault(); send(); });
   $('question').addEventListener('input', edited); $('reuse-aid').addEventListener('change', edited);
@@ -370,7 +384,7 @@
   $('mic').addEventListener('click', () => { if (recorder?.state === 'recording') finishRecording(); else if (micPending) { cancelAll(); status('已取消麦克风请求。'); } else startRecording(); });
   $('new-task').addEventListener('click', () => { cancelAll(); photos = []; photoCounter = 0; replacementId = null; $('question').value = ''; $('reuse-aid').checked = false; client.newTask(); renderPhotos(); status('新任务已准备好。请告诉我你想做什么。'); $('question').focus(); });
   $('end-task').addEventListener('click', () => send('end', '结束当前任务'));
-  $('retry').addEventListener('click', async () => { cancelAll(); status('正在重试上次请求，保留原来的文字与照片。'); const result = await client.retry(); if (result) { $('question').value = ''; if (result.state.status === 'ended') { photos = []; renderPhotos(); $('reuse-aid').checked = false; } status('重试成功，回答已更新。'); if (prefs.autoSpeak) speak(result.speech); } });
+  $('retry').addEventListener('click', async () => { cancelAll(); status('正在重试上次请求，保留原来的文字与照片。'); const result = await client.retry(); if (result) { $('question').value = ''; if (result.state.status === 'ended') { photos = []; renderPhotos(); $('reuse-aid').checked = false; } status('重试成功，回答已更新。'); if (prefs.autoSpeak) speak(result.speech); else $('answer').focus({ preventScroll: false }); } });
   $('relisten').addEventListener('click', () => speak(client.snapshot().result?.speech));
   $('continue').addEventListener('click', () => { cancelAll(); $('question').focus(); status('请补充信息，然后发送。'); });
   $('query-evidence').addEventListener('click', () => send('evidence', ''));
@@ -391,10 +405,10 @@
   $('close-settings').addEventListener('click', () => $('settings-dialog').close());
   for (const id of ['font-size', 'speech-rate', 'auto-speak']) $(id).addEventListener('change', updatePreferences);
   $('clear-storage').addEventListener('click', () => {
-    try { storage?.removeItem(PREFERENCES_KEY); storage?.removeItem('ss_cfg'); } catch (_) { /* Storage can be disabled. */ }
+    try { storage?.removeItem(PREFERENCES_KEY); } catch (_) { /* Storage can be disabled. */ }
     stopSpeech(); prefs = loadPreferences(null); applyPreferences(); $('settings-status').textContent = '本地偏好已清除。当前任务仍在此页面中。';
   });
-  $('check-health').addEventListener('click', checkHealth);
+  $('check-health').addEventListener('click', () => checkHealth());
   window.addEventListener('pagehide', cancelAll);
-  applyPreferences(); render(client.snapshot()); renderPhotos();
+  applyPreferences(); render(client.snapshot()); renderPhotos(); checkHealth(true);
 })();

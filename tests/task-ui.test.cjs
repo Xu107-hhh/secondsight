@@ -18,7 +18,7 @@ function page(overrides = {}) {
     replaceChildren(...items) { this.children = items; }
     setAttribute(name, value) { this.attributes[name] = value; }
     removeAttribute(name) { delete this.attributes[name]; }
-    focus() { doc.activeElement = this; }
+    focus(options) { doc.activeElement = this; this.focusOptions = options; }
     querySelectorAll() { return this.children; }
     getClientRects() { return [1]; }
     showModal() { this.open = true; }
@@ -33,7 +33,8 @@ function page(overrides = {}) {
   doc = { getElementById: id => elements.get(id), body: new Element(), documentElement: new Element(), activeElement: new Element(), createElement: () => new Element(), querySelectorAll: () => [] };
   const api = { turn: async body => { turns.push(body); return result(); }, synthesize: async () => new Blob(['audio']), transcribe: async () => '语音文本', health: async () => ({ ok: true }), ...overrides.api };
   const tracks = [{ stop() {} }];
-  const window = { localStorage: { getItem: () => JSON.stringify({ autoSpeak: overrides.autoSpeak || false }), setItem() {}, removeItem() {} }, addEventListener() {}, AudioContext: class { async decodeAudioData() { return { length: 1600, sampleRate: 16000, numberOfChannels: 1, getChannelData: () => new Float32Array(1600) }; } close() { return Promise.resolve(); } } };
+  const saved = new Map([[TaskClient.PREFERENCES_KEY, JSON.stringify({ autoSpeak: overrides.autoSpeak || false })], ['ss_cfg', JSON.stringify({ rate: 1.2, legacy: true })]]);
+  const window = { localStorage: { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key) }, addEventListener() {}, AudioContext: class { async decodeAudioData() { return { length: 1600, sampleRate: 16000, numberOfChannels: 1, getChannelData: () => new Float32Array(1600) }; } close() { return Promise.resolve(); } } };
   class Recorder {
     static isTypeSupported() { return true; }
     constructor() { recorder = this; this.state = 'inactive'; this.mimeType = 'audio/webm'; }
@@ -42,7 +43,7 @@ function page(overrides = {}) {
   }
   const context = { document: doc, window, navigator: { mediaDevices: { getUserMedia: overrides.getUserMedia || (async () => ({ getTracks: () => tracks })) } }, TaskClient, TaskAPI: { createTaskAPI: () => api }, MediaRecorder: Recorder, Blob, URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} }, Audio: class extends Element { constructor() { super(); audios.push(this); } }, DOMException, AbortController, setTimeout, clearTimeout, setInterval, clearInterval, console, Float32Array };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8'), context);
-  return { get: id => elements.get(id), turns, audios, recorder: () => recorder };
+  return { get: id => elements.get(id), turns, audios, saved, active: () => doc.activeElement, recorder: () => recorder };
 }
 
 test('camera permission resolving after close always stops its tracks', async () => {
@@ -97,4 +98,40 @@ test('server-ended task disables compose until the user starts a new task', asyn
   assert.equal(ui.get('task-status').textContent, '已结束');
   assert.equal(ui.get('send').disabled, true); assert.equal(ui.get('mic').disabled, true);
   ui.get('new-task').click(); assert.equal(ui.get('send').disabled, false); assert.equal(ui.get('mic').disabled, false);
+});
+
+test('non-speaking send and retry move focus to the updated answer', async () => {
+  const ui = page();
+  ui.get('question').focus(); ui.get('question').value = '比较助视器'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.active(), ui.get('answer'));
+  assert.equal(ui.active().focusOptions.preventScroll, false);
+  let calls = 0;
+  const retry = page({ api: { turn: async () => { if (!calls++) throw new Error('网络失败'); return result(); } } });
+  retry.get('task-form').dispatch('submit'); await tick();
+  retry.get('question').value = '比较助视器'; retry.get('task-form').dispatch('submit'); await tick();
+  retry.get('retry').focus(); retry.get('retry').click(); await tick();
+  assert.equal(retry.active(), retry.get('answer'));
+});
+
+test('clear preferences preserves the v1 configuration on the same origin', () => {
+  const ui = page(); const legacy = ui.saved.get('ss_cfg');
+  ui.get('clear-storage').click();
+  assert.equal(ui.saved.has(TaskClient.PREFERENCES_KEY), false);
+  assert.equal(ui.saved.get('ss_cfg'), legacy);
+});
+
+test('initial unavailable health is actionable in the primary status', async () => {
+  const ui = page({ api: { health: async () => ({ ok: false }) } }); await tick();
+  assert.match(ui.get('status').textContent, /服务.*(尚未|暂|无法)/);
+  assert.match(ui.get('status').textContent, /稍后|联系/);
+});
+
+test('late initial health cannot overwrite an active task status', async () => {
+  const health = deferred(); const turn = deferred(); let checks = 0;
+  const ui = page({ api: { health: () => { checks++; return health.promise; }, turn: () => turn.promise } });
+  ui.get('question').value = '比较助视器'; ui.get('task-form').dispatch('submit');
+  const pending = ui.get('status').textContent;
+  health.resolve({ ok: false }); await tick();
+  assert.equal(checks, 1); assert.equal(ui.get('status').textContent, pending);
+  turn.resolve(result()); await tick();
 });
