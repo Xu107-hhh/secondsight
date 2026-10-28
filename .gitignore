@@ -1,0 +1,27 @@
+# ===== 密钥与环境（永不入库）=====
+.env
+.env.*
+*.key
+*Key*.txt
+*token*.txt
+部署JSON*.txt
+
+# ===== Python =====
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ===== 编辑器 / 系统 / AI 工具 =====
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.zcode/
+
+# ===== 本地实验产物 =====
+*.log
+node_modules/
+
+# 扫描器本地状态
+.mimosa/
