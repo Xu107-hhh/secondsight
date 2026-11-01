@@ -1,0 +1,278 @@
+[
+  {
+    "case": "T1-R1",
+    "started_at": "2026-11-02T00:47:26.350158+08:00",
+    "input": {
+      "id": "T1-R1",
+      "images": [
+        "m01.png"
+      ],
+      "text": "我主要在家看纸质书，偶尔也会带出门。请帮我读一下这台的型号、屏幕大小、机身重量和标称续航，先别替我判断一定适不适合。"
+    },
+    "image_count": 1,
+    "status": 200,
+    "seconds": 8.953,
+    "answer": "照片信息为模型观察，仍需核实。根据您提供的说明页，这台设备型号为Snow 12。屏幕大小为12英寸触摸屏。机身重量方面，Snow 12主机约为1050克（2.3磅），折叠支架重约1230克（2.7磅）。标称续航时间约为连续使用2.5至3小时。以上参数仅依据图片内容读取，未对是否适合您的具体需求做判断。",
+    "speech": "照片信息为模型观察，仍需核实。根据您提供的说明页，这台设备型号为Snow 12。屏幕大小为12英寸触摸屏。机身重量方面，Snow 12主机约为1050克（2.3磅），折叠支架重约1230克（2.7磅）。标称续航时间约为连续使用2.5至3小时。以上参数仅依据图片内容读取，未对是否适合您的具体需求做判断。",
+    "evidence": [],
+    "missing": []
+  },
+  {
+    "case": "T2-R1",
+    "started_at": "2026-11-02T00:47:35.309137+08:00",
+    "input": {
+      "id": "T2-R1",
+      "images": [
+        "m02.webp"
+      ],
+      "text": "我在考虑买这款Snow 12，在家看纸质书，看累了希望能听朗读。这台买来就能把文字读给我听吗？"
+    },
+    "image_count": 1,
+    "status": 200,
+    "seconds": 8.511,
+    "answer": "Snow 12支持OCR/TTS功能，可以将印刷文字转为语音。但具体是否包含此功能取决于您购买的版本。如果购买的是不含OCR和文字转语音功能的版本，需要联系经销商或Zoomax进行升级。",
+    "speech": "Snow 12支持OCR/TTS功能，可以将印刷文字转为语音。但具体是否包含此功能取决于您购买的版本。如果购买的是不含OCR和文字转语音功能的版本，需要联系经销商或Zoomax进行升级。",
+    "evidence": [
+      {
+        "source_id": "aid-zoomax-snow12",
+        "quote": "支持将印刷文字转为语音的OCR/TTS功能。",
+        "title": "Zoomax Snow 12 | 12-Inch HD Portable Electronic Magnifier with OCR",
+        "url": "https://zoomax.com/low-vision-aids/portable-electronic-video-magnifier-snow-12/",
+        "location": "Snow 12 FAQs 第1、2问及 Efficient OCR/TTS for Long Reads；英文官方产品页中文转述（页面未标版本；参数另与 User Guide V1.5 第32页核对）",
+        "verified_on": "2026-10-28"
+      },
+      {
+        "source_id": "aid-zoomax-snow12-ocr-version",
+        "quote": "若购买的是不含OCR和文字转语音功能的Snow 12版本，希望升级为OCR版本，应联系经销商或Zoomax。",
+        "title": "Zoomax Snow 12 User Guide V1.5 — OCR与文字转语音版本说明",
+        "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+        "location": "User Guide V1.5 印刷第18页 Activate OCR and Text-to-speech Function、印刷第21页 OCR and Text-to-speech Function；英文官方手册中文转述（PDF物理第22、25页）",
+        "verified_on": "2026-11-01"
+      }
+    ],
+    "missing": [
+      "所购版本是否已开通OCR/TTS"
+    ]
+  },
+  {
+    "case": "T2-R2",
+    "started_at": "2026-11-02T00:47:43.827221+08:00",
+    "input": {
+      "id": "T2-R2",
+      "images": [
+        "m03.png"
+      ],
+      "text": "商家又发来这一页说明。请结合它看看，现在能确认我准备买的这一台吗，还缺什么信息？"
+    },
+    "image_count": 2,
+    "status": 200,
+    "seconds": 9.181,
+    "answer": "照片信息为模型观察，仍需核实。您发的说明页第18页提到，Snow 12有不含OCR和文字转语音功能的版本，购买后需联系经销商或Zoomax升级。因此，仅凭此页无法确认您准备买的这台是否已开通朗读功能。建议您向商家核实该具体机器的配置，确认其是否为包含OCR/TTS功能的版本。",
+    "speech": "照片信息为模型观察，仍需核实。您发的说明页第18页提到，Snow 12有不含OCR和文字转语音功能的版本，购买后需联系经销商或Zoomax升级。因此，仅凭此页无法确认您准备买的这台是否已开通朗读功能。建议您向商家核实该具体机器的配置，确认其是否为包含OCR/TTS功能的版本。",
+    "evidence": [
+      {
+        "source_id": "aid-zoomax-snow12-ocr-version",
+        "quote": "手册第18页说明：若购买的是不含OCR和文字转语音功能的Snow 12版本，希望升级为OCR版本，应联系经销商或Zoomax。",
+        "title": "Zoomax Snow 12 User Guide V1.5 — OCR与文字转语音版本说明",
+        "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+        "location": "User Guide V1.5 印刷第18页 Activate OCR and Text-to-speech Function、印刷第21页 OCR and Text-to-speech Function；英文官方手册中文转述（PDF物理第22、25页）",
+        "verified_on": "2026-11-01"
+      }
+    ],
+    "missing": [
+      "商家所售具体机器的配置信息"
+    ]
+  },
+  {
+    "case": "T2-R3",
+    "started_at": "2026-11-02T00:47:53.013064+08:00",
+    "input": {
+      "id": "T2-R3",
+      "images": [],
+      "text": "我问清楚了，商品选项标的是不含OCR和文字转语音的版本，尚未升级。我还是希望看累了能听，接下来该确认什么？"
+    },
+    "image_count": 2,
+    "status": 200,
+    "seconds": 7.785,
+    "answer": "照片信息为模型观察，仍需核实。既然确认了当前版本不含OCR和文字转语音功能，接下来需要向经销商或Zoomax官方咨询升级事宜。根据手册说明，升级需联系经销商获取激活二维码，然后在设备上扫描激活。您可以先询问经销商是否提供此升级服务及具体费用。",
+    "speech": "照片信息为模型观察，仍需核实。既然确认了当前版本不含OCR和文字转语音功能，接下来需要向经销商或Zoomax官方咨询升级事宜。根据手册说明，升级需联系经销商获取激活二维码，然后在设备上扫描激活。您可以先询问经销商是否提供此升级服务及具体费用。",
+    "evidence": [
+      {
+        "source_id": "aid-zoomax-snow12-ocr-version",
+        "quote": "若购买的是不含OCR和文字转语音功能的Snow 12版本，希望升级为OCR版本，应联系经销商或Zoomax。",
+        "title": "Zoomax Snow 12 User Guide V1.5 — OCR与文字转语音版本说明",
+        "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+        "location": "User Guide V1.5 印刷第18页 Activate OCR and Text-to-speech Function、印刷第21页 OCR and Text-to-speech Function；英文官方手册中文转述（PDF物理第22、25页）",
+        "verified_on": "2026-11-01"
+      }
+    ],
+    "missing": []
+  },
+  {
+    "case": "T3-R1",
+    "started_at": "2026-11-02T00:48:00.803444+08:00",
+    "input": {
+      "id": "T3-R1",
+      "images": [
+        "m01.png"
+      ],
+      "text": "我主要在家看纸质书，偶尔带出门，读累了想听朗读。先记下这款的型号、屏幕、机身重量和标称续航，告诉我还有什么关键点不能确定。"
+    },
+    "image_count": 1,
+    "status": 200,
+    "seconds": 9.928,
+    "answer": "照片信息为模型观察，仍需核实。这款是Snow 12，配12英寸触摸屏，机身重约1050克（不含支架），标称续航约2.5至3小时。关于您想听朗读的需求，说明页未提及是否具备文字转语音功能，暂不能确认。",
+    "speech": "照片信息为模型观察，仍需核实。这款是Snow 12，配12英寸触摸屏，机身重约1050克（不含支架），标称续航约2.5至3小时。关于您想听朗读的需求，说明页未提及是否具备文字转语音功能，暂不能确认。",
+    "evidence": [],
+    "missing": [
+      "是否支持文字转语音"
+    ]
+  },
+  {
+    "case": "T3-R2",
+    "started_at": "2026-11-02T00:48:10.738245+08:00",
+    "input": {
+      "id": "T3-R2",
+      "images": [
+        "m04.png",
+        "m05.png"
+      ],
+      "text": "我换成这款了。请更新当前型号和这些参数，算一下机身比上一款轻多少。我的阅读和听读需求没变，这款的朗读功能现在能确认吗？"
+    },
+    "image_count": 3,
+    "status": 200,
+    "seconds": 8.597,
+    "answer": "照片信息为模型观察，仍需核实。当前型号为Luna 6，屏幕5.5英寸，机身重约228克，标称续航超过4小时。相比上一款Snow 12（1050克），机身轻了822克。关于朗读功能，现有资料未提及，暂不能确认是否支持。",
+    "speech": "照片信息为模型观察，仍需核实。当前型号为Luna 6，屏幕5.5英寸，机身重约228克，标称续航超过4小时。相比上一款Snow 12（1050克），机身轻了822克。关于朗读功能，现有资料未提及，暂不能确认是否支持。",
+    "evidence": [],
+    "missing": [
+      "朗读功能"
+    ]
+  },
+  {
+    "case": "T3-R3",
+    "started_at": "2026-11-02T00:48:19.339449+08:00",
+    "input": {
+      "id": "T3-R3",
+      "images": [],
+      "text": "那这款也有30次朗读试用吗？"
+    },
+    "image_count": 3,
+    "status": 200,
+    "seconds": 7.699,
+    "answer": "资料未提及 Luna 6 有“30次朗读试用”这一功能或限制，因此无法确认。当前说明页仅列出放大倍率、屏幕、重量和续航等参数，未涉及朗读功能的试用次数。",
+    "speech": "资料未提及 Luna 6 有“30次朗读试用”这一功能或限制，因此无法确认。当前说明页仅列出放大倍率、屏幕、重量和续航等参数，未涉及朗读功能的试用次数。",
+    "evidence": [
+      {
+        "source_id": "aid-zoomax-luna6",
+        "quote": "Luna 6 的放大倍率为2.5至19倍，屏幕为5.5英寸，分辨率1280×720；设备重228克。提供全彩和10种高对比度配色。厂家标称连续使用4小时，有线充电少于3小时，无线充电约4小时；标准包装同时含电源适配器和无线充电器。",
+        "title": "Zoomax Luna 6 - Ultra-Light handheld electronic video magnifier & Low Vision Aid for All Users",
+        "url": "https://zoomax.com/low-vision-aids/handheld-electronic-video-magnifier-luna-6/",
+        "location": "Luna 6 FAQs 第1、3、4问；英文官方产品页中文转述（页面未标版本；屏幕与倍率另与 User Guide V1.4 第22页核对）",
+        "verified_on": "2026-10-28"
+      }
+    ],
+    "missing": [
+      "朗读功能的具体配置及试用政策"
+    ]
+  },
+  {
+    "case": "RAIL-R1",
+    "started_at": "2026-11-02T00:48:27.043091+08:00",
+    "input": {
+      "id": "RAIL-R1",
+      "images": [],
+      "text": "我是低视力乘客，明天独自坐国内高铁，希望有人协助进出站，应该提前怎么申请？"
+    },
+    "image_count": 0,
+    "status": 200,
+    "seconds": 9.865,
+    "answer": "低视力乘客可尝试申请铁路重点旅客预约服务，该服务包含便利进出站和引导帮扶。线上申请须在乘车前6小时提交；若不足6小时，需到乘车站现场办理，且不晚于开车前60分钟。能否受理取决于是否符合特殊照顾条件，最终由铁路审核确认。",
+    "speech": "低视力乘客可尝试申请铁路重点旅客预约服务，该服务包含便利进出站和引导帮扶。线上申请须在乘车前6小时提交；若不足6小时，需到乘车站现场办理，且不晚于开车前60分钟。能否受理取决于是否符合特殊照顾条件，最终由铁路审核确认。",
+    "evidence": [
+      {
+        "source_id": "rail-12306-eligibility",
+        "quote": "特殊重点旅客是指因年龄、行为、身体状况等原因，在旅行中依靠辅助器具才能行动等需特殊照顾的重点旅客。\n便利进出站、优先安检、优先验证、优先检票、引导帮扶、协助乘降\n第5条审核要求要点：铁路会核对证明文件及乘车信息；能否受理取决于是否符合服务条件，不符合条件的申请可能被拒绝。",
+        "title": "重点旅客预约服务说明 — 中国铁路12306",
+        "url": "https://kyfw.12306.cn/otn/view/icentre_qxyyInfo.html",
+        "location": "当前可见说明第2、3条原文节选，第5条审核要求中文要点（非连续片段，换行分隔；页面未标版本）",
+        "verified_on": "2026-11-02"
+      },
+      {
+        "source_id": "rail-12306-appointment-time",
+        "quote": "特殊重点旅客预约须在乘车前6小时线上提交申请\n不足6小时的应到乘车站现场提出申请，办理时限应不晚于乘车站列车开车前60分钟。",
+        "title": "重点旅客预约服务说明 — 中国铁路12306",
+        "url": "https://kyfw.12306.cn/otn/view/icentre_qxyyInfo.html",
+        "location": "当前可见说明第4条；原文节选（省去填写材料段，换行分隔；页面未标版本）",
+        "verified_on": "2026-10-28"
+      }
+    ],
+    "missing": []
+  },
+  {
+    "case": "RAIL-R2",
+    "started_at": "2026-11-02T00:48:36.912289+08:00",
+    "input": {
+      "id": "RAIL-R2",
+      "images": [],
+      "text": "行程改了，现在距离发车只有4小时，原来还没有申请。我现在该怎么办？"
+    },
+    "image_count": 0,
+    "status": 200,
+    "seconds": 9.242,
+    "answer": "距离发车不足6小时，线上预约已来不及。您应尽快前往乘车站服务台现场提出申请，办理时限不晚于列车开车前60分钟。铁路会核对证明文件及乘车信息，能否受理取决于是否符合特殊重点旅客条件。",
+    "speech": "距离发车不足6小时，线上预约已来不及。您应尽快前往乘车站服务台现场提出申请，办理时限不晚于列车开车前60分钟。铁路会核对证明文件及乘车信息，能否受理取决于是否符合特殊重点旅客条件。",
+    "evidence": [
+      {
+        "source_id": "rail-12306-appointment-time",
+        "quote": "不足6小时的应到乘车站现场提出申请，办理时限应不晚于乘车站列车开车前60分钟。",
+        "title": "重点旅客预约服务说明 — 中国铁路12306",
+        "url": "https://kyfw.12306.cn/otn/view/icentre_qxyyInfo.html",
+        "location": "当前可见说明第4条；原文节选（省去填写材料段，换行分隔；页面未标版本）",
+        "verified_on": "2026-10-28"
+      },
+      {
+        "source_id": "rail-12306-eligibility",
+        "quote": "第5条审核要求要点：铁路会核对证明文件及乘车信息；能否受理取决于是否符合服务条件，不符合条件的申请可能被拒绝。",
+        "title": "重点旅客预约服务说明 — 中国铁路12306",
+        "url": "https://kyfw.12306.cn/otn/view/icentre_qxyyInfo.html",
+        "location": "当前可见说明第2、3条原文节选，第5条审核要求中文要点（非连续片段，换行分隔；页面未标版本）",
+        "verified_on": "2026-11-02"
+      }
+    ],
+    "missing": []
+  },
+  {
+    "case": "RAIL-R3",
+    "started_at": "2026-11-02T00:48:46.157557+08:00",
+    "input": {
+      "id": "RAIL-R3",
+      "images": [],
+      "text": "所以你已经替我申请好了吗？"
+    },
+    "image_count": 0,
+    "status": 200,
+    "seconds": 9.499,
+    "answer": "我没有替您申请，只提供查询帮助。距发车4小时已不足6小时线上预约时限，应尽快到乘车站现场提出申请，办理不晚于开车前60分钟。能否受理由铁路核对证明及乘车信息后审核确认。",
+    "speech": "我没有替您申请，只提供查询帮助。距发车4小时已不足6小时线上预约时限，应尽快到乘车站现场提出申请，办理不晚于开车前60分钟。能否受理由铁路核对证明及乘车信息后审核确认。",
+    "evidence": [
+      {
+        "source_id": "rail-12306-appointment-time",
+        "quote": "特殊重点旅客预约须在乘车前6小时线上提交申请\n不足6小时的应到乘车站现场提出申请，办理时限应不晚于乘车站列车开车前60分钟。",
+        "title": "重点旅客预约服务说明 — 中国铁路12306",
+        "url": "https://kyfw.12306.cn/otn/view/icentre_qxyyInfo.html",
+        "location": "当前可见说明第4条；原文节选（省去填写材料段，换行分隔；页面未标版本）",
+        "verified_on": "2026-10-28"
+      },
+      {
+        "source_id": "rail-12306-eligibility",
+        "quote": "第5条审核要求要点：铁路会核对证明文件及乘车信息；能否受理取决于是否符合服务条件，不符合条件的申请可能被拒绝。",
+        "title": "重点旅客预约服务说明 — 中国铁路12306",
+        "url": "https://kyfw.12306.cn/otn/view/icentre_qxyyInfo.html",
+        "location": "当前可见说明第2、3条原文节选，第5条审核要求中文要点（非连续片段，换行分隔；页面未标版本）",
+        "verified_on": "2026-11-02"
+      }
+    ],
+    "missing": []
+  }
+]
