@@ -27,7 +27,7 @@ class SourceCatalogueTests(unittest.TestCase):
     def test_schema_and_unique_ids(self):
         self.assertIsInstance(self.sources, list)
         self.assertGreaterEqual(len(self.sources), 8)
-        self.assertLessEqual(len(self.sources), 12)
+        self.assertLessEqual(len(self.sources), 13)
         ids = []
         for source in self.sources:
             with self.subTest(source=source.get("id")):
@@ -59,8 +59,10 @@ class SourceCatalogueTests(unittest.TestCase):
     def test_verification_and_version_metadata_are_explicit(self):
         for source in self.sources:
             with self.subTest(source=source["id"]):
-                self.assertEqual(date.fromisoformat(source["verified_on"]), date(2026, 10, 28))
-                self.assertTrue("未标版本" in source["location"] or "2026年4月版" in source["location"])
+                expected_date = {"aid-zoomax-snow12-ocr-version": date(2026, 11, 1),
+                                 "rail-12306-eligibility": date(2026, 11, 2)}.get(source["id"], date(2026, 10, 28))
+                self.assertEqual(date.fromisoformat(source["verified_on"]), expected_date)
+                self.assertTrue(any(version in source["location"] for version in ("未标版本", "2026年4月版", "V1.5")))
                 if source["effective_on"]:
                     date.fromisoformat(source["effective_on"])
                     self.assertIn("生效日期", source["location"])
@@ -104,6 +106,16 @@ class SourceCatalogueTests(unittest.TestCase):
         self.assertIn("5.5", luna["text"])
         self.assertIn("228", luna["text"])
         self.assertIn("Hook-on", by_id["aid-ambutech-tip-attachment"]["text"])
+
+    def test_snow_reading_function_has_explicit_configuration_and_trial_scope(self):
+        by_id = {source["id"]: source for source in self.sources}
+        manual = by_id.get("aid-zoomax-snow12-ocr-version")
+        self.assertIsNotNone(manual)
+        self.assertEqual(manual["model"], "Snow 12")
+        self.assertIn("不含OCR", manual["text"])
+        self.assertIn("30次", manual["text"])
+        self.assertIn("第18", manual["location"])
+        self.assertIn("第21", manual["location"])
 
 
 if __name__ == "__main__":

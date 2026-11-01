@@ -14,6 +14,20 @@
     "text": "Snow 12 配备12英寸触摸屏；近距离放大倍率为2.7至19倍，在折叠支架上为2.5至19倍。提供全彩和10种高对比度配色，以及可调横向、纵向阅读线和遮罩。支持将印刷文字转为语音的OCR/TTS功能。厂家标称连续使用约2.5至3小时，充电约2小时；包装含折叠支架。"
   },
   {
+    "id": "aid-zoomax-snow12-ocr-version",
+    "title": "Zoomax Snow 12 User Guide V1.5 — OCR与文字转语音版本说明",
+    "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+    "domain": "aid",
+    "category": "magnifier",
+    "provider": "Zoomax",
+    "region": "全球（厂家产品资料；具体销售配置另核）",
+    "model": "Snow 12",
+    "location": "User Guide V1.5 印刷第18页 Activate OCR and Text-to-speech Function、印刷第21页 OCR and Text-to-speech Function；英文官方手册中文转述（PDF物理第22、25页）",
+    "verified_on": "2026-11-01",
+    "effective_on": "",
+    "text": "手册第18页说明：若购买的是不含OCR和文字转语音功能的Snow 12版本，希望升级为OCR版本，应联系经销商或Zoomax。第21页说明：不含文字转语音功能的版本有30次免费试用机会，希望升级时联系Zoomax经销商。"
+  },
+  {
     "id": "aid-zoomax-luna6",
     "title": "Zoomax Luna 6 - Ultra-Light handheld electronic video magnifier & Low Vision Aid for All Users",
     "url": "https://zoomax.com/low-vision-aids/handheld-electronic-video-magnifier-luna-6/",
@@ -64,10 +78,10 @@
     "provider": "中国铁路12306",
     "region": "中国大陆",
     "model": "",
-    "location": "当前可见说明第2、3条；原文节选（非连续片段，换行分隔；页面未标版本）",
-    "verified_on": "2026-10-28",
+    "location": "当前可见说明第2、3条原文节选，第5条审核要求中文要点（非连续片段，换行分隔；页面未标版本）",
+    "verified_on": "2026-11-02",
     "effective_on": "",
-    "text": "特殊重点旅客是指因年龄、行为、身体状况等原因，在旅行中依靠辅助器具才能行动等需特殊照顾的重点旅客。\n便利进出站、优先安检、优先验证、优先检票、引导帮扶、协助乘降"
+    "text": "特殊重点旅客是指因年龄、行为、身体状况等原因，在旅行中依靠辅助器具才能行动等需特殊照顾的重点旅客。\n便利进出站、优先安检、优先验证、优先检票、引导帮扶、协助乘降\n第5条审核要求要点：铁路会核对证明文件及乘车信息；能否受理取决于是否符合服务条件，不符合条件的申请可能被拒绝。"
   },
   {
     "id": "rail-12306-appointment-time",

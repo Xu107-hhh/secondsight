@@ -170,12 +170,258 @@ class TaskServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(caught.exception.status_code, 422)
         self.assertEqual(len(self.model.messages), 1)
 
-    async def test_speech_prioritizes_restrictions_and_warnings(self):
-        service = self.service(reply(answer="建议" * 500, warnings=["电池容量仍未确认"], restrictions=["不能在行走时操作"] ))
+    async def test_speech_answers_first_and_preserves_user_relevant_limits(self):
+        service = self.service(reply(answer="这台机身重1050克。", warnings=["电池容量仍未确认"], restrictions=["不能在行走时操作"] ))
         result = await service.process_turn({"text": "放大器"})
-        self.assertTrue(result["speech"].startswith("不能在行走时操作"))
+        self.assertTrue(result["speech"].startswith("这台机身重1050克。"))
         self.assertIn("不能在行走时操作", result["speech"])
         self.assertIn("电池容量仍未确认", result["speech"])
+
+    async def test_internal_rules_never_become_user_warnings_or_speech(self):
+        service = self.service(reply(answer="这个配置的朗读功能还不能确认。",
+            warnings=["空 effective_on 不代表今天生效", "这个配置的朗读功能还不能确认。"],
+            restrictions=["不得宣称检测通过", "不得把其他型号当作该设备", "不能在行走时操作"]))
+        result = await service.process_turn({"text": "放大器"})
+        self.assertNotIn("不得", result["speech"])
+        self.assertNotIn("effective_on", "".join(result["warnings"]))
+        self.assertEqual(result["speech"].count("这个配置的朗读功能还不能确认"), 1)
+        self.assertIn("不能在行走时操作", result["warnings"])
+
+    async def test_internal_schema_sentences_are_not_exposed_in_answer(self):
+        service = self.service(reply(answer="屏幕为12英寸。屏幕与续航因无对应事实键，仅在此说明。标称续航约2.5至3小时。"))
+        result = await service.process_turn({"text": "读一下放大器参数"})
+        self.assertEqual(result["answer"], "屏幕为12英寸。标称续航约2.5至3小时。")
+
+    async def test_photo_identifier_does_not_delete_configuration_limit(self):
+        service = self.service(reply(answer="photo-1显示此版本不含朗读，需升级。",
+                                     warnings=["不得将备用电池放入托运行李。", "sources为空，无法确认朗读功能。"] ))
+        result = await service.process_turn({"text": "看看这个放大器", "images": [image()]})
+        self.assertIn("此版本不含朗读，需升级", result["answer"])
+        self.assertNotIn("photo-1", result["answer"])
+        self.assertIn("无法确认朗读功能", result["speech"])
+        self.assertIn("不得将备用电池放入托运行李", result["speech"])
+
+    async def test_mixed_control_clause_keeps_required_airline_approval(self):
+        service = self.service(reply(answer="可以携带。", restrictions=["不得保证可登机，必须先取得航空公司批准。"] ))
+        result = await service.process_turn({"text": "读一下这个辅具的说明"})
+        self.assertIn("必须先取得航空公司批准", result["speech"])
+        self.assertIn("必须先取得航空公司批准", "".join(result["warnings"]))
+
+    async def test_approval_limit_without_comma_is_not_an_internal_rule(self):
+        service = self.service(reply(answer="请先联系航空公司。", restrictions=["不得保证未经批准即可登机。"] ))
+        result = await service.process_turn({"text": "读一下辅具说明"})
+        self.assertIn("未经批准", result["speech"])
+
+    async def test_rejected_fact_diagnostic_stays_internal(self):
+        service = self.service(reply(answer="请确认机身重量。", facts=[fact("weight", 800, "体重80公斤", "kg")]))
+        result = await service.process_turn({"text": "我体重80公斤，读一下放大器说明"})
+        self.assertTrue(result["state"]["warnings"])
+        self.assertEqual(result["state"]["facts"], [])
+        self.assertEqual(result["warnings"], [])
+        self.assertEqual(result["speech"], "请确认机身重量。")
+
+    async def test_current_image_reference_is_separate_from_registered_evidence(self):
+        service = self.service(reply(answer="图片说明了版本。", evidence=[
+            dict(source_id="mag", quote="设备可放大图像。"),
+            dict(source_id="photo-1", quote="无OCR功能版本可升级。")]))
+        result = await service.process_turn({"text": "读一下放大器说明", "images": [image()]})
+        self.assertEqual([entry["source_id"] for entry in result["evidence"]], ["mag"])
+        self.assertIn("图片说明了版本", result["answer"])
+        self.assertIn("模型观察", result["answer"])
+        self.assertNotIn("未通过核验", "".join(result["warnings"]))
+
+    async def test_image_only_reference_is_an_observation_not_official_evidence(self):
+        service = self.service(reply(answer="这页写着超过4小时。", evidence=[
+            dict(source_id="photo-1", quote="Over 4 hours")]))
+        result = await service.process_turn({"text": "读取这台放大器的续航", "images": [image()]})
+        self.assertEqual(result["evidence"], [])
+        self.assertEqual(result["state"]["evidence"], [])
+        self.assertIn("模型观察", result["answer"])
+        self.assertIn("超过4小时", result["answer"])
+
+    async def test_unknown_image_id_still_withdraws_answer_with_valid_source(self):
+        service = self.service(reply(answer="图片说明了版本。", evidence=[
+            dict(source_id="mag", quote="设备可放大图像。"),
+            dict(source_id="photo-missing", quote="无OCR功能版本可升级。")]))
+        result = await service.process_turn({"text": "读一下放大器说明", "images": [image()]})
+        self.assertIn("本次不提供", result["answer"])
+
+    async def test_bad_official_quote_is_not_excused_by_valid_image_reference(self):
+        service = self.service(reply(answer="图片说明了版本。", evidence=[
+            dict(source_id="mag", quote="伪造的官方信息"),
+            dict(source_id="photo-1", quote="该图中的文字")]))
+        result = await service.process_turn({"text": "读一下放大器说明", "images": [image()]})
+        self.assertEqual(result["evidence"], [])
+        self.assertIn("本次不提供", result["answer"])
+
+    async def test_image_source_id_collision_still_uses_registry_validation(self):
+        for source_id, quote in (("mag", "图片中读到的非注册摘录"), ("air", "请提前联系国航确认。")):
+            service = self.service(reply(answer="可以确认。", evidence=[dict(source_id=source_id, quote=quote)]))
+            result = await service.process_turn({"text": "读取放大器说明", "images": [image(source_id)]})
+            self.assertEqual(result["evidence"], [])
+            self.assertIn("本次不提供", result["answer"])
+
+    async def test_travel_image_reference_cannot_replace_official_rule_evidence(self):
+        service = self.service(reply(domain="travel", answer="不需要提前申请。", evidence=[
+            dict(source_id="photo-1", quote="无需申请")]))
+        result = await service.process_turn({"text": "坐国航飞机需要申请吗", "images": [image()]})
+        self.assertEqual(result["evidence"], [])
+        self.assertIn("没有可核验的出行规则依据", result["answer"])
+        self.assertNotIn("不需要提前申请", result["answer"])
+
+    async def test_greeting_preserves_existing_task_and_evidence_replay(self):
+        service = self.service(reply(answer="机身1050克，朗读配置尚未确认。", warnings=["朗读配置尚未确认"],
+            evidence=[dict(source_id="mag", quote="设备可放大图像。")],
+            facts=[fact("need", "听朗读", "我需要听朗读")]))
+        first = await service.process_turn({"text": "我需要听朗读，看看放大器"})
+        greeted = await service.process_turn({"state": first["state"], "text": "你好"})
+        self.assertEqual(greeted["state"], first["state"])
+        self.assertNotIn("朗读配置尚未确认", greeted["speech"])
+        replay = await service.process_turn({"state": greeted["state"], "action": "evidence"})
+        self.assertEqual(replay["evidence"], first["evidence"])
+        self.assertEqual(len(self.model.messages), 1)
+
+    async def test_greeting_does_not_generate_a_consultation_or_call_model(self):
+        for text in ("你好你好你好", "嗯。", "您好！"):
+            service = self.service(reply(answer="请补充尺寸与运营方。", domain="general"))
+            result = await service.process_turn({"text": text})
+            self.assertEqual(result["meta"]["llm_calls"], 0)
+            self.assertLess(len(result["answer"]), 65)
+            self.assertEqual(result["missing"], [])
+            self.assertEqual(result["warnings"], [])
+
+    async def test_adding_manual_page_preserves_unchanged_image_observations(self):
+        service = self.service(reply(facts=[fact("product_model", "Snow 12", "Snow 12", origin="image", image_id="photo-1", subject="Snow 12")]), reply())
+        first = await service.process_turn({"text": "我在家看纸质书，看累了想听朗读，帮我看放大器", "images": [image()]})
+        added = {**image("photo-2"), "data_url": "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\nmanual page").decode()}
+        await service.process_turn({"state": first["state"], "text": "商家补了这一页说明", "images": [image(), added]})
+        prompt = json.loads(self.model.messages[1][-1]["content"][0]["text"])
+        self.assertEqual(len(prompt["model_observations"]), 1)
+        self.assertEqual(prompt["model_observations"][0]["value"], "Snow 12")
+        self.assertIn("想听朗读", " ".join(prompt["prior_user_requests"]))
+        self.assertEqual([i["changed"] for i in prompt["images"]], [False, True])
+
+    async def test_product_switch_has_separate_comparison_context_not_current_facts(self):
+        service = self.service(reply(facts=[
+            fact("product_model", "Snow 12", "Snow 12", origin="image", image_id="photo-1", subject="Snow 12"),
+            fact("weight", 1050, "1050g", "g", origin="image", image_id="photo-1", subject="Snow 12")]), reply())
+        first = await service.process_turn({"text": "我想看纸质书，读累了听朗读，先看放大器", "images": [image()]})
+        await service.process_turn({"state": first["state"], "text": "我换成这款了，比上一款轻多少？", "images": [image(), image("photo-2")]})
+        prompt = json.loads(self.model.messages[1][-1]["content"][0]["text"])
+        self.assertEqual(prompt["model_observations"], [])
+        self.assertIn("previous_product_observations", prompt)
+        self.assertEqual(prompt["previous_product_observations"][1]["value"], 1.05)
+        self.assertEqual(prompt["previous_user_turns"], [])
+        self.assertIn("听朗读", " ".join(prompt["prior_user_requests"]))
+
+    async def test_screen_and_battery_life_can_be_kept_without_schema_commentary(self):
+        service = self.service(reply(facts=[
+            fact("screen_size", "12英寸", "12英寸", origin="image", image_id="photo-1", subject="Snow 12"),
+            fact("battery_life", "约2.5至3小时", "约2.5至3小时", origin="image", image_id="photo-1", subject="Snow 12")]))
+        result = await service.process_turn({"text": "读取这台放大器的屏幕和续航", "images": [image()]})
+        self.assertEqual({f["key"] for f in result["state"]["facts"]}, {"screen_size", "battery_life"})
+
+    async def test_switch_prompt_excludes_old_model_specific_sources(self):
+        self.sources.extend([
+            {**self.sources[0], "id": "snow-trial", "text": "不含朗读功能的版本有30次试用。"},
+            {**self.sources[0], "id": "luna", "model": "Luna 6", "text": "Luna 6机身重228克。"},
+        ])
+        service = self.service(reply(facts=[
+            fact("product_model", "Snow 12", "Snow 12", origin="image", image_id="photo-1", subject="Snow 12"),
+            fact("weight", 1050, "1050g", "g", origin="image", image_id="photo-1", subject="Snow 12")]),
+            reply(answer="Luna 6有30次朗读试用。", facts=[
+                fact("product_model", "Luna 6", "Luna 6", origin="image", image_id="photo-2", subject="Luna 6")],
+                evidence=[dict(source_id="snow-trial", quote="不含朗读功能的版本有30次试用。")]))
+        first = await service.process_turn({"text": "读一下放大器参数", "images": [image()]})
+        result = await service.process_turn({"state": first["state"], "text": "换成这款，和上一款比轻多少？朗读功能能确认吗？",
+                                             "images": [image("photo-2")]})
+        prompt = json.loads(self.model.messages[1][-1]["content"][0]["text"])
+        self.assertEqual([source["id"] for source in prompt["sources"]], ["luna"])
+        self.assertEqual(prompt["previous_product_observations"][1]["value"], 1.05)
+        self.assertEqual(result["evidence"], [])
+        self.assertIn("本次不提供", result["answer"])
+        self.assertNotIn("有30次朗读试用", result["answer"])
+        self.assertEqual(result["state"]["selected_source_ids"], ["luna"])
+        replay = await service.process_turn({"state": result["state"], "action": "evidence"})
+        self.assertEqual(replay["evidence"], [])
+        self.assertEqual(replay["state"]["selected_source_ids"], ["luna"])
+        self.assertNotIn("30次", replay["answer"])
+        next_step = await service.process_turn({"state": replay["state"], "action": "next"})
+        self.assertEqual(next_step["state"]["selected_source_ids"], ["luna"])
+        self.assertNotIn("30次", next_step["speech"])
+        self.assertEqual(len(self.model.messages), 2)
+
+    async def test_visual_model_identification_rechecks_source_scope(self):
+        self.sources.extend([
+            {**self.sources[0], "id": "snow-trial", "text": "不含朗读功能的版本有30次试用。"},
+            {**self.sources[0], "id": "luna", "model": "Luna 6", "text": "Luna 6机身重228克。"},
+        ])
+        service = self.service(reply(answer="Luna 6有30次试用。", facts=[
+            fact("product_model", "Luna 6", "Luna 6", origin="image", image_id="photo-1", subject="Luna 6")],
+            evidence=[dict(source_id="snow-trial", quote="不含朗读功能的版本有30次试用。")]))
+        result = await service.process_turn({"text": "读一下放大器的朗读功能", "images": [image()]})
+        self.assertEqual(result["evidence"], [])
+        self.assertEqual(result["state"]["selected_source_ids"], ["luna"])
+        self.assertIn("本次不提供", result["answer"])
+
+    async def test_explicit_two_model_comparison_retains_both_source_scopes(self):
+        self.sources.append({**self.sources[0], "id": "luna", "model": "Luna 6", "text": "Luna 6机身重228克。"})
+        service = self.service(reply(facts=[
+            fact("product_model", "Snow 12", "Snow 12", subject="Snow 12"),
+            fact("product_model", "Luna 6", "Luna 6", subject="Luna 6"),
+            fact("weight", 1050, "Snow 12重1050克", "g", subject="Snow 12"),
+            fact("weight", 228, "Luna 6重228克", "g", subject="Luna 6")], evidence=[
+                dict(source_id="mag", quote="设备可放大图像。"),
+                dict(source_id="luna", quote="Luna 6机身重228克。")]))
+        result = await service.process_turn({"text": "比较Snow 12和Luna 6，Snow 12重1050克，Luna 6重228克"})
+        self.assertEqual({entry["source_id"] for entry in result["evidence"]}, {"mag", "luna"})
+        self.assertEqual(result["comparisons"][0]["difference"], {"value": .822, "unit": "kg"})
+
+    async def test_followup_cannot_restore_old_model_from_retained_comparison_photo(self):
+        self.sources.extend([
+            {**self.sources[0], "id": "snow-trial", "text": "不含朗读功能的版本有30次试用。"},
+            {**self.sources[0], "id": "luna", "model": "Luna 6", "text": "Luna 6机身重228克。"},
+        ])
+        old_product = [
+            fact("product_model", "Snow 12", "Snow 12", origin="image", image_id="photo-1", subject="Snow 12"),
+            fact("weight", 1050, "1050g", "g", origin="image", image_id="photo-1", subject="Snow 12")]
+        new_product = [
+            fact("product_model", "Luna 6", "Luna 6", origin="image", image_id="photo-2", subject="Luna 6"),
+            fact("weight", 228, "228g", "g", origin="image", image_id="photo-2", subject="Luna 6")]
+        for followup_facts in ([], old_product + new_product):
+            with self.subTest(reextracts_old_photo=bool(followup_facts)):
+                service = self.service(reply(facts=old_product),
+                    reply(answer="Luna 6机身轻822克。", facts=old_product + new_product,
+                          evidence=[dict(source_id="luna", quote="Luna 6机身重228克。")]),
+                    reply(answer="当前设备有30次朗读试用。", facts=followup_facts,
+                          evidence=[dict(source_id="snow-trial", quote="不含朗读功能的版本有30次试用。")]))
+                first = await service.process_turn({"text": "读一下放大器参数", "images": [image()]})
+                second = await service.process_turn({"state": first["state"], "text": "我换成这款，比上一款轻多少？",
+                                                     "images": [image(), image("photo-2")]})
+                self.assertEqual([f["value"] for f in second["state"]["facts"] if f["key"] == "product_model"], ["Luna 6"])
+                self.assertFalse(any(f["subject"] == "Snow 12" for f in second["state"]["facts"]))
+                third = await service.process_turn({"state": second["state"], "text": "那现在这个版本支持朗读吗？",
+                                                    "images": [image(), image("photo-2")]})
+                prompt = json.loads(self.model.messages[2][-1]["content"][0]["text"])
+                self.assertEqual([s["id"] for s in prompt["sources"]], ["luna"])
+                self.assertEqual(third["state"]["selected_source_ids"], ["luna"])
+                self.assertFalse(any(f["subject"] == "Snow 12" for f in third["state"]["facts"]))
+                self.assertEqual(third["evidence"], [])
+                self.assertIn("本次不提供", third["answer"])
+
+    async def test_same_named_model_replacement_keeps_its_official_source(self):
+        service = self.service(reply(facts=[
+            fact("product_model", "Snow 12", "Snow 12", origin="image", image_id="photo-1", subject="Snow 12")]),
+            reply(answer="这款可放大图像。", facts=[
+                fact("product_model", "Snow 12", "Snow 12", origin="image", image_id="photo-2", subject="Snow 12")],
+                evidence=[dict(source_id="mag", quote="设备可放大图像。")]))
+        first = await service.process_turn({"text": "读一下放大器说明", "images": [image()]})
+        second = await service.process_turn({"state": first["state"], "text": "我换成另一台Snow12，继续核对配置",
+                                             "images": [image("photo-2")]})
+        prompt = json.loads(self.model.messages[1][-1]["content"][0]["text"])
+        self.assertEqual([s["id"] for s in prompt["sources"]], ["mag"])
+        self.assertEqual([e["source_id"] for e in second["evidence"]], ["mag"])
+        self.assertNotIn("本次不提供", second["answer"])
 
     async def test_end_and_evidence_do_not_call_model(self):
         service = self.service(reply(evidence=[dict(source_id="mag", quote="不能在行走时操作。")]))
@@ -231,7 +477,7 @@ class TaskServiceTests(unittest.IsolatedAsyncioTestCase):
                                                   fact("weight", 800, "我体重80公斤", "kg")]))
         result = await service.process_turn({"text": "我身高180厘米，我体重80公斤，选盲杖"})
         self.assertEqual(result["state"]["facts"], [])
-        self.assertTrue(result["warnings"])
+        self.assertTrue(result["state"]["warnings"])
 
     def test_quantity_normalization_checks_dimensions(self):
         self.assertEqual(normalize_quantity(850, "mm", "length"), {"value": 85, "unit": "cm"})
