@@ -4,12 +4,32 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const TaskClient = require('../web/task-client.js');
-const tick = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+const tick = () => new Promise(resolve => setImmediate(resolve));
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { resolve, promise }; };
 const result = () => ({ state: { id: 'a', revision: 1, status: 'active', domain: 'aid', goal: '助视器比较' }, answer: '先确认使用距离', speech: '先确认使用距离', evidence: [], changes: [], warnings: [], missing: [], next_steps: [] });
 
+function fakeClock() {
+  let now = 0; let nextId = 0; const timers = new Map();
+  const schedule = (fn, delay, repeat) => { const id = ++nextId; timers.set(id, { fn, at: now + delay, repeat }); return id; };
+  return {
+    setTimeout: (fn, delay) => schedule(fn, delay, 0), clearTimeout: id => timers.delete(id),
+    setInterval: (fn, delay) => schedule(fn, delay, delay), clearInterval: id => timers.delete(id),
+    advance(ms) {
+      const end = now + ms;
+      while (true) {
+        const due = [...timers].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+        if (!due) break;
+        const [id, timer] = due; now = timer.at;
+        if (timer.repeat) timer.at += timer.repeat; else timers.delete(id);
+        timer.fn();
+      }
+      now = end;
+    },
+  };
+}
+
 function page(overrides = {}) {
-  const elements = new Map(); let doc; let recorder; const audios = []; const turns = [];
+  const elements = new Map(); let doc; let recorder; const audios = []; const turns = []; const images = []; const offlineRenders = [];
   class Element {
     constructor(id = '') { this.id = id; this.hidden = false; this.open = false; this.disabled = false; this.value = ''; this.checked = false; this.children = []; this.listeners = {}; this.attributes = {}; this.style = { setProperty() {} }; this.classList = { toggle() {} }; }
     addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
@@ -27,6 +47,8 @@ function page(overrides = {}) {
     play() { return Promise.resolve(); }
     pause() {}
     load() {}
+    getContext() { return { drawImage() {} }; }
+    toDataURL() { return 'data:image/jpeg;base64,/9j/dGVzdA=='; }
   }
   const html = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8');
   for (const match of html.matchAll(/id="([^"]+)"/g)) elements.set(match[1], new Element(match[1]));
@@ -34,17 +56,158 @@ function page(overrides = {}) {
   const api = { turn: async body => { turns.push(body); return result(); }, synthesize: async () => new Blob(['audio']), transcribe: async () => '语音文本', health: async () => ({ ok: true }), ...overrides.api };
   const tracks = [{ stop() {} }];
   const saved = new Map([[TaskClient.PREFERENCES_KEY, JSON.stringify({ autoSpeak: overrides.autoSpeak || false })], ['ss_cfg', JSON.stringify({ rate: 1.2, legacy: true })]]);
-  const window = { localStorage: { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key) }, addEventListener() {}, AudioContext: class { async decodeAudioData() { return { length: 1600, sampleRate: 16000, numberOfChannels: 1, getChannelData: () => new Float32Array(1600) }; } close() { return Promise.resolve(); } } };
+  const window = { localStorage: { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key) }, addEventListener() {}, AudioContext: class { async decodeAudioData() { return overrides.decodedAudio || { length: 1600, duration: 0.1, sampleRate: 16000, numberOfChannels: 1, getChannelData: () => new Float32Array(1600) }; } close() { return Promise.resolve(); } }, OfflineAudioContext: class {
+    constructor(channels, length, rate) { this.channels = channels; this.length = length; this.rate = rate; this.destination = {}; offlineRenders.push(this); }
+    createBufferSource() { this.source = { connect: target => { this.connectedTo = target; }, start: () => { this.started = true; } }; return this.source; }
+    startRendering() { return overrides.renderAudio ? overrides.renderAudio(this) : Promise.resolve({ getChannelData: () => new Float32Array(this.length).fill(0.25) }); }
+  } };
   class Recorder {
     static isTypeSupported() { return true; }
-    constructor() { recorder = this; this.state = 'inactive'; this.mimeType = 'audio/webm'; }
+    constructor(stream, options) { recorder = this; this.state = 'inactive'; this.mimeType = 'audio/webm'; this.options = options; }
     start() { this.state = 'recording'; }
     stop() { this.state = 'inactive'; this.ondataavailable?.({ data: new Blob(['audio']) }); this.onstop?.(); }
   }
-  const context = { document: doc, window, navigator: { mediaDevices: { getUserMedia: overrides.getUserMedia || (async () => ({ getTracks: () => tracks })) } }, TaskClient, TaskAPI: { createTaskAPI: () => api }, MediaRecorder: Recorder, Blob, URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} }, Audio: class extends Element { constructor() { super(); audios.push(this); } }, DOMException, AbortController, setTimeout, clearTimeout, setInterval, clearInterval, console, Float32Array };
+  const context = { document: doc, window, navigator: { mediaDevices: { getUserMedia: overrides.getUserMedia || (async () => ({ getTracks: () => tracks })) } }, TaskClient, TaskAPI: { createTaskAPI: () => api }, MediaRecorder: Recorder, Image: class { constructor() { images.push(this); this.naturalWidth = 100; this.naturalHeight = 100; } }, Blob, URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} }, Audio: class extends Element { constructor() { super(); audios.push(this); } }, DOMException, AbortController, setTimeout, clearTimeout, setInterval, clearInterval, console, Float32Array, ...overrides.clock };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8'), context);
-  return { get: id => elements.get(id), turns, audios, saved, active: () => doc.activeElement, recorder: () => recorder };
+  return { get: id => elements.get(id), turns, audios, images, saved, offlineRenders, active: () => doc.activeElement, recorder: () => recorder };
 }
+
+test('photo preparation blocks sending and survives editing the accompanying question', async () => {
+  const ui = page();
+  ui.get('photo-files').files = [{ type: 'image/png', size: 100 }];
+  ui.get('photo-files').dispatch('change');
+  ui.get('question').value = '帮我读重量'; ui.get('question').dispatch('input');
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns.length, 0);
+  assert.equal(ui.get('send').disabled, true);
+  assert.match(ui.get('status').textContent, /照片.*(读取|准备)/);
+  ui.images[0].onload(); await tick();
+  assert.equal(ui.get('photos').children.length, 1);
+  assert.equal(ui.get('send').disabled, false);
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns.length, 1);
+  assert.equal(ui.turns[0].images.length, 1);
+  assert.equal(ui.turns[0].text, '帮我读重量');
+});
+
+test('stopping photo preparation prevents late images from appearing and releases send', async () => {
+  const ui = page();
+  ui.get('photo-files').files = [{ type: 'image/png', size: 100 }];
+  ui.get('photo-files').dispatch('change');
+  ui.get('stop').click();
+  ui.images[0].onload(); await tick();
+  assert.equal(ui.get('photos').children.length, 0);
+  assert.equal(ui.get('send').disabled, false);
+  assert.match(ui.get('status').textContent, /已停止/);
+});
+
+test('new task cancels unfinished photo selection without restoring the old photo', async () => {
+  const ui = page();
+  ui.get('photo-files').files = [{ type: 'image/png', size: 100 }];
+  ui.get('photo-files').dispatch('change'); ui.get('new-task').click();
+  ui.images[0].onload(); await tick();
+  assert.equal(ui.get('photos').children.length, 0);
+  assert.equal(ui.get('send').disabled, false);
+});
+
+test('recognized speech remains editable and is only submitted after confirmation', async () => {
+  const ui = page({ api: { transcribe: async () => '这台注释器能朗读吗' } });
+  ui.get('mic').click(); await tick(); ui.get('mic').click(); await tick();
+  assert.equal(ui.turns.length, 0);
+  assert.equal(ui.get('question').value, '这台注释器能朗读吗');
+  assert.equal(ui.active(), ui.get('question'));
+  assert.match(ui.get('status').textContent, /确认.*发送/);
+  ui.get('question').value = '这台助视器能朗读吗'; ui.get('question').dispatch('input');
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns[0].text, '这台助视器能朗读吗');
+});
+
+test('recording uses the browser default microphone constraints and MediaRecorder format', async () => {
+  let requested;
+  const ui = page({ getUserMedia: async options => { requested = options; return { getTracks: () => [{ stop() {} }] }; } });
+  ui.get('mic').click(); await tick();
+  const options = ui.recorder().options;
+  ui.get('stop').click();
+  assert.deepEqual(JSON.parse(JSON.stringify(requested)), { audio: true });
+  assert.equal(options, undefined);
+});
+
+test('native offline audio rendering supplies the mono 16k PCM sent to ASR', async () => {
+  let wav;
+  const decoded = { length: 48000, duration: 1, sampleRate: 48000, numberOfChannels: 2, getChannelData: () => new Float32Array(48000).fill(0.8) };
+  const ui = page({ decodedAudio: decoded, api: { transcribe: async input => { wav = input; return '原生转换后的文本'; } } });
+  ui.get('mic').click(); await tick(); ui.get('mic').click(); await tick();
+  assert.equal(ui.offlineRenders.length, 1);
+  const render = ui.offlineRenders[0];
+  assert.equal(render.channels, 1); assert.equal(render.rate, 16000); assert.equal(render.length, 16000);
+  assert.equal(render.source.buffer, decoded); assert.equal(render.connectedTo, render.destination); assert.equal(render.started, true);
+  const view = new DataView(await wav.arrayBuffer());
+  assert.equal(view.getUint32(24, true), 16000); assert.equal(view.getUint32(40, true), 32000);
+  assert.equal(view.getInt16(44, true), 8191);
+  assert.equal(ui.get('question').value, '原生转换后的文本'); assert.equal(ui.turns.length, 0);
+});
+
+test('cancelling while native audio renders prevents stale recognition and preserves the new draft', async () => {
+  const rendered = deferred(); let transcripts = 0;
+  const ui = page({ renderAudio: () => rendered.promise, api: { transcribe: async () => { transcripts++; return '旧录音'; } } });
+  ui.get('mic').click(); await tick(); ui.get('mic').click(); await tick();
+  assert.equal(ui.offlineRenders.length, 1); assert.equal(transcripts, 0);
+  ui.get('new-task').click(); ui.get('question').value = '新的问题'; ui.get('question').dispatch('input');
+  rendered.resolve({ getChannelData: () => new Float32Array(1600).fill(0.25) }); await tick();
+  assert.equal(transcripts, 0); assert.equal(ui.turns.length, 0); assert.equal(ui.get('question').value, '新的问题');
+});
+
+test('recording allows two minutes counted after microphone permission is ready', async () => {
+  const clock = fakeClock(); const gum = deferred(); let transcripts = 0;
+  const ui = page({ clock, getUserMedia: () => gum.promise, api: { transcribe: async () => { transcripts++; return '完整问题'; } } });
+  ui.get('mic').click(); clock.advance(30000);
+  assert.equal(ui.recorder(), undefined);
+  gum.resolve({ getTracks: () => [{ stop() {} }] }); await tick();
+  assert.equal(ui.get('record-clock').textContent, '0 / 120 秒');
+  assert.match(ui.get('status').textContent, /麦克风已就绪/);
+  clock.advance(20000); await tick();
+  assert.equal(ui.recorder().state, 'recording'); assert.equal(transcripts, 0);
+  clock.advance(40000); await tick();
+  assert.equal(ui.recorder().state, 'recording'); assert.equal(transcripts, 0);
+  assert.equal(ui.get('record-clock').textContent, '60 / 120 秒');
+  clock.advance(59000); await tick();
+  assert.equal(ui.recorder().state, 'recording');
+  assert.equal(ui.get('record-clock').textContent, '119 / 120 秒');
+  clock.advance(1000); await tick();
+  assert.equal(ui.recorder().state, 'inactive'); assert.equal(transcripts, 1);
+  assert.equal(ui.get('question').value, '完整问题'); assert.equal(ui.turns.length, 0);
+});
+
+test('manual recording stop clears the two-minute automatic stop', async () => {
+  const clock = fakeClock(); let transcripts = 0;
+  const ui = page({ clock, api: { transcribe: async () => { transcripts++; return '短问题'; } } });
+  ui.get('mic').click(); await tick(); clock.advance(1000);
+  ui.get('mic').click(); await tick();
+  assert.equal(ui.recorder().state, 'inactive'); assert.equal(transcripts, 1);
+  clock.advance(120000); await tick();
+  assert.equal(transcripts, 1); assert.equal(ui.turns.length, 0);
+});
+
+test('idle task does not claim microphone listening or show implementation changes', async () => {
+  const ui = page({ api: { turn: async () => ({ ...result(), changes: ['任务领域从general切换为aid。'] }) } });
+  ui.get('question').value = '读参数'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.doesNotMatch(ui.get('compose-title').textContent, /我在听/);
+  assert.equal(ui.get('changes-section').hidden, true);
+});
+
+test('failed follow-up labels its retained answer and retry clears the old error while busy', async () => {
+  let calls = 0; const retried = deferred();
+  const ui = page({ api: { turn: async () => { calls++; if (calls === 1) return result(); if (calls === 2) throw new Error('服务响应超时，请点击重试。'); return retried.promise; } } });
+  ui.get('question').value = '首轮'; ui.get('task-form').dispatch('submit'); await tick();
+  ui.get('question').value = '补充说明'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.match(ui.get('answer-indicator').textContent, /上一次/);
+  ui.get('retry').click(); await tick();
+  assert.equal(ui.get('error-panel').hidden, true);
+  assert.doesNotMatch(ui.get('status').textContent, /超时/);
+  assert.match(ui.get('status').textContent, /核对|重试/);
+  retried.resolve(result()); await tick();
+  assert.equal(ui.get('answer-indicator').textContent, '最新回答');
+});
 
 test('camera permission resolving after close always stops its tracks', async () => {
   const gum = deferred(); let stops = 0;

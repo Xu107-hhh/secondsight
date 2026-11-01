@@ -17,6 +17,9 @@
       try {
         const res = await fetcher(url, { ...options, signal: controller.signal });
         if (!res.ok) {
+          if (url === '/asr' && [400, 422].includes(res.status)) {
+            throw new Error('录音没有有效声音或无法读取。请等“正在录音”后说话，再重新录音；当前对话仍保留。');
+          }
           const messages = {
             400: '请求信息不完整，请检查文字或照片后再试。',
             413: '照片或录音太大，请减少照片或缩短录音后再试。',

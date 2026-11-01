@@ -32,3 +32,10 @@ test('upstream error text cannot leak provider payload or credentials', async ()
   const api = impl.createTaskAPI({ fetch: async () => ({ ok: false, status: 502, json: async () => ({ detail: 'Bearer sk-private upstream secret' }) }) });
   await assert.rejects(api.health(), error => /服务/.test(error.message) && !/sk-private/.test(error.message));
 });
+
+test('invalid recording asks for a new recording without discarding the current task', async () => {
+  for (const status of [400, 422]) {
+    const api = impl.createTaskAPI({ fetch: async () => ({ ok: false, status, json: async () => ({ detail: 'private-provider-error' }) }) });
+    await assert.rejects(api.transcribe(new Blob(['wav'])), error => /录音/.test(error.message) && /重录|重新录/.test(error.message) && !/新建任务|照片|private-provider/.test(error.message));
+  }
+});

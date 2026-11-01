@@ -31,21 +31,21 @@ button svg { width: 23px; height: 23px; flex: none; }
 .brand-mark svg { width: 39px; height: 39px; stroke-width: 2.3; }
 .brand strong { font-size: 1.32rem; letter-spacing: .08em; }
 .brand-en { display: block; font-size: .67rem; letter-spacing: .035em; line-height: 1.25; }
-.intro { display: flex; align-items: end; justify-content: space-between; gap: 32px; padding-block: 38px 34px; }
+.intro { display: flex; align-items: end; justify-content: space-between; gap: 32px; padding-block: 26px 24px; }
 .intro-note { color: var(--orange-dark); font-size: .85rem; margin-bottom: 13px; font-weight: 700; }
-h1 { font-size: clamp(2rem, 4.4vw, 3rem); line-height: 1.28; letter-spacing: -.04em; font-weight: 750; }
+h1 { font-size: clamp(1.8rem, 3.6vw, 2.4rem); line-height: 1.28; letter-spacing: -.04em; font-weight: 750; }
 .intro-description { color: var(--muted); max-width: 25rem; font-size: .93rem; margin-bottom: 3px; }
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr); grid-template-rows: auto 1fr; gap: 22px 28px; align-items: start; }
 .compose-panel { grid-column: 1; grid-row: 1; }
-.task-panel { grid-column: 1; grid-row: 2; }
-.answer-panel { grid-column: 2; grid-row: 1 / 3; min-height: 660px; }
+.task-panel { grid-column: 2; grid-row: 2; }
+.answer-panel { grid-column: 2; grid-row: 1; min-height: 360px; }
 .compose-panel, .answer-panel { background: var(--surface); border: 1px solid var(--line); padding: 24px; border-radius: 20px; }
-.task-panel { padding: 3px 4px 14px; }
+.task-panel { padding: 3px 4px 14px; border-top: 1px solid var(--line); }
 .section-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
 h2 { font-size: 1.05rem; line-height: 1.45; font-weight: 750; }
 h3 { font-size: .93rem; font-weight: 750; margin-block: 19px 8px; }
 .small-note { font-size: .74rem; color: var(--muted); }
-.voice-button { display: flex; align-items: center; justify-content: center; width: 100%; gap: 16px; min-height: 94px; border: 0; border-radius: 16px; background: var(--orange); color: white; font-size: 1.3rem; font-weight: 700; }
+.voice-button { display: flex; align-items: center; justify-content: center; width: 100%; gap: 16px; min-height: 72px; border: 0; border-radius: 16px; background: var(--orange); color: white; font-size: 1.15rem; font-weight: 700; }
 .voice-button:hover { background: var(--orange-dark); }
 .voice-button svg { width: 34px; height: 34px; stroke-width: 2; }
 .voice-button[aria-pressed="true"] { background: var(--ink); }
@@ -66,6 +66,8 @@ textarea::placeholder { color: #686c63; opacity: 1; }
 .photo-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .photo-actions .small-note { margin-left: auto; }
 .check-row { display: flex; gap: 11px; align-items: start; font-size: .79rem; cursor: pointer; min-height: 48px; padding-block: 13px; margin-top: 9px; }
+.context-options { margin-top: 8px; }
+.context-options .check-row { margin-top: 0; }
 input[type="checkbox"] { flex: none; margin: 2px 0 0; width: 23px; height: 23px; accent-color: var(--orange); }
 .submit-row { display: flex; gap: 10px; margin-top: 8px; }
 .submit-row .primary-button { flex: 1; }
@@ -79,7 +81,7 @@ input[type="checkbox"] { flex: none; margin: 2px 0 0; width: 23px; height: 23px;
 .task-actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
 .plain-list { margin: 0; padding-left: 1.35em; font-size: .85rem; }
 .plain-list li + li { margin-top: 7px; }
-.answer-empty { text-align: center; padding-block: 72px 44px; color: var(--muted); }
+.answer-empty { text-align: center; padding-block: 24px; color: var(--muted); }
 .answer-empty svg { width: 128px; height: 100px; color: #a8af9e; stroke-width: 1.5; margin-bottom: 10px; }
 .answer-empty h3 { color: var(--ink); font-size: 1.2rem; margin-bottom: 10px; }
 .answer-empty p { font-size: .85rem; line-height: 1.9; }
@@ -130,10 +132,10 @@ body.has-task .intro-description { font-size: .79rem; }
   .app-header, main, .page-footer { padding-inline: 20px; }
   .app-header { padding-block: 17px; gap: 12px; }
   .app-header .quiet-button { max-width: 8rem; font-size: .76rem; padding: 9px 3px; }
-  .intro { display: block; padding-block: 28px 25px; }
+  .intro { display: block; padding-block: 22px 20px; }
   .intro-description { margin-top: 17px; max-width: 31rem; font-size: .87rem; }
   .desktop-break { display: none; }
-  h1 { font-size: 2.16rem; }
+  h1 { font-size: 1.9rem; }
   .workspace { grid-template-columns: minmax(0, 1fr); gap: 26px; }
   .compose-panel, .task-panel, .answer-panel { grid-column: 1; grid-row: auto; }
   .compose-panel, .answer-panel { padding: 21px; }

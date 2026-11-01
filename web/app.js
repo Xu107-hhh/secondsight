@@ -8,8 +8,10 @@
   try { storage = window.localStorage; } catch (_) { storage = null; }
   let prefs = loadPreferences(storage);
   let photos = []; let photoCounter = 0; let replacementId = null;
+  let photoGeneration = 0; let preparingPhotos = false; let draftChanged = false;
   let cameraStream = null; let cameraGeneration = 0;
   let recorder = null; let recorderStream = null; let recordTimer = null; let clockTimer = null; let micPending = false;
+  const MAX_RECORDING_SECONDS = 120;
   let speechGeneration = 0; let speechController = null; let playingAudio = null; let audioUrl = null;
   let asrController = null;
   let healthGeneration = 0;
@@ -35,37 +37,41 @@
     const { state, result, busy, error, history } = snapshot;
     const ended = state?.status === 'ended';
     document.body.classList.toggle('has-task', Boolean(state));
-    $('compose-title').textContent = state ? '接着说，我在听' : '先从一句话开始';
-    $('send').disabled = busy || ended;
-    $('send').textContent = busy ? '正在核对…' : '发送并继续';
+    $('compose-title').textContent = state ? '继续提问或补充' : '有什么想了解的？';
+    $('send').disabled = busy || ended || preparingPhotos;
+    $('send').textContent = preparingPhotos ? '照片准备中…' : busy ? '正在核对…' : '发送';
     $('answer-panel').setAttribute('aria-busy', String(busy));
-    $('error-panel').hidden = !error;
-    $('error-text').textContent = error;
-    $('retry').hidden = !snapshot.canRetry;
-    if (error) status(error, true);
+    $('photos').setAttribute('aria-busy', String(preparingPhotos));
+    const visibleError = !busy && !draftChanged ? error : '';
+    $('error-panel').hidden = !visibleError;
+    $('error-text').textContent = visibleError;
+    $('retry').hidden = busy || draftChanged || !snapshot.canRetry;
+    if (busy) status('正在核对信息，请稍等。');
+    else if (visibleError) status(visibleError, true);
     $('start-prompts').hidden = Boolean(state);
     $('task-goal').textContent = state?.goal || '把想做的事告诉我，我们从这里开始。';
     const names = { active: '进行中', collecting: '补充信息中', needs_info: '待补充', awaiting_input: '待补充', in_progress: '进行中', completed: '已完成', ended: '已结束', paused: '已暂停' };
     $('task-status').textContent = state ? names[state.status] || state.status || '进行中' : '尚未开始';
+    $('task-panel').hidden = !state;
     $('task-details').hidden = !state;
-    $('task-revision').hidden = !state;
-    $('task-revision').textContent = state ? `已更新 ${Number(state.revision) || 0} 次 · ${ { aid: '辅具选择', travel: '出行准备', general: '生活协助' }[state.domain] || '当前事项' }` : '';
+    $('task-revision').hidden = true;
     fillList('task-missing', result?.missing || state?.missing, '当前没有列出的信息缺口。');
     fillList('task-next', result?.next_steps || state?.next_steps, '可以继续补充你的条件，或核对依据。');
     $('end-task').disabled = !state || busy || state.status === 'ended';
     $('answer-empty').hidden = Boolean(result);
     $('answer').hidden = !result;
-    $('answer-indicator').textContent = busy ? '正在核对你的信息' : result ? '最新回答' : '等待你的问题';
+    $('answer-indicator').textContent = busy ? (result ? '正在核对，下面保留上一次回答' : '正在核对你的信息') : result ? (error || draftChanged ? '上一次回答，本次尚未更新' : '最新回答') : '等待你的问题';
     if (result) {
       $('answer-text').textContent = result.answer;
       $('warnings-section').hidden = !result.warnings.length;
-      $('changes-section').hidden = !result.changes.length;
-      fillList('warnings', result.warnings, ''); fillList('changes', result.changes, '');
+      $('changes-section').hidden = true;
+      fillList('warnings', result.warnings, ''); $('changes').replaceChildren();
       renderEvidence(result.evidence);
     }
     for (const id of ['question', 'mic', 'camera', 'upload', 'reuse-aid', 'continue']) $(id).disabled = ended;
-    $('query-evidence').disabled = busy || ended;
-    $('query-next').disabled = busy || ended;
+    for (const id of ['mic', 'camera', 'upload']) $(id).disabled = ended || preparingPhotos;
+    $('query-evidence').disabled = busy || ended || preparingPhotos;
+    $('query-next').disabled = busy || ended || preparingPhotos;
     $('history-panel').hidden = history.length < 2;
     $('history').replaceChildren();
     for (const entry of history.slice(0, -1)) {
@@ -123,12 +129,19 @@
     $('camera-video').srcObject = null; $('capture').disabled = true;
     if ($('camera-dialog').open) $('camera-dialog').close();
   }
-  function cancelAll() { asrController?.abort(); asrController = null; client.cancel(); stopRecording(); stopSpeech(); closeCamera(); }
-  function edited() { cancelAll(); status('输入已更新。准备好后点击发送。'); }
+  function cancelAll({ keepPhotos = false } = {}) {
+    if (!keepPhotos) { photoGeneration++; preparingPhotos = false; }
+    asrController?.abort(); asrController = null; client.cancel(); stopRecording(); stopSpeech(); closeCamera();
+  }
+  function edited() {
+    draftChanged = true; cancelAll({ keepPhotos: true });
+    status(preparingPhotos ? '照片正在读取，请稍等。文字会保留。' : '输入已更新。准备好后点击发送。');
+  }
   async function send(action = 'turn', override) {
+    if (preparingPhotos) { status('照片正在读取，请等照片准备好后再发送。'); return; }
     const text = override ?? $('question').value.trim();
     if (action === 'turn' && !text && !photos.length) { status('请先说一句话、输入文字，或添加照片。', true); $('question').focus(); return; }
-    cancelAll(); status(action === 'end' ? '正在结束当前任务…' : '正在核对信息，请稍等。');
+    cancelAll(); draftChanged = false; status(action === 'end' ? '正在结束当前任务…' : '正在核对信息，请稍等。');
     const result = await client.submit({ text, images: action === 'turn' ? photos : [], action, reuse_aid: $('reuse-aid').checked });
     if (!result) return;
     $('question').value = '';
@@ -202,6 +215,7 @@
     if (current()) { speechController = null; status(fallback ? '浏览器朗读结束。可以继续补充信息。' : '朗读结束。可以继续补充信息。'); }
   }
   async function startRecording() {
+    if (preparingPhotos) { status('照片正在读取，请稍后再录音。'); return; }
     cancelAll();
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       status('此浏览器无法录音。请使用新版浏览器并通过 HTTPS 打开，或直接输入文字。', true); return;
@@ -211,11 +225,10 @@
     status('请允许使用麦克风。也可以点击“停止全部”取消。');
     let stream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }, video: false });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (!client.isCurrent(token) || !micPending) { stream.getTracks().forEach(track => track.stop()); return; }
       recorderStream = stream;
-      const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(type => MediaRecorder.isTypeSupported(type));
-      const current = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      const current = new MediaRecorder(stream);
       recorder = current; const chunks = [];
       current.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
       current.onerror = () => { if (client.isCurrent(token)) { stopRecording(); status('录音中断，请重录或输入文字。', true); } };
@@ -228,32 +241,39 @@
         let context;
         try {
           const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-          if (!AudioContextClass) throw new Error('此浏览器无法处理录音，请直接输入文字。');
-          const audioBytes = await new Blob(chunks, { type: current.mimeType }).arrayBuffer();
+          const OfflineAudioContextClass = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+          if (!AudioContextClass || !OfflineAudioContextClass) throw new Error('此浏览器无法处理录音，请直接输入文字。');
+          const audioBytes = await new Blob(chunks, { type: current.mimeType || 'audio/webm' }).arrayBuffer();
           context = new AudioContextClass();
           const decoded = await context.decodeAudioData(audioBytes);
+          await context.close(); context = null;
           if (!client.isCurrent(token)) return;
-          const mono = new Float32Array(decoded.length);
-          for (let channel = 0; channel < decoded.numberOfChannels; channel++) {
-            const data = decoded.getChannelData(channel);
-            for (let i = 0; i < mono.length; i++) mono[i] += data[i] / decoded.numberOfChannels;
-          }
-          const wav = new Blob([encodeWav(mono, decoded.sampleRate)], { type: 'audio/wav' });
+          // Match the v1 capture path: let Web Audio mix and resample the recording.
+          const rate = 16000;
+          const offline = new OfflineAudioContextClass(1, Math.max(1, Math.ceil(decoded.duration * rate)), rate);
+          const source = offline.createBufferSource();
+          source.buffer = decoded; source.connect(offline.destination); source.start();
+          const rendered = await offline.startRendering();
+          if (!client.isCurrent(token)) return;
+          const wav = new Blob([encodeWav(rendered.getChannelData(0), rate)], { type: 'audio/wav' });
           const controller = new AbortController();
           asrController = controller;
           const text = await api.transcribe(wav, { signal: controller.signal });
           if (!client.isCurrent(token)) return;
           $('question').value = text;
-          await send('turn', text);
+          asrController = null; draftChanged = true; render(client.snapshot());
+          $('question').focus();
+          status(`识别到：${text}。请确认后点击发送；有误可修改文字或重新说。`);
         } catch (error) {
           if (client.isCurrent(token) && error.name !== 'AbortError') status(error.message || '没有听清，请重录或输入文字。', true);
         } finally { if (context) context.close().catch(() => {}); }
       };
       current.start(); micPending = false;
-      $('mic').setAttribute('aria-pressed', 'true'); $('mic').setAttribute('aria-busy', 'false'); $('mic-label').textContent = '结束并发送';
-      $('record-clock').hidden = false; let seconds = 0; $('record-clock').textContent = '0 / 20 秒';
-      clockTimer = setInterval(() => { seconds++; $('record-clock').textContent = `${seconds} / 20 秒`; }, 1000);
-      recordTimer = setTimeout(finishRecording, 20000); status('正在录音。说完后再点一次，结束并发送。');
+      $('mic').setAttribute('aria-pressed', 'true'); $('mic').setAttribute('aria-busy', 'false'); $('mic-label').textContent = '结束录音';
+      $('record-clock').hidden = false; let seconds = 0; $('record-clock').textContent = `0 / ${MAX_RECORDING_SECONDS} 秒`;
+      clockTimer = setInterval(() => { seconds++; $('record-clock').textContent = `${seconds} / ${MAX_RECORDING_SECONDS} 秒`; }, 1000);
+      recordTimer = setTimeout(finishRecording, MAX_RECORDING_SECONDS * 1000);
+      status('麦克风已就绪，正在录音。请现在开始说话，说完后再点一次结束录音。');
     } catch (error) {
       stream?.getTracks().forEach(track => track.stop());
       if (client.isCurrent(token)) { stopRecording(); status(permissionMessage(error, '麦克风'), true); }
@@ -299,7 +319,7 @@
       const replace = node('button', 'quiet-button', '替换照片'); replace.type = 'button'; replace.setAttribute('aria-label', `替换${photo.label}`);
       replace.addEventListener('click', () => { replacementId = photo.id; $('photo-files').multiple = false; $('photo-files').click(); });
       const remove = node('button', 'quiet-button', '移除'); remove.type = 'button'; remove.setAttribute('aria-label', `移除${photo.label}`);
-      remove.addEventListener('click', () => { edited(); photos = photos.filter(p => p.id !== photo.id); renderPhotos(); $('upload').focus(); });
+      remove.addEventListener('click', () => { cancelAll(); edited(); photos = photos.filter(p => p.id !== photo.id); renderPhotos(); $('upload').focus(); });
       actions.append(replace, remove); item.append(img, label, input, actions); $('photos').append(item);
     }
   }
@@ -329,17 +349,19 @@
     if (!files.length) return;
     const available = replaceId ? 1 : 4 - photos.length;
     if (files.length > available) { status(`最多保留 4 张照片，这次只能添加 ${available} 张。请重新选择。`, true); return; }
-    cancelAll(); const token = client.token(); status('正在读取照片…');
+    draftChanged = true; cancelAll(); const generation = photoGeneration;
+    preparingPhotos = true; render(client.snapshot()); status('正在读取照片…');
     try {
       const loaded = [];
       for (const file of files) {
         if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('请选择 JPG、PNG 或 WebP 照片。');
         if (file.size > 15 * 1024 * 1024) throw new Error('单张照片不能超过 15 MB，请选择较小的照片。');
-        loaded.push(await imageData(file)); if (!client.isCurrent(token)) return;
+        loaded.push(await imageData(file)); if (generation !== photoGeneration) return;
       }
       for (const url of loaded) addPhoto(url, replaceId);
       status('照片已添加。可以修改照片名称，再说说想核对什么。');
-    } catch (error) { if (client.isCurrent(token)) status(error.message, true); }
+    } catch (error) { if (generation === photoGeneration) status(error.message, true); }
+    finally { if (generation === photoGeneration) { preparingPhotos = false; render(client.snapshot()); } }
   }
   function showDialog(dialog) { dialog._returnFocus = document.activeElement; dialog.showModal(); }
   for (const dialog of [$('camera-dialog'), $('settings-dialog')]) {
@@ -382,7 +404,7 @@
   $('question').addEventListener('input', edited); $('reuse-aid').addEventListener('change', edited);
   $('stop').addEventListener('click', () => { cancelAll(); status('已停止录音、请求与朗读。当前任务仍保留。'); });
   $('mic').addEventListener('click', () => { if (recorder?.state === 'recording') finishRecording(); else if (micPending) { cancelAll(); status('已取消麦克风请求。'); } else startRecording(); });
-  $('new-task').addEventListener('click', () => { cancelAll(); photos = []; photoCounter = 0; replacementId = null; $('question').value = ''; $('reuse-aid').checked = false; client.newTask(); renderPhotos(); status('新任务已准备好。请告诉我你想做什么。'); $('question').focus(); });
+  $('new-task').addEventListener('click', () => { cancelAll(); draftChanged = false; photos = []; photoCounter = 0; replacementId = null; $('question').value = ''; $('reuse-aid').checked = false; client.newTask(); renderPhotos(); status('新对话已准备好。请告诉我你想了解什么。'); $('question').focus(); });
   $('end-task').addEventListener('click', () => send('end', '结束当前任务'));
   $('retry').addEventListener('click', async () => { cancelAll(); status('正在重试上次请求，保留原来的文字与照片。'); const result = await client.retry(); if (result) { $('question').value = ''; if (result.state.status === 'ended') { photos = []; renderPhotos(); $('reuse-aid').checked = false; } status('重试成功，回答已更新。'); if (prefs.autoSpeak) speak(result.speech); else $('answer').focus({ preventScroll: false }); } });
   $('relisten').addEventListener('click', () => speak(client.snapshot().result?.speech));
@@ -397,7 +419,7 @@
     const canvas = document.createElement('canvas'); const ratio = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
     canvas.width = Math.round(video.videoWidth * ratio); canvas.height = Math.round(video.videoHeight * ratio);
     canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-    const url = canvas.toDataURL('image/jpeg', 0.86); closeCamera(); client.inputChanged(); addPhoto(url); status('照片已拍好。请告诉我想核对什么。');
+    const url = canvas.toDataURL('image/jpeg', 0.86); closeCamera(); draftChanged = true; client.inputChanged(); addPhoto(url); status('照片已拍好。请告诉我想核对什么。');
   });
   $('upload').addEventListener('click', () => { replacementId = null; $('photo-files').multiple = true; $('photo-files').click(); });
   $('photo-files').addEventListener('change', uploadFiles); $('photo-files').addEventListener('cancel', () => { replacementId = null; });
