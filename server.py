@@ -12,6 +12,12 @@ import time
 import collections
 import json
 import ipaddress
+import logging
+import io
+import math
+import sys
+import wave
+from array import array
 from pathlib import Path
 
 import httpx
@@ -47,7 +53,7 @@ TTS_CACHE_LIMIT = 48  # LRU 缓存条数：重听/预置场景第二次播报秒
 _TTS_CACHE: "collections.OrderedDict[str, bytes]" = collections.OrderedDict()
 RATE_LIMIT_PER_HOUR = int(os.environ.get("RATE_LIMIT_PER_HOUR", "40"))
 MAX_TOKENS_CAP = 4096  # v2同资料通用助手对照使用同等输出预算；v1适配器仍请求1024
-ASR_BODY_LIMIT = 8 * 1024 * 1024  # base64 后 ~6MB 原始音频上限（前端录音上限 20 秒，远小于此）
+ASR_BODY_LIMIT = 8 * 1024 * 1024  # 前端120秒、16k单声道PCM约3.84MB，兼容JSON传输
 
 # TTS SDK 从环境变量读 Key（构造器不收 key 参数）；平台已注入 DASHSCOPE_API_KEY，此处兜底
 if PROVIDER != "ms" and API_KEY:
@@ -58,25 +64,34 @@ app = FastAPI()
 TASK_MODEL = os.environ.get("TASK_MODEL", "qwen3.8-flash")
 SOURCE_PATH = Path(__file__).parent / "data" / "sources.json"
 TRUSTED_PROXY_IPS = {ip.strip() for ip in os.environ.get("TRUSTED_PROXY_IPS", "").split(",") if ip.strip()}
+logger = logging.getLogger("uvicorn.error")
 
 
 async def complete_task(messages):
     """Bounded, real model call. Provider errors never echo credentials or user data."""
     if not API_KEY:
         raise TaskError(503, "在线模型尚未配置，请联系服务提供者；已输入的内容会保留。")
+    model = MODEL_OVERRIDE or TASK_MODEL
+    payload = {"model": model, "messages": messages, "temperature": 0.2,
+               "max_tokens": 4096, "response_format": {"type": "json_object"}}
+    if PROVIDER == "dashscope" and model.startswith("qwen3.8"):
+        # Qwen3.8 defaults to extended thinking; interactive reading does not need it.
+        payload["enable_thinking"] = False
+    started = time.monotonic()
     try:
         async with httpx.AsyncClient(timeout=45) as client:
             response = await client.post(
                 UPSTREAM,
-                json={"model": MODEL_OVERRIDE or TASK_MODEL, "messages": messages,
-                      "temperature": 0.2, "max_tokens": 4096,
-                      "response_format": {"type": "json_object"}},
+                json=payload,
                 headers={"Authorization": "Bearer " + API_KEY},
             )
     except httpx.TimeoutException:
+        logger.info("task_model outcome=timeout elapsed_ms=%d", (time.monotonic() - started) * 1000)
         raise TaskError(504, "核对时间较长，请稍后重试；你刚才提供的资料仍然保留。") from None
     except httpx.HTTPError:
+        logger.info("task_model outcome=connection_error elapsed_ms=%d", (time.monotonic() - started) * 1000)
         raise TaskError(502, "模型连接暂时不可用，请检查网络后重试。") from None
+    logger.info("task_model status=%d elapsed_ms=%d", response.status_code, (time.monotonic() - started) * 1000)
     if response.status_code == 429:
         raise TaskError(429, "在线服务暂时繁忙，请稍后再试。")
     if response.status_code in (401, 403):
@@ -199,7 +214,7 @@ async def asr_health():
 def _asr_result(rsp):
     """dashscope ASR 返回 → 文本；上游错误转 HTTPException。"""
     if rsp.status_code != 200:
-        raise HTTPException(502, f"ASR 上游错误 {rsp.status_code}：{getattr(rsp, 'code', '')} {getattr(rsp, 'message', '')}"[:280])
+        raise HTTPException(502, "语音识别服务暂时不可用，请重试或输入文字。")
     try:
         text = rsp.output.choices[0].message.content[0]["text"]
         if not isinstance(text, str):
@@ -208,7 +223,49 @@ def _asr_result(rsp):
         raise
     except Exception:
         raise HTTPException(502, "ASR 返回格式异常")
-    return {"text": text}
+    if not text.strip():
+        raise HTTPException(422, "没有听清有效语音，请重录或输入文字。")
+    return {"text": text.strip()}
+
+
+def _recognize_audio(audio):
+    started = time.monotonic()
+    try:
+        rsp = MultiModalConversation.call(
+            api_key=API_KEY, model=ASR_MODEL,
+            messages=[{"role": "user", "content": [{"audio": audio}]}],
+            asr_options={"language": "zh", "enable_itn": True}, result_format="message",
+        )
+    except Exception:
+        logger.info("asr outcome=upstream_error elapsed_ms=%d", (time.monotonic() - started) * 1000)
+        raise HTTPException(502, "语音识别连接失败，请重试或输入文字。") from None
+    logger.info("asr status=%s elapsed_ms=%d", rsp.status_code, (time.monotonic() - started) * 1000)
+    return rsp
+
+
+def _check_recorded_wav(raw):
+    """Reject missing capture before ASR can hallucinate speech from silence.
+
+    Log only acoustic metadata, never audio, transcripts or credentials.
+    This is a digital-silence check, not a speech-activity classifier.
+    """
+    try:
+        with wave.open(io.BytesIO(raw), 'rb') as wav:
+            if wav.getsampwidth() != 2 or wav.getcomptype() != 'NONE':
+                raise ValueError()
+            rate, channels = wav.getframerate(), wav.getnchannels()
+            samples = array('h', wav.readframes(wav.getnframes()))
+        if sys.byteorder != 'little':
+            samples.byteswap()
+        duration = len(samples) / (rate * channels)
+        peak = max((abs(sample) for sample in samples), default=0)
+        rms = math.sqrt(sum(sample * sample for sample in samples) / max(1, len(samples))) / 32768
+    except (wave.Error, EOFError, ValueError, ZeroDivisionError):
+        raise HTTPException(422, "录音无法读取，请重新录音。") from None
+    logger.info("audio_input duration_s=%.3f sample_rate=%d channels=%d rms=%.6f peak=%d",
+                duration, rate, channels, rms, peak)
+    if duration < .2 or peak <= 2:
+        raise HTTPException(422, "没有录到足够的声音，请确认麦克风已开启并重新录音。")
 
 
 @app.post("/asr")
@@ -228,6 +285,8 @@ async def asr(request: Request):
             raise HTTPException(400, "音频体为空")
         if len(raw) > ASR_BODY_LIMIT:
             raise HTTPException(413, "音频过大")
+        if ctype.split(';')[0] in ('audio/wav', 'audio/x-wav', 'audio/wave'):
+            _check_recorded_wav(raw)
 
         def call_asr_file():
             fd, path = tempfile.mkstemp(suffix=".wav")
@@ -235,13 +294,7 @@ async def asr(request: Request):
                 with os.fdopen(fd, "wb") as f:
                     f.write(raw)
                 # audio 传本地文件路径（固定后缀临时文件，内容为音频数据，无用户可控目标）
-                return MultiModalConversation.call(
-                    api_key=API_KEY,
-                    model=ASR_MODEL,
-                    messages=[{"role": "user", "content": [{"audio": path}]}],
-                    asr_options={"language": "zh", "enable_itn": True},
-                    result_format="message",
-                )
+                return _recognize_audio(path)
             finally:
                 os.unlink(path)
 
@@ -261,13 +314,7 @@ async def asr(request: Request):
 
     def call_asr():
         # 固定调用 dashscope.aliyuncs.com（SDK 内置），audio 为数据而非 URL，无用户可控目标
-        return MultiModalConversation.call(
-            api_key=API_KEY,
-            model=ASR_MODEL,
-            messages=[{"role": "user", "content": [{"audio": audio}]}],
-            asr_options={"language": "zh", "enable_itn": True},
-            result_format="message",
-        )
+        return _recognize_audio(audio)
 
     rsp = await run_in_threadpool(call_asr)
     return _asr_result(rsp)

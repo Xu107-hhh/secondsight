@@ -1,5 +1,8 @@
 import asyncio
 import unittest
+import io
+import wave
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
@@ -70,6 +73,74 @@ class TaskIntegrationTests(unittest.TestCase):
                 asyncio.run(server.complete_task([{'role': 'user', 'content': 'hello'}]))
         self.assertEqual(caught.exception.status_code, 504)
         self.assertNotIn('secret', caught.exception.detail)
+
+    def test_interactive_qwen_request_disables_default_long_reasoning(self):
+        reply = httpx.Response(200, json={'choices': [{'message': {'content': '{"answer":"ok"}'}}]})
+        with patch.object(server, 'API_KEY', 'test-only'), patch.object(server, 'PROVIDER', 'dashscope'), patch.object(server, 'TASK_MODEL', 'qwen3.8-flash'), patch.object(server, 'MODEL_OVERRIDE', ''), patch.object(
+            httpx.AsyncClient, 'post', AsyncMock(return_value=reply)
+        ) as upstream:
+            asyncio.run(server.complete_task([{'role': 'user', 'content': 'read this'}]))
+        self.assertIs(upstream.call_args.kwargs['json'].get('enable_thinking'), False)
+
+    @staticmethod
+    def asr_reply(text):
+        return SimpleNamespace(status_code=200, output=SimpleNamespace(choices=[
+            SimpleNamespace(message=SimpleNamespace(content=[{'text': text}]))]))
+
+    def test_asr_does_not_supply_vocabulary_that_silent_audio_can_echo(self):
+        audio = 'data:audio/wav;base64,UklGRg=='
+        with patch.object(server, 'ASR_ENABLED', True), patch.object(server.MultiModalConversation, 'call', return_value=self.asr_reply('助视器')) as upstream:
+            response = self.client.post('/asr', json={'audio': audio})
+        self.assertEqual(response.status_code, 200)
+        messages = upstream.call_args.kwargs['messages']
+        self.assertEqual(len(messages), 1)
+        self.assertEqual(messages[0]['role'], 'user')
+        self.assertEqual(messages[-1]['content'][0]['audio'], audio)
+
+    def test_asr_rejects_empty_transcription_instead_of_sending_empty_task(self):
+        with patch.object(server, 'ASR_ENABLED', True), patch.object(server.MultiModalConversation, 'call', return_value=self.asr_reply('  ')):
+            response = self.client.post('/asr', json={'audio': 'data:audio/wav;base64,UklGRg=='})
+        self.assertEqual(response.status_code, 422)
+        self.assertIn('重录', response.json()['detail'])
+
+    def test_asr_sdk_failure_has_actionable_error_without_upstream_details(self):
+        with patch.object(server, 'ASR_ENABLED', True), patch.object(server.MultiModalConversation, 'call', side_effect=RuntimeError('secret upstream detail')):
+            response = TestClient(server.app, raise_server_exceptions=False).post('/asr', json={'audio': 'data:audio/wav;base64,UklGRg=='})
+        self.assertEqual(response.status_code, 502)
+        self.assertIn('重试', response.json()['detail'])
+        self.assertNotIn('secret', response.text)
+
+    @staticmethod
+    def wav_audio(samples, rate=16000):
+        import struct
+        stream = io.BytesIO()
+        with wave.open(stream, 'wb') as wav:
+            wav.setnchannels(1)
+            wav.setsampwidth(2)
+            wav.setframerate(rate)
+            wav.writeframes(struct.pack('<' + 'h' * len(samples), *samples))
+        return stream.getvalue()
+
+    def test_silent_recording_is_rejected_before_cloud_asr(self):
+        with patch.object(server, 'ASR_ENABLED', True), patch.object(server.MultiModalConversation, 'call') as upstream:
+            response = self.client.post('/asr', content=self.wav_audio([0] * 32000), headers={'Content-Type':'audio/wav'})
+        self.assertEqual(response.status_code, 422)
+        self.assertIn('声音', response.json()['detail'])
+        upstream.assert_not_called()
+
+    def test_short_or_broken_wav_is_rejected_without_cloud_call(self):
+        with patch.object(server, 'ASR_ENABLED', True), patch.object(server.MultiModalConversation, 'call') as upstream:
+            for content in [b'RIFF-invalid', self.wav_audio([500] * 800)]:
+                response = self.client.post('/asr', content=content, headers={'Content-Type':'audio/wav'})
+                self.assertEqual(response.status_code, 422)
+        upstream.assert_not_called()
+
+    def test_audible_raw_recording_reaches_asr_with_metadata_only_logging(self):
+        with patch.object(server, 'ASR_ENABLED', True), patch.object(server.MultiModalConversation, 'call', return_value=self.asr_reply('你好')), self.assertLogs('uvicorn.error', level='INFO') as logs:
+            response = self.client.post('/asr', content=self.wav_audio([500, -500] * 8000), headers={'Content-Type':'audio/wav'})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(any('audio_input' in line and 'rms=' in line for line in logs.output))
+        self.assertFalse(any('你好' in line or 'data:audio' in line for line in logs.output))
 
 
 if __name__ == '__main__':
