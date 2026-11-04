@@ -625,9 +625,36 @@ test('failed follow-up labels its retained answer and retry clears the old error
 test('camera permission resolving after close always stops its tracks', async () => {
   const gum = deferred(); let stops = 0;
   const ui = page({ getUserMedia: () => gum.promise });
-  ui.get('camera').click(); assert.equal(ui.get('camera-dialog').open, true);
-  ui.get('stop').click(); gum.resolve({ getTracks: () => [{ stop() { stops++; } }] });
+  ui.get('camera').click(); assert.equal(ui.get('camera-dialog').open, false);
+  assert.equal(ui.get('close-camera').hidden, false);
+  ui.get('close-camera').click(); gum.resolve({ getTracks: () => [{ stop() { stops++; } }] });
   await tick(); assert.equal(stops, 1); assert.equal(ui.get('camera-dialog').open, false);
+});
+
+test('desktop tap recording exposes its active main button and keeps inline camera on stop', async () => {
+  let cameraStops = 0; let micStops = 0;
+  const videoStream = { getTracks: () => [{ stop() { cameraStops++; } }] };
+  const ui = page({ getUserMedia: async constraints => constraints.video ? videoStream
+    : { getTracks: () => [{ stop() { micStops++; } }] } });
+  ui.get('open-camera').click(); await tick();
+  assert.equal(ui.get('camera-video').srcObject, videoStream);
+  ui.get('more').click(); ui.get('more-tap').click(); await tick();
+  assert.equal(ui.get('mic-label').textContent, '结束录音');
+  assert.equal(ui.get('mic').attributes['aria-pressed'], 'true');
+  assert.equal(cameraStops, 0);
+  ui.get('stop').click(); await tick();
+  assert.equal(ui.get('mic-label').textContent, '点击说话');
+  assert.equal(ui.get('camera-video').srcObject, videoStream);
+  assert.ok(micStops > 0); assert.equal(cameraStops, 0);
+  ui.get('close-camera').click();
+  assert.equal(cameraStops, 1);
+});
+
+test('desktop aid camera rejection returns focus to the visible photo entry', async () => {
+  const ui = page({ getUserMedia: async () => { throw new DOMException('Denied', 'NotAllowedError'); } });
+  ui.get('scene-aid').click(); ui.get('aid-start-camera').click(); await tick();
+  assert.equal(ui.active(), ui.get('aid-start-camera'));
+  assert.match(ui.get('status').textContent, /权限未开启/);
 });
 
 test('late ASR cannot replace typed text or submit after an input edit', async () => {
