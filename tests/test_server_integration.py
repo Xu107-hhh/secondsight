@@ -16,9 +16,27 @@ class TaskIntegrationTests(unittest.TestCase):
         server._hits.clear()
 
     def test_health_reports_availability_without_credentials(self):
-        response = self.client.get('/task/health')
+        with patch.object(server, 'API_KEY', ''), patch.object(
+            server, 'find_spec', return_value=object(), create=True
+        ):
+            response = self.client.get('/task/health')
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(set(response.json()), {'ok', 'model'})
+        self.assertEqual(response.json(), {'ok': False, 'model': server.MODEL_OVERRIDE or server.TASK_MODEL, 'local_ocr': True})
+
+    def test_missing_ocr_dependencies_are_reported(self):
+        with patch.object(server, 'find_spec', return_value=None, create=True):
+            response = self.client.get('/task/health')
+        self.assertIs(response.json().get('local_ocr'), False)
+
+    def test_hosted_preview_uses_online_reading_even_if_ocr_is_installed(self):
+        with patch.object(server, 'HOSTED_PREVIEW', True, create=True), patch.object(
+            server, 'recognize_image'
+        ) as recognize:
+            self.assertIs(self.client.get('/task/health').json().get('local_ocr'), False)
+            response = self.client.post('/local-ocr', files={'image': ('photo.png', b'example', 'image/png')})
+        self.assertEqual(response.status_code, 503)
+        self.assertIn('联网读图', response.json()['detail'])
+        recognize.assert_not_called()
 
     def test_unconfigured_service_returns_actionable_503(self):
         with patch.object(server, 'API_KEY', ''):
@@ -54,6 +72,55 @@ class TaskIntegrationTests(unittest.TestCase):
             statuses = [self.client.post('/task/turn', json={'action': 'end'},
                 headers={'X-Forwarded-For': address}).status_code for address in ['ip-1', 'ip-1', 'ip-2']]
         self.assertEqual(statuses, [200, 429, 429])
+
+    def test_hosted_media_share_trusted_peer_logic(self):
+        with patch.object(server, 'HOSTED_PREVIEW', True, create=True), patch.object(
+            server, 'ASR_ENABLED', True
+        ), patch.object(server, 'TTS_ENABLED', True), patch.object(
+            server, 'RATE_LIMIT_PER_HOUR', 1
+        ):
+            for route in ('/asr', '/tts'):
+                first = self.client.post(route, json={}, headers={'X-Forwarded-For': '192.0.2.1'})
+                second = self.client.post(route, json={}, headers={'X-Forwarded-For': '192.0.2.2'})
+                self.assertEqual(first.status_code, 400, route)
+                self.assertEqual(second.status_code, 429, route)
+
+    def test_trusted_proxy_chain_cannot_be_spoofed_by_prefix(self):
+        with patch.object(server, 'TRUSTED_PROXY_IPS', {'testclient', '10.0.0.1'}), patch.object(
+            server, 'RATE_LIMIT_PER_HOUR', 1
+        ):
+            first = self.client.post('/task/turn', json={'action': 'end'}, headers={
+                'X-Forwarded-For': '192.0.2.1, 198.51.100.1, 10.0.0.1'})
+            second = self.client.post('/task/turn', json={'action': 'end'}, headers={
+                'X-Forwarded-For': '192.0.2.2, 198.51.100.1, 10.0.0.1'})
+            third = self.client.post('/task/turn', json={'action': 'end'}, headers={
+                'X-Forwarded-For': '198.51.100.2, 10.0.0.1'})
+        self.assertEqual([first.status_code, second.status_code, third.status_code], [200, 429, 200])
+
+    def test_hosted_cap_applies_across_routes_and_different_ips(self):
+        with patch.object(server, 'HOSTED_PREVIEW', True, create=True), patch.object(
+            server, 'HOSTED_RATE_LIMIT_PER_HOUR', 1, create=True
+        ), patch.object(server, 'TRUSTED_PROXY_IPS', {'testclient'}), patch.object(
+            server, 'API_KEY', 'test-only'
+        ), patch.object(server, 'TTS_ENABLED', True), patch.object(
+            server.task_service, 'process_turn', AsyncMock(return_value={})
+        ) as task, patch.object(server, 'SpeechSynthesizer') as tts:
+            first = self.client.post('/task/turn', json={'text': '问一下'}, headers={'X-Forwarded-For': '192.0.2.1'})
+            second = self.client.post('/tts', json={'text': '你好'}, headers={'X-Forwarded-For': '192.0.2.2'})
+            third = self.client.post('/task/turn', json={'action': 'next', 'text': '继续问'}, headers={'X-Forwarded-For': '192.0.2.3'})
+        self.assertEqual([first.status_code, second.status_code, third.status_code], [200, 429, 429])
+        task.assert_awaited_once()
+        tts.assert_not_called()
+
+    def test_hosted_legacy_model_is_unavailable(self):
+        with patch.object(server, 'HOSTED_PREVIEW', True, create=True), patch.object(
+            server, 'API_KEY', 'test-only'
+        ), patch.object(httpx.AsyncClient, 'post', AsyncMock(return_value=httpx.Response(200, json={}))) as upstream:
+            health = self.client.get('/llm')
+            response = self.client.post('/llm', json={'model': 'test', 'messages': []})
+        self.assertEqual(health.json(), {'ok': False})
+        self.assertEqual(response.status_code, 404)
+        upstream.assert_not_called()
 
     def test_task_errors_are_translated_to_http(self):
         from task_service import TaskError

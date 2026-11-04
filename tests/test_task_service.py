@@ -66,6 +66,130 @@ class TaskServiceTests(unittest.IsolatedAsyncioTestCase):
         with patch("task_service.Path.read_text", return_value=json.dumps(self.sources, ensure_ascii=False)):
             return TaskService(complete=self.model, **options)
 
+    async def test_rail_appointment_channels_use_latest_remaining_time_and_official_evidence(self):
+        complete = Completion()
+        service = TaskService(complete=complete)
+        state = None
+        for text, expected in (
+            ("我有高铁票，还有 24 小时发车，怎么申请进站引导？", "现在可通过铁路12306线上申请"),
+            ("改成只剩4小时", "现在到实际乘车站现场提出申请"),
+            ("还有6小时5分钟", "现在可通过铁路12306线上申请"),
+            ("还有六小时", "现在可通过铁路12306线上申请"),
+            ("还剩5小时55分钟", "现在到实际乘车站现场提出申请"),
+            ("恰好还剩60分钟", "现在已到现场办理截止点"),
+            ("只剩59分钟", "常规申请时限已过"),
+            ("只剩半个小时", "常规申请时限已过"),
+        ):
+            with self.subTest(text=text):
+                result = await service.process_turn({"state": state, "text": text})
+                self.assertTrue(result["answer"].startswith(expected), result["answer"])
+                self.assertIn("铁路核验", result["answer"])
+                self.assertEqual(result["evidence"][0]["source_id"], "rail-12306-appointment-time")
+                self.assertEqual(result["meta"]["llm_calls"], 0)
+                state = result["state"]
+        self.assertEqual(complete.messages, [])
+        replay = await service.process_turn({"state": state, "action": "evidence"})
+        self.assertEqual(replay["evidence"], result["evidence"])
+
+    async def test_rail_appointment_requests_precise_remaining_time_instead_of_reusing_old_channel(self):
+        service = TaskService(complete=Completion())
+        first = await service.process_turn({"text": "高铁进站引导怎么申请？"})
+        self.assertIn("还剩几小时几分钟", first["answer"])
+        timed = await service.process_turn({"state": first["state"], "text": "4小时"})
+        self.assertTrue(timed["answer"].startswith("现在到实际乘车站现场提出申请"))
+        ambiguous = await service.process_turn({"state": timed["state"], "text": "大约6小时，还是4小时"})
+        self.assertIn("还剩几小时几分钟", ambiguous["answer"])
+        self.assertNotIn("现在到", ambiguous["answer"])
+        arrival = await service.process_turn({"state": timed["state"], "text": "还有4小时到站"})
+        self.assertIn("还剩几小时几分钟", arrival["answer"])
+        question = await service.process_turn({"state": timed["state"], "text": "还有6小时吗？"})
+        self.assertIn("还剩几小时几分钟", question["answer"])
+        correction = await service.process_turn({"state": timed["state"], "text": "还有6小时-5分钟"})
+        self.assertIn("还剩几小时几分钟", correction["answer"])
+
+    async def test_rail_appointment_does_not_keep_channel_when_official_timing_is_withdrawn(self):
+        service = TaskService(complete=Completion())
+        service.sources["rail-12306-appointment-time"]["text"] = "时限请以车站通知为准。"
+        result = await service.process_turn({"text": "高铁还有24小时，怎么预约进站引导？"})
+        self.assertIn("核实当前预约时限", result["answer"])
+        self.assertEqual(result["evidence"], [])
+
+    async def test_rail_appointment_never_reuses_rules_for_new_air_or_international_route(self):
+        for replacement in ("不坐高铁了，改坐国航飞机，剩4小时怎么申请引导？", "改在日本坐火车，还有4小时怎么申请进站引导？"):
+            with self.subTest(replacement=replacement):
+                complete = Completion(reply(domain="travel"))
+                service = TaskService(complete=complete)
+                first = await service.process_turn({"text": "还有24小时，高铁怎么申请进站引导？"})
+                result = await service.process_turn({"state": first["state"], "text": replacement})
+                self.assertEqual(len(complete.messages), 1)
+                self.assertFalse(any(e["source_id"].startswith("rail-12306") for e in result["evidence"]))
+                self.assertNotIn("现在到实际乘车站", result["answer"])
+
+    async def test_snow12_purchase_keeps_series_sku_and_activation_evidence_separate(self):
+        complete = Completion(
+            reply(answer="支持OCR，所以这台买来一定能朗读。"),
+            reply(answer="商品页面已经证明实际机器激活。", facts=[
+                fact("sale_configuration", "OCR版", "已选商品选项：Snow 12 OCR版",
+                     origin="image", image_id="photo-2", subject="Snow 12")]),
+            reply(answer="Luna 6机身重228克。", evidence=[
+                dict(source_id="aid-zoomax-luna6", quote="设备重228克。")]),
+        )
+        service = TaskService(complete=complete)
+        first = await service.process_turn({"text": "这台 Snow 12 买来就能朗读吗？", "images": [image()]})
+        self.assertIn("不能确认", first["answer"])
+        self.assertIn("系列", first["answer"])
+        self.assertIn("经销商", first["answer"])
+        self.assertIn("Snow 12", first["next_steps"][0])
+        self.assertIn("卖家", first["next_steps"][0])
+        self.assertNotIn("一定能", first["answer"])
+        self.assertEqual(first["evidence"][0]["source_id"], "aid-zoomax-snow12-ocr-version")
+        second = await service.process_turn({"state": first["state"], "text": "我补一张卖家的商品选项图。",
+                                             "images": [image(), image("photo-2")]})
+        self.assertIn("OCR版", second["answer"])
+        self.assertIn("激活状态仍需确认", second["answer"])
+        self.assertNotIn("已经证明", second["answer"])
+        third = await service.process_turn({"state": second["state"], "text": "换成 Luna 6，机身多重？"})
+        self.assertIn("228克", third["answer"])
+        self.assertNotIn("Snow 12", third["answer"])
+        self.assertEqual([item["source_id"] for item in third["evidence"]], ["aid-zoomax-luna6"])
+        self.assertFalse(any(f["key"] == "sale_configuration" for f in third["state"]["facts"]))
+
+    async def test_snow12_listed_option_and_question_about_activation_are_not_confirmed(self):
+        complete = Completion(reply(answer="商品已经激活。", facts=[
+            fact("sale_configuration", "OCR版", "商品选项：Snow 12 OCR版", origin="image",
+                 image_id="photo-1", subject="Snow 12"),
+            fact("reading_activation", "已激活", "卖家说 Snow 12 需确认是否已激活朗读",
+                 subject="Snow 12"),
+        ]))
+        service = TaskService(complete=complete)
+        result = await service.process_turn({"text": "这台 Snow 12 到手能朗读吗？卖家说 Snow 12 需确认是否已激活朗读。",
+                                             "images": [image()]})
+        self.assertIn("不能确认", result["answer"])
+        self.assertIn("激活状态仍需确认", result["answer"])
+        self.assertFalse(any(f["key"] in ("sale_configuration", "reading_activation") for f in result["state"]["facts"]))
+
+    async def test_snow12_identified_from_current_photo_gets_the_matching_manual(self):
+        service = TaskService(complete=Completion(reply(facts=[
+            fact("product_model", "Snow 12", "Snow 12", origin="image", image_id="photo-1", subject="Snow 12")
+        ])))
+        result = await service.process_turn({"text": "这台买来就能朗读吗？", "images": [image()]})
+        self.assertIn("不能确认", result["answer"])
+        self.assertEqual([entry["source_id"] for entry in result["evidence"]], ["aid-zoomax-snow12-ocr-version"])
+
+    async def test_new_parameter_question_is_not_overwritten_by_snow12_purchase_summary(self):
+        complete = Completion(reply(answer="OCR可选。"), reply(answer="屏幕为12英寸。"))
+        service = TaskService(complete=complete)
+        first = await service.process_turn({"text": "Snow 12 到手能朗读吗？", "images": [image()]})
+        second = await service.process_turn({"state": first["state"], "text": "这台的屏幕有几英寸？"})
+        self.assertIn("12英寸", second["answer"])
+        self.assertNotIn("还需确认激活", second["answer"])
+
+    async def test_daily_scene_instructs_to_use_current_frame_without_movement_guidance(self):
+        service = self.service(reply(domain="general", answer="这是一个写着测试字样的盒子。"))
+        await service.process_turn({"text": "这张图上是什么？", "images": [image()], "focus_image_id": "photo-1"})
+        self.assertIn("静止物品", self.model.messages[0][0]["content"])
+        self.assertIn("避障", self.model.messages[0][0]["content"])
+
     async def test_real_image_is_sent_as_multimodal_input(self):
         service = self.service(reply(facts=[fact("product_model", "Snow 12", "Snow 12",
                                                   origin="image", image_id="photo-1")]))

@@ -18,6 +18,7 @@ import math
 import sys
 import wave
 from array import array
+from importlib.util import find_spec
 from pathlib import Path
 
 import httpx
@@ -55,6 +56,8 @@ TTS_TEXT_LIMIT = 300  # 单条播报字符上限：控制合成时延与网关�
 TTS_CACHE_LIMIT = 48  # LRU 缓存条数：重听/预置场景第二次播报秒回（~48×300KB≈14MB 内存，可承受）
 _TTS_CACHE: "collections.OrderedDict[str, bytes]" = collections.OrderedDict()
 RATE_LIMIT_PER_HOUR = int(os.environ.get("RATE_LIMIT_PER_HOUR", "40"))
+HOSTED_PREVIEW = os.environ.get("HOSTED_PREVIEW", "") == "1"
+HOSTED_RATE_LIMIT_PER_HOUR = int(os.environ.get("HOSTED_RATE_LIMIT_PER_HOUR", "240"))
 MAX_TOKENS_CAP = 4096  # v2同资料通用助手对照使用同等输出预算；v1适配器仍请求1024
 ASR_BODY_LIMIT = 8 * 1024 * 1024  # 前端120秒、16k单声道PCM约3.84MB，兼容JSON传输
 OCR_FILE_LIMIT = 8 * 1024 * 1024
@@ -126,7 +129,10 @@ async def validation_error(request, exc):
 
 @app.get("/task/health")
 async def task_health():
-    return {"ok": bool(API_KEY), "model": MODEL_OVERRIDE or TASK_MODEL}
+    local_ocr_available = not HOSTED_PREVIEW and all(
+        find_spec(module) is not None for module in ("rapidocr_onnxruntime", "onnxruntime", "cv2", "PIL", "python_multipart")
+    )
+    return {"ok": bool(API_KEY), "model": MODEL_OVERRIDE or TASK_MODEL, "local_ocr": local_ocr_available}
 
 
 @app.get("/task/sources")
@@ -138,7 +144,7 @@ async def task_sources():
 async def task_turn(payload: TaskTurnRequest, request: Request):
     if payload.action == "turn" and not API_KEY:
         raise HTTPException(503, "在线模型尚未配置，请联系服务提供者；已输入的内容会保留。")
-    if not rate_ok("task:" + trusted_peer(request)):
+    if not rate_ok("task:" + trusted_peer(request), hosted_budget=payload.action != "end"):
         raise HTTPException(429, "本小时体验次数已达上限，请稍后再试。")
     try:
         return await task_service.process_turn(payload)
@@ -159,29 +165,41 @@ async def cache_control(request: Request, call_next):
 _hits: dict = collections.defaultdict(list)
 
 
-def rate_ok(key: str) -> bool:
-    now = time.time()
+def rate_ok(key: str, *, hosted_budget: bool = False) -> bool:
+    now = time.monotonic()
+    cutoff = now - 3600
+    global_window = None
+    if HOSTED_PREVIEW:
+        for peer, history in tuple(_hits.items()):
+            if not history or history[-1] <= cutoff:
+                del _hits[peer]
+        if hosted_budget:
+            global_window = _hits["hosted:global"]
+            global_window[:] = [t for t in global_window if t > cutoff]
+            if len(global_window) >= HOSTED_RATE_LIMIT_PER_HOUR:
+                return False
     window = _hits[key]
-    window[:] = [t for t in window if now - t < 3600]
+    window[:] = [t for t in window if t > cutoff]
     if len(window) >= RATE_LIMIT_PER_HOUR:
         return False
     window.append(now)
+    if global_window is not None:
+        global_window.append(now)
     return True
 
 
 def trusted_peer(request: Request) -> str:
     peer = request.client.host if request.client else "?"
     if peer in TRUSTED_PROXY_IPS:
-        try:
-            return str(ipaddress.ip_address(request.headers.get("x-forwarded-for", "").split(",")[0].strip()))
-        except ValueError:
-            pass
+        forwarded = ",".join(request.headers.getlist("x-forwarded-for"))
+        for hop in reversed(forwarded.split(",")):
+            try:
+                address = str(ipaddress.ip_address(hop.strip()))
+            except ValueError:
+                break
+            if address not in TRUSTED_PROXY_IPS:
+                return address
     return peer
-
-
-def client_key(request: Request, prefix: str) -> str:
-    ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "?")
-    return prefix + ip.split(",")[0].strip()
 
 
 class OCRBodyTooLarge(MultiPartException):
@@ -234,6 +252,8 @@ async def read_ocr_upload(request: Request) -> bytes:
 
 @app.post("/local-ocr")
 async def local_ocr(request: Request, response: Response):
+    if HOSTED_PREVIEW:
+        raise HTTPException(503, "线上体验使用联网读图，请返回当前照片并选择「联网读图」。")
     if not rate_ok("ocr:" + trusted_peer(request)):
         raise HTTPException(429, "本小时体验次数已达上限，请稍后再试。")
     content = await read_ocr_upload(request)
@@ -247,14 +267,16 @@ async def local_ocr(request: Request, response: Response):
 
 @app.get("/llm")
 async def llm_health():
-    return {"ok": bool(API_KEY)}
+    return {"ok": bool(API_KEY) and not HOSTED_PREVIEW}
 
 
 @app.post("/llm")
 async def llm(request: Request):
+    if HOSTED_PREVIEW:
+        raise HTTPException(404, "旧版模型代理仅供本机评测使用，请返回看见首页。")
     if not API_KEY:
         raise HTTPException(500, "DASHSCOPE_API_KEY 未配置")
-    if not rate_ok(client_key(request, "llm:")):
+    if not rate_ok("llm:" + trusted_peer(request)):
         raise HTTPException(429, "体验次数已达本小时上限，稍后再试")
     body = await request.json()
     try:
@@ -342,7 +364,7 @@ def _check_recorded_wav(raw):
 async def asr(request: Request):
     if not ASR_ENABLED:
         raise HTTPException(500, "语音转写未配置（需要 DASHSCOPE_API_KEY）")
-    if not rate_ok(client_key(request, "asr:")):
+    if not rate_ok("asr:" + trusted_peer(request), hosted_budget=True):
         raise HTTPException(429, "体验次数已达本小时上限，稍后再试")
     ctype = (request.headers.get("content-type") or "").lower()
 
@@ -399,7 +421,7 @@ async def tts_health():
 async def tts(request: Request):
     if not TTS_ENABLED:
         raise HTTPException(500, "语音合成未配置（需要 DASHSCOPE_API_KEY）")
-    if not rate_ok(client_key(request, "tts:")):
+    if not rate_ok("tts:" + trusted_peer(request), hosted_budget=True):
         raise HTTPException(429, "体验次数已达本小时上限，稍后再试")
     try:
         payload = await request.json()
