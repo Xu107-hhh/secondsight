@@ -1,0 +1,14 @@
+{
+  "reported_on": "2026-11-05",
+  "timezone": "Asia/Hong_Kong",
+  "evidence_type": "user_reported_phone_smoke_test",
+  "entry_url": "https://www.modelscope.cn/studios/XuYi137/secondsight-v31-mobile?mode=full",
+  "last_verified_deployed_version": "3.2.0-rc.3",
+  "last_verified_source_commit": "b576a343f7b01b6cf3ca00e6966002983c55eb23",
+  "requested_browser": "手机 Chrome",
+  "requested_flow": "刷新候选链接，开启实时互动，问眼前是什么，再插话换一个问题",
+  "user_feedback_verbatim": "手机能回答，也能插话打断",
+  "confirmed": ["手机实时回答可用", "手机插话打断可用"],
+  "not_recorded": ["设备型号", "操作系统", "实际浏览器及版本", "网络", "实际提问原文", "测试轮数", "声学延迟"],
+  "remaining_acceptance": ["连续10轮", "TalkBack", "权限拒绝与恢复", "停止后迟到播报", "手机辅具与出行专项", "iPhone Safari", "联想平板", "指定Intel现场离线验收"]
+}
