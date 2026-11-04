@@ -161,7 +161,7 @@ body.has-task .intro-description { font-size: .79rem; }
   .compose-panel { padding: 0; background: none; border: 0; }
   .camera-home { margin-bottom: 10px; }
   .camera-home #camera-surface { display: grid; }
-  .camera-home .camera-stage { grid-area: 1 / 1; height: clamp(14rem, 51svh, 31rem); }
+  .camera-home .camera-stage { grid-area: 1 / 1; min-height: 0; height: clamp(14rem, 51svh, 31rem); }
   .camera-home #camera-video, .camera-home #camera-still { height: 100%; max-height: none; }
   .camera-home .dialog-heading, .camera-home .dialog-actions { grid-area: 1 / 1; z-index: 1; pointer-events: none; padding: 10px; margin: 0; }
   .camera-home .dialog-heading { align-self: start; align-items: start; }
