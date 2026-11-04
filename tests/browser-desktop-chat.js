@@ -51,7 +51,7 @@ async (page) => {
   check(await rows().first().locator('.chat-evidence').evaluate(node => node.open), 'old evidence collapsed on a new reply');
   check(await page.evaluate(() => window.originalChatRow === document.querySelector('#desktop-chat .chat-turn')), 'older message DOM was rebuilt');
 
-  await byId('attachment-summary').click();
+  await byId('desktop-attachment').click();
   await page.locator('#photos .photo-item').first().getByRole('button', { name: /^移除/ }).click();
   check(await rows().first().locator('.chat-images img').getAttribute('src') === originalSource, 'removing current attachment erased the historical image');
   await byId('photo-files').setInputFiles({ name: 'new-image.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64') });
@@ -66,7 +66,7 @@ async (page) => {
   check(imageSources[0] === originalSource && imageSources.at(-1) !== originalSource, 'image snapshots do not follow each turn');
   for (let i = 0; i < 3; i++) check(await rows().nth(i).locator('.chat-answer').isVisible(), `turn ${i + 1} requires opening old history`);
   check(await rows().first().locator('.chat-evidence').innerText().then(text => text.includes(firstQuestion)), 'first evidence was replaced with a later source');
-  check(await byId('desktop-query-evidence').isVisible() && await byId('desktop-query-next').isVisible(), 'current-task evidence and next-step actions are inaccessible');
+  check(await byId('desktop-query-evidence').isVisible() && await byId('desktop-query-next').isHidden(), 'actions must match available evidence and next steps');
   checks.push({ consecutive_turns: 3, history_visible: true, image_snapshots: true, focus_preserved: true, old_evidence_preserved: true });
 
   const originalImageButton = rows().first().locator('.chat-images button').first();
@@ -77,9 +77,9 @@ async (page) => {
   check(await originalImageButton.evaluate(node => document.activeElement === node), 'image dialog did not return focus');
 
   await byId('question').fill('请测试失败重试'); await byId('send').click();
-  await byId('retry').waitFor();
+  await rows().nth(3).locator('.chat-retry').waitFor();
   check(await rows().count() === 4, 'failed user message missing or duplicated');
-  await byId('retry').click();
+  await rows().nth(3).locator('.chat-retry').click();
   await rows().nth(3).locator('.chat-answer').filter({ hasText: '当前回答' }).waitFor();
   check(await rows().count() === 4, 'retry appended a duplicate user message');
   check(requests.filter(body => body.text === '请测试失败重试').length === 2, 'retry did not reuse failed request');

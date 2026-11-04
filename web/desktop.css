@@ -1,6 +1,6 @@
 /* Desktop is a single conversation; mobile keeps its camera-first interface. */
 @media (min-width: 781px) and (hover: hover), (min-width: 781px) and (pointer: fine), (min-width: 1025px) {
-  html { scroll-padding-block: 24px 230px; }
+  html { scroll-padding-block: 24px 190px; }
   .intro, .page-footer { display: none; }
   .app-header { max-width: 1040px; padding: 28px 40px 22px; border: 0; }
   .brand { display: flex; gap: 13px; min-width: 0; }
@@ -36,7 +36,7 @@
   .desktop-example:hover { border-color: var(--orange); }
   #desktop-examples .example-note { margin-top: 14px; font-size: .7rem; color: var(--muted); }
   #desktop-chat { display: block; }
-  .chat-turn { padding: 10px 0 26px; scroll-margin-block: 24px 230px; }
+  .chat-turn { padding: 10px 0 26px; scroll-margin-block: 24px 190px; }
   .chat-question { width: fit-content; max-width: 82%; margin: 0 0 22px auto; padding: 14px 18px; border-radius: 18px 18px 5px 18px; background: #eee2d5; color: #463829; }
   .chat-answer { max-width: 88%; margin-right: auto; padding: 0 4px; }
   .chat-message-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .95rem; line-height: 1.85; }
@@ -49,6 +49,8 @@
   .chat-actions button:hover { background: var(--wash); }
   .chat-state { margin-top: 8px; color: var(--muted); font-size: .76rem; }
   .chat-state.is-error { color: var(--orange-dark); }
+  .chat-error-label { display: block; margin-bottom: 6px; color: var(--orange-dark); font-size: .76rem; font-weight: 650; }
+  .chat-retry { min-width: 48px; min-height: 48px; margin-top: 8px; padding: 8px 12px; border: 1px solid var(--line); background: var(--surface); color: var(--orange-dark); font-size: .76rem; }
   .chat-evidence { margin-top: 12px; border-top: 1px solid var(--line); font-size: .8rem; }
   .chat-evidence > summary { font-size: .76rem; color: var(--orange-dark); }
   .chat-evidence p, .chat-evidence blockquote { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -60,36 +62,42 @@
   .quick-result-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; }
   .quick-result-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
   #quick-previous { display: none; }
-  .compose-panel { order: 4; position: sticky; bottom: 0; z-index: 5; min-width: 0; padding: 14px 0 12px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: var(--paper); }
+  .compose-panel { order: 4; position: sticky; bottom: 0; z-index: 5; min-width: 0; padding: 8px 0 10px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: var(--paper); }
   body.camera-active .compose-panel, body.materials-open:has(#materials-panel[open]) .compose-panel { position: static; }
   .compose-panel > :is(.section-heading, .help-text, .task-actions) { display: none; }
-  .interaction-dock { display: flex; flex-direction: column; gap: 8px; }
-  .shortcut-row { display: flex; flex-wrap: wrap; justify-content: start; gap: 8px; }
+  .interaction-dock { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; }
+  .shortcut-row { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; justify-content: end; align-items: center; gap: 6px; }
   .shortcut-row .quick-tools { flex-wrap: wrap; gap: 8px; }
-  .quick-tools button, .specialty-tools button { min-height: 48px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 9px; background: transparent; font-size: .74rem; }
+  .quick-tools button, .specialty-tools button { min-height: 48px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: transparent; font-size: .74rem; }
   .specialty-tools { display: none; flex-wrap: wrap; gap: 8px; }
   body[data-scene="aid"]:is(.has-photos, .has-task, .camera-active) .aid-tools,
   body[data-scene="travel"].has-task .travel-tools { display: flex; }
-  .desktop-compose-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .desktop-compose-tools { grid-column: 1; grid-row: 1; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
   #desktop-query-actions { display: flex; gap: 8px; flex-wrap: wrap; }
   #desktop-query-actions button { min-height: 48px; font-size: .74rem; }
   .desktop-compose-tools button { min-width: 48px; min-height: 48px; padding: 8px 12px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: .76rem; }
   .desktop-compose-tools button:hover { background: var(--wash); }
-  #desktop-new-task { margin-left: auto; }
+  #desktop-new-task { display: inline-flex; }
+  #desktop-attachment { white-space: nowrap; color: var(--orange-dark); }
   .media-tools { display: none; }
-  #message-editor { display: block; }
+  #message-editor { grid-column: 1 / -1; grid-row: 2; min-width: 0; display: block; }
   #message-editor > label, #message-editor #close-editor { display: none; }
   .message-input-row { grid-template-columns: minmax(0, 1fr) 48px; padding-left: 16px; border: 1px solid #baa28a; border-radius: 16px; background: var(--surface); }
   #message-editor #question { grid-column: 1; color: var(--ink); font-size: .9rem; background: transparent; caret-color: var(--orange); }
   #message-editor #question::placeholder { color: var(--muted); }
   .message-input-row :is(#composer-mic, #send) { grid-column: 2; min-width: 48px; min-height: 48px; padding: 8px; }
-  #attachment-summary { align-self: start; font-size: .74rem; color: var(--muted); }
-  .look-activity { display: flex; flex-wrap: wrap; gap: 8px; }
+  #attachment-summary { display: none; }
+  .look-activity { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; justify-content: end; align-items: center; gap: 8px; }
   .look-activity :is(#stop, #stop-speech, #observe-toggle, #observe-stop) { display: none; }
   .look-activity :is(#stop[data-active], #stop-speech[data-active], #observe-stop:not([hidden])) { display: inline-flex; }
   .look-activity:not(:has(#stop[data-active], #stop-speech[data-active], #observe-stop:not([hidden]))) { display: none; }
+  .interaction-dock:has(.look-activity :is(#stop[data-active], #stop-speech[data-active], #observe-stop:not([hidden]))) .shortcut-row { display: none; }
   #voice-help, #input-help, #cloud-help { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  #status { min-height: 0; padding: 0; font-size: .76rem; overflow-wrap: anywhere; }
+  #status { grid-column: 1 / -1; min-height: 0; padding: 0; font-size: .76rem; overflow-wrap: anywhere; }
+  body.desktop-has-messages #error-panel { display: none; }
+  body.desktop-chat-error #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .chat-error-label { color: var(--orange-dark); }
+  .chat-retry { min-width: 48px; min-height: 48px; padding: 8px 12px; margin-top: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--orange-dark); font-size: .76rem; }
   #desktop-materials { display: none; order: 1; min-width: 0; margin-bottom: 24px; padding: 16px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
   body:is(.camera-active, .camera-pending, .materials-open) #desktop-materials { display: block; }
   .desktop-material-heading, .scene-welcome { display: none; }
@@ -121,6 +129,7 @@
   .local-ocr h3 { font-size: .85rem; }
   #ocr-help { font-size: .73rem; }
   .task-panel { order: 3; min-width: 0; margin: 0 0 18px; padding: 0; }
+  .realtime-panel { grid-column: 1 / -1; }
   .realtime-transcripts { max-height: 240px; }
   body.realtime-active :is(.shortcut-row, .desktop-compose-tools, #desktop-query-actions, .media-tools, #message-editor, .look-activity, .interaction-dock #status) { display: none; }
   .realtime-actions { gap: 10px; }
@@ -134,6 +143,8 @@
   body.large-text .photos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   body.large-text .chat-question, body.large-text .chat-answer { max-width: 100%; }
   body.large-text .compose-panel { position: static; }
+  body.large-text .interaction-dock { grid-template-columns: minmax(0, 1fr); }
+  body.large-text .desktop-compose-tools, body.large-text .shortcut-row, body.large-text .look-activity, body.large-text #message-editor { grid-column: 1; grid-row: auto; justify-content: start; }
   @media (max-width: 1000px) {
     .app-header { padding-inline: 24px; }
     main { padding-inline: 24px; }

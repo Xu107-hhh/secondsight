@@ -6,7 +6,7 @@ const file = path.join(__dirname, '../web/desktop-chat.js');
 const impl = fs.existsSync(file) ? require(file) : {};
 
 function setup(options = {}) {
-  const scrolls = [], replayed = [], opened = [], followed = [], counts = [];
+  const scrolls = [], replayed = [], opened = [], followed = [], counts = [], retried = [];
   let doc;
   class Element {
     constructor(tag) { this.tagName = tag; this.children = []; this.attributes = {}; this.events = {}; this.hidden = false; this.textContent = ''; this.className = ''; this.open = false; }
@@ -21,10 +21,10 @@ function setup(options = {}) {
   const view = { innerHeight: 800, scrollY: options.scrolledUp ? 0 : 1000 };
   doc = { createElement: tag => new Element(tag), documentElement: { scrollHeight: 1800 }, defaultView: view };
   const container = new Element('section'); container.ownerDocument = doc;
-  const chat = impl.createChat({ container, onReplay: (...args) => replayed.push(args), onImage: image => opened.push(image), onFollowUp: value => followed.push(value), onChange: count => counts.push(count) });
+  const chat = impl.createChat({ container, onReplay: (...args) => replayed.push(args), onImage: image => opened.push(image), onFollowUp: value => followed.push(value), onChange: count => counts.push(count), onRetry: id => retried.push(id) });
   const all = (root = container) => [root, ...root.children.flatMap(child => all(child))];
   const byClass = (name, root) => all(root).filter(el => el.className.split(' ').includes(name));
-  return { chat, container, scrolls, replayed, opened, followed, counts, all, byClass };
+  return { chat, container, scrolls, replayed, opened, followed, counts, retried, all, byClass };
 }
 
 test('appends successive turns, preserving old expanded evidence and image snapshots', () => {
@@ -107,4 +107,18 @@ test('new content follows the bottom only when desktop is visible and reader has
     ui.chat.complete(id, { answer: '答案' });
     assert.equal(ui.scrolls.length > 0, !options.hidden && !options.scrolledUp);
   }
+});
+
+test('failed turn is clearly labelled and only the current failed request can retry', () => {
+  const ui = setup(); const id = ui.chat.begin({ text: '读取图片' });
+  ui.chat.fail(id, '服务暂时无法回答');
+  assert.equal(ui.byClass('chat-error-label')[0]?.textContent, '请求未完成');
+  const retry = ui.byClass('chat-retry')[0];
+  assert.ok(retry && !retry.hidden);
+  retry.click(); assert.deepEqual(ui.retried, [id]);
+  ui.chat.retry(id); assert.equal(retry.hidden, true);
+  ui.chat.fail(id, '仍然失败');
+  assert.equal(ui.byClass('chat-retry').length, 1);
+  ui.chat.begin({ text: '换个问题' });
+  assert.equal(retry.hidden, true);
 });

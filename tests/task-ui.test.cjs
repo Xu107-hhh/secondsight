@@ -803,6 +803,13 @@ test('desktop reply preserves input focus and successful retry returns to input'
   assert.equal(retry.active(), retry.get('question'));
 });
 
+test('desktop next-step shortcut is absent when the answer has no next steps', async () => {
+  const ui = page();
+  ui.get('question').value = '遥控器在哪里'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.get('desktop-query-next').hidden, true);
+  assert.equal(ui.get('desktop-query-actions').hidden, true);
+});
+
 test('clear preferences preserves the v1 configuration on the same origin', () => {
   const ui = page(); const legacy = ui.saved.get('ss_cfg');
   ui.get('clear-storage').click();

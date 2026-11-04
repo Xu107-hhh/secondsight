@@ -789,6 +789,36 @@ class TaskServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("测量阅读距离", result["speech"])
         self.assertEqual(len(self.model.messages), 1)
 
+    async def test_next_without_saved_steps_preserves_signed_state_without_model(self):
+        service = self.service(reply(domain="general", goal="找到遥控器", answer="遥控器在靠垫之间。",
+                                     missing=[], next_steps=[]))
+        first = await service.process_turn({"text": "遥控器在哪里？", "images": [image()]})
+        self.assertEqual(first["next_steps"], [])
+        result = await service.process_turn({"state": first["state"], "action": "next", "text": "", "images": []})
+        self.assertIn("没有额外的下一步", result["answer"])
+        self.assertEqual(result["next_steps"], [])
+        self.assertEqual(result["state"], first["state"])
+        self.assertEqual(result["meta"]["llm_calls"], 0)
+        self.assertEqual(len(self.model.messages), 1)
+        # The unchanged signed state must remain usable after the fallback reply.
+        evidence = await service.process_turn({"state": result["state"], "action": "evidence"})
+        self.assertEqual(evidence["state"]["id"], first["state"]["id"])
+
+    async def test_next_after_greeting_is_not_an_empty_input_error(self):
+        service = self.service()
+        greeting = await service.process_turn({"text": "你好"})
+        result = await service.process_turn({"state": greeting["state"], "action": "next"})
+        self.assertIn("继续提问", result["answer"])
+        self.assertEqual(result["state"], greeting["state"])
+        self.assertEqual(self.model.messages, [])
+
+    async def test_next_without_a_previous_state_still_requires_input(self):
+        service = self.service()
+        with self.assertRaises(TaskError) as caught:
+            await service.process_turn({"action": "next"})
+        self.assertEqual(caught.exception.status_code, 400)
+        self.assertEqual(self.model.messages, [])
+
     async def test_invalid_payload_is_bounded_and_rejected(self):
         service = self.service()
         for payload in ({"text": 12}, {"text": "x" * 6001}, {"state": []},

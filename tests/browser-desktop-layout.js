@@ -162,7 +162,7 @@ async (page) => {
   await page.locator('#photos .photo-item').waitFor({ state: 'attached' });
   check((await byId('question').inputValue()).includes('Snow 12'), 'example did not populate its editable question');
   check(submissions.length === callsBeforeExample, 'example submitted a model request without confirmation');
-  await byId('attachment-summary').click();
+  await byId('desktop-attachment').click();
   check(await byId('materials-panel').evaluate(el => el.open), 'desktop attachment details cannot be opened');
   await reachable('read-local'); await reachable('send');
   await byId('question').fill('');

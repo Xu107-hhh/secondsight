@@ -37,6 +37,7 @@
     container: $('desktop-chat'),
     onChange: count => document.body.classList.toggle('desktop-has-messages', count > 0),
     onReplay: (text, control, options) => speak(text, { ...options, control }),
+    onRetry: id => { if (id === retryChatTurn && !draftChanged) $('retry').click(); },
     onImage: image => {
       $('chat-image-full').src = image.data_url; $('chat-image-full').alt = image.label || '本轮图片';
       showDialog($('chat-image-dialog'));
@@ -135,6 +136,7 @@
     statusRevision++;
     $('status').textContent = text;
     $('status').classList.toggle('is-error', error);
+    document.body.classList.toggle('desktop-chat-error', Boolean(error && text === client.snapshot().error && (activeChatTurn !== null || retryChatTurn !== null)));
     renderActivity();
   }
   function renderActivity(busy = client.snapshot().busy) {
@@ -168,6 +170,8 @@
     if (input.scrollHeight) input.style.height = `${input.scrollHeight}px`;
     $('attachment-summary').hidden = !photos.length;
     $('attachment-summary').textContent = `已附 ${photos.length} 张照片`;
+    $('desktop-attachment').hidden = !photos.length;
+    $('desktop-attachment').textContent = `已附 ${photos.length} 张`;
   }
   function syncInputViewport() {
     const viewport = window.visualViewport;
@@ -242,7 +246,11 @@
     $('realtime-toggle').disabled = ended || preparingPhotos;
     $('query-evidence').disabled = busy || ended || preparingPhotos;
     $('query-next').disabled = busy || ended || preparingPhotos;
-    $('desktop-query-actions').hidden = !result;
+    const hasNext = Boolean(result?.next_steps?.length);
+    const hasEvidence = Boolean(result?.evidence?.length);
+    $('desktop-query-actions').hidden = (!hasNext && !hasEvidence) || busy || Boolean(visibleError);
+    $('desktop-query-next').hidden = !hasNext;
+    $('desktop-query-evidence').hidden = !hasEvidence;
     $('desktop-query-evidence').disabled = $('query-evidence').disabled;
     $('desktop-query-next').disabled = $('query-next').disabled;
     $('desktop-upload').disabled = $('upload').disabled;
@@ -347,6 +355,7 @@
   function edited() {
     if (!$('question').value.trim()) clearVoiceDraft();
     draftChanged = true; cancelAll({ keepPhotos: true, keepCamera: true });
+    desktopChat.disableRetry();
     renderComposer();
   }
   async function send(action = 'turn', override, { preserveDraft = false, fromEditor = false, revealAnswer = false } = {}) {
@@ -1183,6 +1192,7 @@
   $('close-editor').addEventListener('click', () => { showEditor(false); $('question').blur?.(); $('mic').focus({ preventScroll: true }); });
   $('composer-mic').addEventListener('click', () => { $('question').blur?.(); toggleRecording('editor'); });
   $('attachment-summary').addEventListener('click', openMaterials);
+  $('desktop-attachment').addEventListener('click', openMaterials);
   $('type-question').addEventListener('click', () => { cancelAll({ keepPhotos: true, keepCamera: true }); focusQuestion(); });
   $('stop').addEventListener('click', () => { cancelAll({ keepCamera: true }); status('已停止录音、请求与朗读。当前任务仍保留。'); });
   $('stop-speech').addEventListener('click', () => { observer.mute(); stopSpeech(); status('已停止朗读，回答仍保留。'); });
@@ -1293,7 +1303,7 @@
   $('new-task').addEventListener('click', () => { resetTask(); status('新对话已准备好。请告诉我你想了解什么。'); if (phoneLayout.matches) mic.focus(); else focusQuestion(); });
   $('end-task').addEventListener('click', () => send('end', '结束当前任务'));
   $('retry').addEventListener('click', async () => {
-    const returnToInput = !phoneLayout.matches && document.activeElement === $('retry');
+    const returnToInput = !phoneLayout.matches && (document.activeElement === $('retry') || document.activeElement.className === 'chat-retry');
     cancelAll({ keepCamera: true }); status('正在重试上次请求，保留原来的文字与照片。');
     const chatTurn = retryChatTurn;
     if (chatTurn !== null && desktopChat.retry(chatTurn)) activeChatTurn = chatTurn;

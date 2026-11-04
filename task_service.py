@@ -682,8 +682,11 @@ class TaskService:
             state["warnings"] = list(dict.fromkeys(state["warnings"] + warnings))
             answer = "；".join(f'{e["title"]}，{e["location"]}，核验日期{e["verified_on"]}：{e["quote"]}' for e in state["evidence"])
             return self._response(state, answer or "当前没有已核验的引用依据。", [], started)
-        if request.action == "next" and not text and not request.images and state["next_steps"]:
-            return self._response(state, "下一步：" + state["next_steps"][0], [], started)
+        if request.action == "next" and not text and not request.images:
+            if state["next_steps"]:
+                return self._response(state, "下一步：" + state["next_steps"][0], [], started)
+            if request.state is not None:
+                return self._response(state, "当前回答没有额外的下一步。你可以继续提问，或补充想完成的事。", [], started)
         if not text and not request.images:
             raise TaskError(400, "请说出要完成的任务，或添加照片。")
         greeting = re.sub(r"[\W_]", "", text).casefold()

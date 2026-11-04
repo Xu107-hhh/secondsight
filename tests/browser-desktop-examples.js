@@ -32,7 +32,7 @@ async (page) => {
     check(submissions.length === previous, `${id}: must not auto-submit or use canned answers`);
     check(await page.locator('#desktop-chat .chat-turn').count() === 0, `${id}: must not show a prerecorded answer`);
     if (images) {
-      await byId('attachment-summary').click();
+      await byId('desktop-attachment').click();
       check(await byId('materials-panel').isVisible(), `${id}: desktop materials inaccessible`);
     }
     await byId('send').click();

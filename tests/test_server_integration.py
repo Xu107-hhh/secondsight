@@ -56,6 +56,23 @@ class TaskIntegrationTests(unittest.TestCase):
         response = self.client.post('/task/turn', json={'text': ['wrong type']})
         self.assertEqual(response.status_code, 422)
 
+    def test_next_without_steps_accepts_a_real_issued_state_without_upstream(self):
+        with patch.object(server, 'API_KEY', 'test-only'), patch.object(
+            server.task_service, 'complete', AsyncMock(side_effect=AssertionError('No model call expected'))
+        ) as complete:
+            greeting = self.client.post('/task/turn', json={'text': '你好'})
+            self.assertEqual(greeting.status_code, 200)
+            state = greeting.json()['state']
+            self.assertTrue(state['signature'])
+            self.assertEqual(state['next_steps'], [])
+            response = self.client.post('/task/turn', json={'state': state, 'action': 'next', 'text': '', 'images': []})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('没有额外的下一步', response.json()['answer'])
+        self.assertEqual(response.json()['state'], state)
+        self.assertEqual(response.json()['next_steps'], [])
+        self.assertEqual(response.json()['meta']['llm_calls'], 0)
+        complete.assert_not_awaited()
+
     def test_source_catalog_exposes_no_local_paths_or_keys(self):
         response = self.client.get('/task/sources')
         self.assertEqual(response.status_code, 200)
