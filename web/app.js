@@ -602,7 +602,7 @@
     $('quick-result-full').textContent = text;
     $('quick-result-details').hidden = !quickResult;
     $('quick-result-details').open = false;
-    $('quick-source').textContent = local ? '本机读字' : kind === 'observe' ? '持续看 · 联网识别' : '联网识别';
+    $('quick-source').textContent = local ? '本机读字' : kind === 'observe' ? '实时互动 · 联网识别' : '联网识别';
     $('quick-replay').hidden = !quickResult; $('quick-replay').textContent = '重听回答';
     $('quick-follow-up').hidden = !quickResult || kind === 'observe';
     $('quick-retry').hidden = !failure || !quickRetry;
@@ -645,32 +645,32 @@
   }
   function renderObservation(state, reason) {
     const toggle = $('observe-toggle');
-    toggle.textContent = state === 'paused' ? '继续观察' : state === 'active' ? '观察中' : '持续看';
+    toggle.textContent = state === 'paused' ? '继续观察' : state === 'active' ? '观察中' : '实时互动';
     toggle.setAttribute('aria-pressed', String(state === 'active'));
     if (state === 'paused') toggle.setAttribute('data-paused', '');
     else toggle.removeAttribute('data-paused');
-    $('more-observe').textContent = state === 'paused' ? '继续观察' : '持续看';
+    $('more-observe').textContent = state === 'paused' ? '继续观察' : '实时互动';
     $('more-observe').hidden = scene !== 'look' || state === 'active';
     if ($('look-observe')) {
-      $('look-observe').textContent = state === 'active' ? '停止观察' : state === 'paused' ? '继续观察' : '持续看';
+      $('look-observe').textContent = state === 'active' ? '停止观察' : state === 'paused' ? '继续观察' : '实时互动';
       $('look-observe').setAttribute('aria-pressed', String(state === 'active'));
     }
     if (phoneLayout.matches && scene === 'look' && ((state !== 'paused' && document.activeElement === toggle) ||
         (state === 'idle' && document.activeElement === $('observe-stop')))) $('more').focus({ preventScroll: true });
     $('observe-stop').hidden = state === 'idle';
-    if (reason === 'start' || reason === 'resume') status('持续看已开启。请站定后对准物品。');
+    if (reason === 'start' || reason === 'resume') status('实时互动已开启。请站定后对准物品。');
     else if (reason === 'pause') status('已暂停观察。可完成手动操作后继续。');
     else if (reason === 'limit' || reason === 'timeout') {
       if (reason === 'timeout') stopSpeech();
       status('本轮观察已结束。可重新开启或看一眼。');
     } else if (reason === 'rate' || reason === 'error') {
       stopSpeech();
-      status(reason === 'rate' ? '持续看的次数已用完。可以改用看一眼或稍后再试。' : '观察已停止。请检查网络，或使用看一眼。', true);
+      status(reason === 'rate' ? '实时互动次数已用完。可以改用看一眼或稍后再试。' : '观察已停止。请检查网络，或使用看一眼。', true);
     }
   }
   async function startObservation() {
     if (scene !== 'look' || cameraPending || navigator.onLine === false) {
-      if (navigator.onLine === false) status('网络已断开，持续看需要联网。', true);
+      if (navigator.onLine === false) status('网络已断开，实时互动需要联网。', true);
       return;
     }
     if (!cameraStream && !await openCamera()) return;
@@ -934,7 +934,7 @@
     $('camera').hidden = scene === 'travel'; $('camera-help').textContent = sceneHints[scene];
     $('question').placeholder = sceneHints[scene]; $('input-help').textContent = sceneHints[scene];
     renderCamera();
-    status({ look: '对准画面，随时开口问。', aid: '拍商品、选图片，或直接问。', travel: '说出行程，或选择一个问题。' }[scene]);
+    status('');
     if (phoneLayout.matches) $(`scene-${scene}`).focus({ preventScroll: true });
   }
   function askCurrentPhoto() {
@@ -1039,7 +1039,7 @@
   $('observe-stop').addEventListener('click', () => {
     observer.stop(); stopSpeech();
     $('more').focus({ preventScroll: true });
-    status('已停止持续看。相机仍可用。');
+    status('已停止实时互动。相机仍可用。');
   });
   const mic = $('mic');
   mic.addEventListener('pointerdown', event => {
@@ -1162,7 +1162,7 @@
   window.addEventListener('offline', () => {
     if (observer.state === 'idle') return;
     observer.stop(); stopSpeech();
-    status('网络已断开，持续看已停止。可以手动读字或稍后再试。', true);
+    status('网络已断开，实时互动已停止。可以手动读字或稍后再试。', true);
   });
   phoneLayout.addEventListener('change', syncCameraLayout);
   applyPreferences(); syncCameraLayout(); render(client.snapshot()); renderPhotos(); checkHealth(true);

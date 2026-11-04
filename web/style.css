@@ -58,6 +58,7 @@ h3 { font-size: .93rem; font-weight: 750; margin-block: 19px 8px; }
 .look-activity { display: contents; }
 .help-text { color: var(--muted); font-size: .75rem; margin-block: 9px 14px; line-height: 1.65; }
 .activity-status { min-height: 2.9em; padding-block: 4px 12px; font-size: .82rem; color: var(--green); }
+.activity-status:empty { position: absolute; width: 1px; height: 1px; min-height: 0; clip-path: inset(50%); }
 .activity-status.is-error { color: var(--orange-dark); }
 form > label, dialog > label:not(.check-row) { display: block; margin-block: 8px; font-size: .84rem; font-weight: 650; }
 textarea, select { width: 100%; background: var(--surface); color: var(--ink); border: 1px solid #8a9181; padding: 13px 14px; min-height: 48px; }
