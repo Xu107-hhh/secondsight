@@ -13,6 +13,7 @@ MODEL = "qwen3.8-omni-flash-realtime"
 API_KEY = os.environ.get("DASHSCOPE_API_KEY", "").strip()
 WORKSPACE_ID = os.environ.get("REALTIME_WORKSPACE_ID", "").strip()
 REGION = os.environ.get("REALTIME_REGION", "cn-beijing").strip()
+PUBLIC_ORIGIN = os.environ.get("REALTIME_PUBLIC_ORIGIN", "").strip()
 SDP_LIMIT = 64 * 1024
 BODY_TIMEOUT = 10
 HANDSHAKE_TIMEOUT = 20
@@ -27,6 +28,18 @@ def configuration_error():
         r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", WORKSPACE_ID
     ):
         return "实时对话配置需要管理员检查，请先使用基础描述或阅读。"
+    if PUBLIC_ORIGIN:
+        try:
+            public = urlsplit(PUBLIC_ORIGIN)
+            valid = (re.fullmatch(r"https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?", PUBLIC_ORIGIN)
+                     and public.hostname and len(public.hostname) <= 253
+                     and all(re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label)
+                             for label in public.hostname.split("."))
+                     and (public.port is None or 1 <= public.port <= 65535))
+        except ValueError:
+            valid = False
+        if not valid:
+            return "实时对话的公开地址配置需要管理员检查，请先使用基础描述或阅读。"
     return None
 
 
@@ -42,7 +55,12 @@ async def read_offer(request):
     if request.headers.get("content-type", "").partition(";")[0].strip().lower() != "application/sdp":
         raise HTTPException(415, "实时连接需要 SDP 格式，请重新开始连接。")
     origin = request.headers.get("origin")
-    if origin:
+    if PUBLIC_ORIGIN:
+        # Hosting proxies can rewrite Host. Only an explicit trusted HTTPS origin
+        # can override the local comparison; never use forwarded request headers.
+        if origin != PUBLIC_ORIGIN:
+            raise HTTPException(403, "请从当前页面发起实时连接。")
+    elif origin:
         try:
             parsed = urlsplit(origin)
             # TLS is commonly terminated by the hosting proxy. Compare the full

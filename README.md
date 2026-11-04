@@ -20,11 +20,11 @@ models: #关联模型
 license: Apache License 2.0
 ---
 
-# 看见 SecondSight V3.2 rc.1
+# 看见 SecondSight V3.2 rc.2
 
 以视障用户为核心，帮助读懂辅具商品信息、查清适用的出行规定。直接输入或粘贴问题，也可以添加商品截图、拍照或说话，不要求先填写用户档案。各场景共用输入方式；手动切换场景会先确认，再开始新任务并清空本次照片、草稿和回答。
 
-手机打开先进入取景页，可以「帮我看」「买对辅具」或「出行准备」。语音、相册和文字可直接操作。本轮分支为 `feat/secondsight-v3.2-finals`，版本为 `3.2.0-rc.1`；四人分工、赛前一天与现场48小时安排、当前验证和待验收项统一见 [V3.2 决赛交接](docs/v3.2-finals.md)。指定 Intel 电脑的安装步骤见 [V3 赛前交接](docs/v3-prep.md)。
+手机打开先进入取景页，可以「帮我看」「买对辅具」或「出行准备」。语音、相册和文字可直接操作。本轮分支为 `feat/secondsight-v3.2-finals`，版本为 `3.2.0-rc.2`；四人分工、赛前一天与现场48小时安排、当前验证和待验收项统一见 [V3.2 决赛交接](docs/v3.2-finals.md)。指定 Intel 电脑的安装步骤见 [V3 赛前交接](docs/v3-prep.md)。
 
 源码版本与魔搭部署版本独立记录。[候选体验空间](https://www.modelscope.cn/studios/XuYi137/secondsight-v31-mobile?mode=full)目前仍是此前候选部署，不能据此认定已运行 V3.2；本轮尚未更新线上。[V3 原体验链接](https://www.modelscope.cn/studios/XuYi137/secondsight-v3-mobile?mode=full)保持不变。
 
@@ -62,6 +62,8 @@ $secondSightKey.Dispose()
 打开 <http://127.0.0.1:7862>。端口已占用时选另一个空闲端口，避免误连旧服务。关闭终端会结束该终端环境；密钥不得进入截图、日志、CSV附件或 Git。
 
 实时互动另需设置 `REALTIME_WORKSPACE_ID` 为百炼业务空间 ID，`REALTIME_REGION` 默认 `cn-beijing`；空间、地域和 `DASHSCOPE_API_KEY` 必须相互匹配。当前实时模型为 `qwen3.8-omni-flash-realtime`。设置环境变量后重启服务；`/realtime/health` 的配置就绪仅表示必要配置存在，不证明真实连接或实际出声已通过。未配置时仍可使用原有功能。
+
+若托管平台重写内部 Host，设置 `REALTIME_PUBLIC_ORIGIN` 为该应用精确的 HTTPS 来源（不含路径），例如候选应用的 `.ms.show` 域名；发布脚本从已核对的候选配置自动设置。本地运行不必配置，不接受通配来源或客户端指定上游地址。
 
 只试本机读字时，直接运行启动命令即可。原文朗读依赖浏览器中的对应语言本地语音，原文可用读屏读取。手机相机和麦克风需要 HTTPS 等安全上下文，普通局域网 HTTP 地址不能作为手机可用性验收环境。默认 Docker 构建只安装云端服务依赖。V3 的本机读字验收使用上面的 Windows 环境。
 

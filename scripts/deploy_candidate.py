@@ -63,7 +63,7 @@ def main():
             "id": CANDIDATE, "visibility": "protected", "hardware": "platform/2v-cpu-8g-mem", "sdk_type": "docker"
         }.items()):
             raise SystemExit("Candidate settings differ from the approved protected/free Docker space")
-        release = {"version": "3.2.0-rc.1", "source_commit": args.source,
+        release = {"version": git(repo, "show", args.source + ":VERSION"), "source_commit": args.source,
                    "previous_deployment_commit": git(runtime, "rev-parse", "HEAD"), "candidate": CANDIDATE}
         if not args.apply:
             print(json.dumps({**release, "dry_run": True}))
@@ -90,8 +90,8 @@ def main():
         secrets = api("GET", "/secrets")
         rows = secrets.get("secrets", secrets.get("items", [])) if isinstance(secrets, dict) else secrets
         keys = {item["key"] for item in rows}
-        for name in ("DASHSCOPE_API_KEY", "REALTIME_WORKSPACE_ID", "REALTIME_REGION"):
-            value = os.environ.get(name)
+        for name in ("DASHSCOPE_API_KEY", "REALTIME_WORKSPACE_ID", "REALTIME_REGION", "REALTIME_PUBLIC_ORIGIN"):
+            value = config["host"] if name == "REALTIME_PUBLIC_ORIGIN" else os.environ.get(name)
             if value:
                 api("PUT" if name in keys else "POST", "/secrets", {"key": name, "value": value})
         git(runtime, "add", "--", *ALLOW, "README.md")

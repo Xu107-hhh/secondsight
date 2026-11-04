@@ -34,7 +34,8 @@ class RealtimeIntegrationTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(server.app)
         server._hits.clear()
-        self.config = patch.multiple(realtime, API_KEY='test-secret', WORKSPACE_ID='ws-test', REGION='cn-beijing')
+        self.config = patch.multiple(realtime, API_KEY='test-secret', WORKSPACE_ID='ws-test', REGION='cn-beijing',
+                                     PUBLIC_ORIGIN='')
         self.config.start()
         self.addCleanup(self.config.stop)
         self.requests = []
@@ -127,6 +128,46 @@ class RealtimeIntegrationTests(unittest.TestCase):
         response = self.post(headers={**HEADERS, 'Origin': 'https://testserver', 'Sec-Fetch-Site': 'same-origin'})
         self.assertEqual(response.status_code, 200)
 
+    def test_configured_public_origin_survives_proxy_host_rewrite(self):
+        public = 'https://candidate.example.com'
+        with patch.object(realtime, 'PUBLIC_ORIGIN', public):
+            response = self.post(headers={**HEADERS, 'Origin': public, 'Sec-Fetch-Site': 'same-origin'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, ANSWER)
+        self.assertEqual(len(self.requests), 1)
+
+    def test_public_origin_rejects_other_origins_downgrade_and_forwarded_spoofing(self):
+        public = 'https://candidate.example.com'
+        with patch.object(realtime, 'PUBLIC_ORIGIN', public):
+            for origin in ['https://evil.example.com', 'http://candidate.example.com', 'https://testserver', None]:
+                headers = {'Content-Type': 'application/sdp', 'Sec-Fetch-Site': 'same-origin',
+                           'X-Forwarded-Host': 'candidate.example.com', 'X-Forwarded-Proto': 'https',
+                           'Forwarded': 'host=candidate.example.com;proto=https'}
+                if origin is not None:
+                    headers['Origin'] = origin
+                with self.subTest(origin=origin):
+                    self.assertEqual(self.post(headers=headers).status_code, 403)
+        self.assertEqual(self.requests, [])
+
+    def test_invalid_public_origin_configuration_fails_closed(self):
+        invalid = ['http://candidate.example.com', 'https://candidate.example.com/path',
+                   'https://user@candidate.example.com', 'https://user:pass@candidate.example.com',
+                   'https://*.example.com', 'https://candidate.example.com/',
+                   'https://candidate.example.com?x=1', 'https://candidate.example.com#fragment',
+                   'https://candidate..example.com', 'https://candidate.example.com:99999']
+        for public in invalid:
+            with self.subTest(public=public), patch.object(realtime, 'PUBLIC_ORIGIN', public):
+                self.assertFalse(self.client.get('/realtime/health').json()['configured'])
+                self.assertEqual(self.post().status_code, 503)
+        self.assertEqual(self.requests, [])
+
+    def test_unconfigured_public_origin_keeps_local_host_rules_and_ignores_forwarded_host(self):
+        self.assertEqual(self.post().status_code, 200)
+        response = self.post(headers={**HEADERS, 'Origin': 'https://candidate.example.com',
+                                    'X-Forwarded-Host': 'candidate.example.com', 'X-Forwarded-Proto': 'https'})
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(len(self.requests), 1)
+
     def test_upstream_failures_are_bounded_safe_and_do_not_follow_redirects(self):
         for upstream_status, expected in [(400, 502), (401, 503), (403, 503), (429, 429), (500, 502), (302, 502)]:
             with self.subTest(upstream_status=upstream_status):
@@ -203,7 +244,8 @@ class RealtimeIntegrationTests(unittest.TestCase):
 
 class RealtimeCancellationTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.config = patch.multiple(realtime, API_KEY='test-secret', WORKSPACE_ID='ws-test', REGION='cn-beijing')
+        self.config = patch.multiple(realtime, API_KEY='test-secret', WORKSPACE_ID='ws-test', REGION='cn-beijing',
+                                     PUBLIC_ORIGIN='')
         self.config.start()
         self.addCleanup(self.config.stop)
         self.request = SimpleNamespace(is_disconnected=AsyncMock(return_value=False))
