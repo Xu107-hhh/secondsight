@@ -53,7 +53,7 @@ h3 { font-size: .93rem; font-weight: 750; margin-block: 19px 8px; }
 .voice-button svg { width: 34px; height: 34px; stroke-width: 2; }
 .voice-button[aria-pressed="true"] { background: var(--ink); }
 .interaction-dock { display: contents; }
-#tap-mic, .dock-disclosure { display: none; }
+#tap-mic, .dock-disclosure, .viewfinder-only { display: none; }
 .media-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .media-tools .voice-button { grid-column: 1 / -1; grid-row: 1; }
 .help-text { color: var(--muted); font-size: .75rem; margin-block: 9px 14px; line-height: 1.65; }
@@ -220,6 +220,121 @@ body.has-task .intro-description { font-size: .79rem; }
   .photo-actions .small-note { width: 100%; margin-left: 0; }
   .section-heading { flex-wrap: wrap; }
   .primary-button, .outline-button { padding-inline: 12px; }
+}
+@media (max-width: 780px), (hover: none) and (pointer: coarse) and (max-width: 1024px) {
+  body[data-scene="look"] {
+    --camera-background: #151917;
+    --camera-control: #232925;
+    --camera-text: #fffef9;
+    --camera-border: #89978d;
+    --camera-highlight: #ffda88;
+    background: var(--camera-background);
+    color: var(--camera-text);
+    padding-bottom: calc(242px + env(safe-area-inset-bottom));
+  }
+  body[data-scene="look"] .app-header, body[data-scene="look"] .scene-nav { position: relative; top: auto; z-index: 2; border: 0; background: transparent; }
+  body[data-scene="look"] .app-header { padding-block: max(5px, env(safe-area-inset-top)) 0; }
+  body[data-scene="look"] .brand, body[data-scene="look"] .app-header .quiet-button {
+    background: var(--camera-control); color: var(--camera-text); border-radius: 10px; padding-inline: 10px;
+  }
+  body[data-scene="look"] .brand-mark, body[data-scene="look"] .brand-en { display: none; }
+  body[data-scene="look"] .brand strong { font-size: 1.12rem; letter-spacing: 0; }
+  body[data-scene="look"] .scene-nav { margin-bottom: 0; padding-block: 6px; }
+  body[data-scene="look"] :is(.scene-nav button, .camera-home button) {
+    color: var(--camera-text); background: var(--camera-control); border-color: var(--camera-border);
+  }
+  body[data-scene="look"] .scene-nav button[aria-pressed="true"] {
+    color: var(--camera-background); background: var(--camera-highlight); border-color: var(--camera-highlight);
+  }
+  body[data-scene="look"] .camera-home { min-height: max(82px, calc(100dvh - 27rem)); margin: 0; position: relative; }
+  body[data-scene="look"] .camera-home #camera-surface { display: block; }
+  body[data-scene="look"] .camera-home .camera-stage {
+    position: fixed; inset: 0; width: 100%; height: 100dvh; border-radius: 0; background: var(--camera-background);
+  }
+  body[data-scene="look"] .camera-home #camera-video { object-fit: cover; }
+  body[data-scene="look"] .camera-home #camera-still { object-fit: contain; }
+  body[data-scene="look"] .camera-home .dialog-heading, body[data-scene="look"] .camera-home .dialog-actions {
+    position: relative; z-index: 1; padding: 0; margin: 0;
+  }
+  body[data-scene="look"] .camera-home .dialog-heading { justify-content: end; }
+  body[data-scene="look"] .camera-home .dialog-actions { position: absolute; inset: 0 auto auto 0; max-width: calc(100% - 106px); gap: 4px; }
+  body[data-scene="look"] .camera-home :is(#capture, #read-current, #ask-current, #close-camera) { min-height: 48px; padding: 6px 8px; }
+  body[data-scene="look"] .camera-home :is(#camera-title, #camera-cloud-help) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  body[data-scene="look"] .camera-home .camera-stage #open-camera { position: absolute; inset: max(24%, 122px) auto auto 50%; transform: translateX(-50%); }
+  body[data-scene="look"] .camera-home .camera-stage:has(#camera-still:not([hidden])) #open-camera {
+    inset: calc(114px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) auto auto; transform: none;
+  }
+  body[data-scene="look"] .workspace { position: relative; z-index: 1; }
+  body[data-scene="look"] .page-footer { position: relative; }
+  body[data-scene="look"] .answer-panel { padding: 8px 10px; border: 1px solid var(--camera-border); border-radius: 12px; color: var(--camera-text); background: var(--camera-control); }
+  body[data-scene="look"] .answer-panel:has(#quick-result:not([hidden])) { display: block; }
+  body[data-scene="look"] .answer-panel .section-heading { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  body[data-scene="look"] .answer-panel:has(#quick-result:not([hidden])) #answer { display: none; }
+  body[data-scene="look"] .answer-panel :is(#answer-expand, #relisten) { display: inline-flex; position: static; }
+  body[data-scene="look"] .answer-panel .answer-actions { margin: 4px 0 0; gap: 6px; }
+  body[data-scene="look"] .answer-panel .answer-text { line-height: 1.4; }
+  body[data-scene="look"] #answer:has(#answer-expand[aria-expanded="false"]) .answer-text, body[data-scene="look"] .quick-result-text {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+  }
+  body[data-scene="look"] #answer:has(#answer-expand[aria-expanded="false"]) :is(#continue, .restrictions, .changes-section, .evidence-details, .query-actions),
+  body[data-scene="look"] .answer-panel:not(:has(#answer-expand[aria-expanded="true"])) .history-panel { display: none; }
+  body[data-scene="look"] .answer-panel .outline-button { min-height: 48px; padding: 5px 8px; border-color: var(--camera-border); }
+  body[data-scene="look"] .answer-panel .outline-button:hover { background: var(--camera-background); }
+  body[data-scene="look"] .answer-panel :is(a, .quiet-button) { color: var(--camera-highlight); }
+  body[data-scene="look"] .answer-panel :is(blockquote, .small-note, .history-item p + p) { color: inherit; }
+  body[data-scene="look"] .answer-panel .restrictions { color: var(--ink); }
+  body[data-scene="look"] .viewfinder-result { display: block; }
+  body[data-scene="look"] .quick-source { font-size: .75rem; line-height: 1.35; color: var(--camera-highlight); }
+  body[data-scene="look"] .quick-source:empty, body[data-scene="look"] .quick-result-actions:not(:has(button:not([hidden]))) { display: none; }
+  body[data-scene="look"] .quick-result-text, body[data-scene="look"] #quick-result-full { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; }
+  body[data-scene="look"] .quick-result-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  body[data-scene="look"] .quick-result-actions:has(+ details:not([hidden])) { display: inline-flex; vertical-align: top; }
+  body[data-scene="look"] #quick-result-details:not([open]) { display: inline-block; vertical-align: top; margin-top: 4px; }
+  body[data-scene="look"] #quick-result-details summary { min-width: 48px; min-height: 48px; padding: 10px 2px; }
+  body[data-scene="look"] .quick-result-actions button { min-width: 48px; padding-inline: 4px; }
+  body[data-scene="look"] .interaction-dock {
+    grid-template-columns: minmax(0, 1fr); grid-template-areas: "shortcuts" "media" "status" "disclosure";
+    gap: 4px; padding-block-start: 6px; background: var(--camera-background); color: var(--camera-text); border-color: var(--camera-border);
+  }
+  body[data-scene="look"] .quick-tools {
+    grid-area: shortcuts; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px;
+  }
+  body[data-scene="look"] .media-tools {
+    grid-area: media; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-areas: "album speak text" "tap speech stop"; gap: 4px;
+  }
+  body[data-scene="look"] .media-tools #stop-speech { display: inline-flex; grid-area: speech; }
+  body[data-scene="look"] .interaction-dock :is(.outline-button, .voice-button) {
+    min-width: 48px; min-height: 48px; padding: 5px 3px; background: var(--camera-control); color: var(--camera-text); border-color: var(--camera-border);
+    font-size: .81rem; overflow-wrap: anywhere;
+  }
+  body[data-scene="look"] .interaction-dock :is(.voice-button, #observe-toggle[aria-pressed="true"]) {
+    background: var(--camera-highlight); color: var(--camera-background);
+  }
+  body[data-scene="look"] .interaction-dock .voice-button { min-height: 52px; font-size: .98rem; }
+  body[data-scene="look"] .interaction-dock .voice-button[aria-pressed="true"] { color: var(--camera-text); background: #9b310f; }
+  body[data-scene="look"] .interaction-dock #status {
+    color: var(--camera-text); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  }
+  body[data-scene="look"] .interaction-dock #status.is-error { color: #ffb397; }
+  body[data-scene="look"] .dock-disclosure, body[data-scene="look"] .page-footer :is(p, a) { color: #d7ded8; }
+  body[data-scene="look"] :is(.app-header, .scene-nav, .camera-home, .answer-panel, .interaction-dock) :focus-visible {
+    outline: 3px solid var(--camera-highlight); outline-offset: 1px; box-shadow: 0 0 0 5px var(--camera-background);
+  }
+  body[data-scene="look"] :is(#task-form, .task-panel, .task-actions, .error-panel) { color: var(--ink); }
+  body[data-scene="look"] :is(.task-panel, .task-actions), body[data-scene="look"]:is(.has-photos, .editor-open) #task-form {
+    padding: 12px; background: var(--surface); border-radius: 10px;
+  }
+  body[data-scene="look"]:is(.editor-open, .large-text) { padding-bottom: 0; }
+  body[data-scene="look"]:is(.editor-open, .large-text) .interaction-dock { position: static; margin-inline: -8px; }
+  body[data-scene="look"]:is(.editor-open, .large-text) .interaction-dock #status { display: block; }
+  body[data-scene="look"]:is(.editor-open, .large-text) .camera-home { min-height: 100px; }
+  @media (max-height: 500px), (max-width: 300px) {
+    body[data-scene="look"] { padding-bottom: 0; }
+    body[data-scene="look"] .interaction-dock { position: static; margin-inline: -8px; }
+    body[data-scene="look"] .camera-home { min-height: 100px; }
+    body[data-scene="look"] .quick-tools { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
 @media (forced-colors: active) {

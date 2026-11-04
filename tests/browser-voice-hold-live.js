@@ -98,8 +98,10 @@ async (page) => {
     check(await currentCamera(), 'tap fallback stopped the viewfinder');
     result.steps.push({ phase: 'tap_fallback', asr: tapResult.status(), answer: tapAnswer.status(), camera_track_live: true });
     await at('stop').click();
+    check(await currentCamera(), 'stopping requests shut down the viewfinder');
+    await at('close-camera').click();
     check(await at('camera-video').evaluate(video => !video.srcObject && window.holdProbeTrack.readyState === 'ended'),
-      'global stop did not release the camera');
+      'closing the camera did not release its track');
     result.steps.push({ phase: 'stopped', camera_track_released: true });
   } catch (error) {
     result.errors.push(error.message);

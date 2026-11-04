@@ -6,14 +6,15 @@
   <meta name="theme-color" content="#f7f5ed">
   <title>看见 SecondSight · 辅具信息与出行规定</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23ba390c'/%3E%3Cpath d='M7 24Q24 4 41 24Q24 44 7 24Z' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='24' cy='24' r='6' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=3-viewfinder-compact">
-  <script defer src="task-api.js?v=3-viewfinder"></script>
+  <link rel="stylesheet" href="style.css?v=3.1-mobile">
+  <script defer src="task-api.js?v=3.1-mobile"></script>
   <script defer src="task-client.js?v=3"></script>
-  <script defer src="app.js?v=3-viewfinder"></script>
+  <script defer src="observe.js?v=3.1-mobile"></script>
+  <script defer src="app.js?v=3.1-mobile"></script>
 </head>
-<body>
+<body data-scene="look">
   <a class="skip-link" href="#composer">跳到输入区</a>
-  <a class="skip-link second-skip" href="#answer">跳到最新回答</a>
+  <a class="skip-link second-skip" href="#answer-panel">跳到最新回答</a>
   <header class="app-header">
     <a class="brand" href="./" aria-label="看见 SecondSight 首页">
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M6 24Q24 3 42 24Q24 45 6 24Z"/><circle cx="24" cy="24" r="6"/></svg></span>
@@ -33,12 +34,23 @@
     </nav>
     <div id="camera-home" class="camera-home" hidden></div>
     <div class="workspace">
-      <section id="answer-panel" class="answer-panel" aria-labelledby="answer-title">
+      <section id="answer-panel" class="answer-panel" aria-labelledby="answer-title" tabindex="-1">
         <div class="section-heading"><h2 id="answer-title">回答</h2><span id="answer-indicator" class="small-note">等待你的问题</span></div>
         <div id="answer-empty" class="answer-empty"><svg viewBox="0 0 128 100" aria-hidden="true"><path d="M15 51Q64 0 113 51Q64 102 15 51Z"/><circle cx="64" cy="51" r="18"/><path d="M53 51h22M64 40v22"/></svg><h3>先问你关心的。</h3><p>回答可以看，也可以听。<br>需要时再展开依据。</p></div>
+        <section id="quick-result" class="viewfinder-only viewfinder-result" aria-label="识别结果" hidden>
+          <p id="quick-source" class="quick-source"></p>
+          <p id="quick-result-text" class="quick-result-text"></p>
+          <div class="quick-result-actions">
+            <button id="quick-replay" type="button" class="outline-button" hidden>重听</button>
+            <button id="quick-follow-up" type="button" class="outline-button" hidden>问这张图</button>
+            <button id="quick-retry" type="button" class="outline-button" hidden>重试</button>
+            <button id="quick-previous" type="button" class="outline-button" hidden>上次回答</button>
+          </div>
+          <details id="quick-result-details" hidden><summary>全文</summary><p id="quick-result-full"></p></details>
+        </section>
         <article id="answer" aria-labelledby="answer-title" tabindex="-1" hidden>
           <p id="answer-text" class="answer-text"></p>
-          <div class="answer-actions"><button id="relisten" type="button" class="outline-button">重听回答</button><button id="continue" type="button" class="outline-button">继续补充</button></div>
+          <div class="answer-actions"><button id="relisten" type="button" class="outline-button">重听回答</button><button id="answer-expand" type="button" class="outline-button viewfinder-only" aria-expanded="false" aria-controls="answer-text">查看完整回答</button><button id="continue" type="button" class="outline-button">继续补充</button></div>
           <section id="warnings-section" class="restrictions" hidden><h3>适用条件与提醒</h3><ul id="warnings" class="plain-list"></ul></section>
           <section id="changes-section" class="changes-section" hidden><h3>这次更新了什么</h3><ul id="changes" class="plain-list"></ul></section>
           <details id="evidence-details" class="evidence-details"><summary id="evidence-summary">查看依据与来源</summary><div id="evidence-list"></div></details>
@@ -49,6 +61,13 @@
       <section id="composer" class="compose-panel" aria-labelledby="compose-title" tabindex="-1">
         <div class="section-heading"><h2 id="compose-title">有什么想了解的？</h2><span class="small-note">可随时停止</span></div>
         <div class="interaction-dock">
+          <div class="viewfinder-only quick-tools" role="group" aria-label="相机快捷操作">
+            <button id="quick-describe" type="button" class="outline-button">看一眼</button>
+            <button id="quick-read" type="button" class="outline-button">读文字</button>
+            <button id="observe-toggle" type="button" class="outline-button" aria-describedby="observe-help" aria-pressed="false">持续观察</button>
+            <button id="observe-stop" type="button" class="outline-button" hidden>停止观察</button>
+            <span id="observe-help" hidden>站定后查看物品。选中的相机画面会联网识别。</span>
+          </div>
           <div class="media-tools" role="group" aria-label="提问与停止">
             <button id="upload" type="button" class="outline-button" aria-label="从相册上传照片">相册</button>
             <button id="mic" class="voice-button" type="button" aria-describedby="voice-help" aria-pressed="false">
@@ -57,6 +76,7 @@
             </button>
             <button id="type-question" type="button" class="outline-button" aria-label="输入文字" aria-controls="message-editor">文字</button>
             <button id="tap-mic" type="button" class="outline-button" aria-describedby="voice-help" aria-pressed="false">点按录音</button>
+            <button id="stop-speech" type="button" class="outline-button viewfinder-only">停止朗读</button>
             <button id="stop" type="button" class="outline-button" aria-label="停止录音、相机、请求或播报">停止</button>
           </div>
           <p id="voice-help" class="help-text">点按开始和结束录音，联网转写后可修改再发送。</p>
@@ -135,6 +155,14 @@
       </div>
       <p id="camera-cloud-help" class="help-text" hidden>联网读图会发送本任务中的所有照片到云端，优先读取当前所选的照片。</p>
     </section>
+  </dialog>
+  <dialog id="observe-consent" aria-labelledby="observe-title" aria-describedby="observe-description">
+    <h2 id="observe-title">开启持续观察</h2>
+    <p id="observe-description">请站定后再使用。应用会选取相机画面联网识别，并在画面变化时描述物品、包装或标牌。你可以随时停止。</p>
+    <div class="dialog-actions">
+      <button id="observe-cancel" type="button" class="outline-button" autofocus>取消</button>
+      <button id="observe-confirm" type="button" class="primary-button">开启观察</button>
+    </div>
   </dialog>
   <dialog id="settings-dialog" aria-labelledby="settings-title">
     <div class="dialog-heading"><h2 id="settings-title">阅读与语音</h2><button id="close-settings" class="quiet-button" type="button">完成</button></div>

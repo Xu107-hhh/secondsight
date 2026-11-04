@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const TaskClient = require('../web/task-client.js');
+const SceneObserver = require('../web/observe.js');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { resolve, promise }; };
 const result = () => ({ state: { id: 'a', revision: 1, status: 'active', domain: 'aid', goal: '助视器比较' }, answer: '先确认使用距离', speech: '先确认使用距离', evidence: [], changes: [], warnings: [], missing: [], next_steps: [] });
@@ -75,7 +76,7 @@ function page(overrides = {}) {
   window.speechSynthesis = overrides.speechSynthesis;
   window.matchMedia = () => ({ matches: Boolean(overrides.mobile), addEventListener() {} });
   window.confirm = overrides.confirm || (() => true);
-  const context = { document: doc, window, navigator: { mediaDevices: { getUserMedia: overrides.getUserMedia || (async () => ({ getTracks: () => tracks })) } }, TaskClient, TaskAPI: { createTaskAPI: () => api }, MediaRecorder: Recorder, Image: class { constructor() { images.push(this); this.naturalWidth = 100; this.naturalHeight = 100; } }, Blob, URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} }, Audio: class extends Element {
+  const context = { document: doc, window, navigator: { mediaDevices: { getUserMedia: overrides.getUserMedia || (async () => ({ getTracks: () => tracks })) } }, TaskClient, SceneObserver, TaskAPI: { createTaskAPI: () => api }, MediaRecorder: Recorder, Image: class { constructor() { images.push(this); this.naturalWidth = 100; this.naturalHeight = 100; } }, Blob, URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} }, Audio: class extends Element {
     constructor() { super(); audios.push(this); }
     play() { return overrides.playAudio ? overrides.playAudio(audios.length) : super.play(); }
   }, SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } }, DOMException, AbortController, setTimeout, clearTimeout, setInterval, clearInterval, console, Float32Array, ...overrides.clock };
@@ -339,6 +340,7 @@ test('mobile press and release keep the viewfinder open and send the release fra
   const video = ui.get('camera-video'); video.videoWidth = 100; video.videoHeight = 100;
   const stream = video.srcObject;
   const mic = ui.get('mic');
+  mic.focus();
   mic.dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true }); await tick();
   assert.equal(ui.recorder().state, 'recording'); assert.equal(video.srcObject, stream);
   assert.equal(ui.turns.length, 0);
@@ -348,8 +350,7 @@ test('mobile press and release keep the viewfinder open and send the release fra
   assert.equal(ui.turns.length, 1); assert.equal(ui.turns[0].text, '请读这一行文字');
   assert.equal(ui.turns[0].images.length, 1); assert.equal(ui.turns[0].focus_image_id, ui.turns[0].images[0].id);
   assert.equal(ui.get('photos').children.length, 0);
-  assert.equal(ui.active(), ui.get('answer'));
-  assert.equal(ui.active().focusOptions.preventScroll, true);
+  assert.equal(ui.active(), mic);
 });
 
 test('releasing a hold before permission resolves stops late microphone tracks without sending', async () => {
@@ -666,6 +667,54 @@ test('cloud-only read uses the selected image and preserves an unsent question',
   assert.equal(ui.get('question').value, '我下一轮想问重量');
 });
 
+test('one-tap reading submits a live frame only, keeps the camera and uses that frame on explicit follow-up', async () => {
+  const calls = [];
+  const ui = page({ mobile: true, api: { health: async () => ({ ok: true, local_ocr: false }),
+    visual: async (kind, image) => { calls.push({ kind, image }); return { text: '包装正面\n型号 A', has_content: true }; },
+  } });
+  await tick(); await uploadPhotos(ui, 2);
+  ui.get('open-camera').click(); await tick();
+  const video = ui.get('camera-video'); video.videoWidth = 100; video.videoHeight = 100;
+  const stream = video.srcObject;
+  ui.get('question').value = '这是什么型号？';
+  ui.get('quick-read').focus(); ui.get('quick-read').click(); await tick();
+  assert.equal(calls.length, 1); assert.equal(calls[0].kind, 'read');
+  assert.equal(video.srcObject, stream);
+  assert.equal(ui.active(), ui.get('quick-read'));
+  assert.equal(ui.get('quick-result-full').textContent, '包装正面\n型号 A');
+  assert.equal(ui.turns.length, 0);
+  ui.get('stop-speech').click(); assert.equal(video.srcObject, stream);
+  ui.get('quick-follow-up').click(); ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns[0].text, '这是什么型号？');
+  assert.equal(ui.turns[0].images.length, 1);
+  assert.equal(ui.turns[0].focus_image_id, calls[0].image.id);
+});
+
+test('late one-tap results are dropped after a scene switch', async () => {
+  let signal;
+  const waiting = deferred();
+  const ui = page({ mobile: true, api: { visual: (_kind, _image, options) => { signal = options.signal; return waiting.promise; } } });
+  await uploadPhotos(ui);
+  ui.get('quick-describe').click();
+  ui.get('scene-travel').click();
+  assert.equal(signal.aborted, true);
+  waiting.resolve({ text: '旧场景', has_content: true }); await tick();
+  assert.equal(ui.get('quick-result').hidden, true);
+});
+
+test('OCR from the explicitly selected quick-read frame flags a conflicting spoken model before send', async () => {
+  const ui = page({ mobile: true, api: { localOCR: async () => ({ status: 'ok', text: 'Luna 6 电子助视器' }),
+    transcribe: async () => '这款 Snow 12 有多重？',
+  } });
+  await uploadPhotos(ui);
+  ui.get('quick-read').click(); await tick();
+  ui.get('quick-follow-up').click();
+  ui.get('tap-mic').click(); await tick();
+  ui.get('tap-mic').click(); await tick();
+  assert.equal(ui.turns.length, 0);
+  assert.match(ui.get('voice-suggestion-text').textContent, /型号.*核对/);
+});
+
 test('voice suggestions use known models and require an explicit choice while retaining the original', async () => {
   const original = '我想了解这款注释器，型号是Snow12，另一款是Luna六。';
   const ui = page({ api: { transcribe: async () => original } });
@@ -689,14 +738,14 @@ test('a conflicting model number is flagged without inventing a correction', asy
   assert.match(ui.get('voice-suggestion-text').textContent, /型号.*核对/);
 });
 
-test('mobile answer is focused and a manual replay can play already fetched audio after autoplay fails', async () => {
+test('mobile answer keeps the current focus and manual replay uses already fetched audio after autoplay fails', async () => {
   let syntheses = 0;
   const ui = page({ mobile: true, autoSpeak: true,
     playAudio: count => count === 1 ? Promise.reject(new DOMException('gesture required', 'NotAllowedError')) : Promise.resolve(),
     api: { synthesize: async () => { syntheses++; return new Blob(['speech']); } },
   });
-  ui.get('question').value = '读这个型号'; ui.get('task-form').dispatch('submit'); await tick();
-  assert.equal(ui.active(), ui.get('relisten'));
+  ui.get('send').focus(); ui.get('question').value = '读这个型号'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.active(), ui.get('send'));
   assert.equal(ui.get('relisten').textContent, '播放回答');
   assert.equal(ui.audios.length, 1);
   ui.get('relisten').click();

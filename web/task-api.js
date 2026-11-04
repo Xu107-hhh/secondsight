@@ -20,6 +20,16 @@
       try {
         const res = await fetcher(url, { ...options, signal: controller.signal });
         if (!res.ok) {
+          if (url === '/task/visual') {
+            const message = {
+              413: '照片太大，请重拍或换一张。',
+              422: '无法读取这张照片，请重拍或换一张。',
+              429: '识别次数已达上限，请稍后再试。',
+              503: '联网识别暂不可用，请稍后再试。',
+              504: '识别超时，请检查网络后重试。',
+            }[res.status] || '识别失败，请稍后重试。';
+            throw Object.assign(new Error(message), { status: res.status });
+          }
           if (url === '/local-ocr') {
             if ([400, 413, 415, 422].includes(res.status)) throw new Error('本机识别无法读取这张照片，请重拍或换一张再试。');
             if (res.status === 429) throw new Error('本机读字正忙或已达次数上限，请稍后重试。');
@@ -79,6 +89,15 @@
         }
         return data;
       },
+      async visual(kind, image, { signal } = {}) {
+        if (signal?.aborted) throw new DOMException('请求已停止', 'AbortError');
+        const data = await request('/task/visual', json({ kind, image }), signal);
+        if (signal?.aborted) throw new DOMException('请求已停止', 'AbortError');
+        if (typeof data?.text !== 'string' || typeof data.has_content !== 'boolean' || Boolean(data.text.trim()) !== data.has_content) {
+          throw new Error('识别结果无法读取，请重试。');
+        }
+        return data;
+      },
       async transcribe(wav, { signal } = {}) {
         if (wav.size <= MAX_ASR_BYTES) return transcribePart(wav, signal);
 
@@ -113,8 +132,9 @@
         }
         return transcripts.join(' ');
       },
-      async synthesize(text, rate, { signal } = {}) {
-        const blob = await request('/tts?fmt=bin', { ...json({ text, rate }), headers: { 'Content-Type': 'application/json', Accept: 'audio/mpeg' } }, signal, true);
+      async synthesize(text, rate, { signal, quick } = {}) {
+        const body = quick === true ? { text, rate, quick: true } : { text, rate };
+        const blob = await request('/tts?fmt=bin', { ...json(body), headers: { 'Content-Type': 'application/json', Accept: 'audio/mpeg' } }, signal, true);
         if (!blob.size) throw new Error('语音为空，请点击重听。');
         return blob;
       },

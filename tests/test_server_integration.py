@@ -11,6 +11,8 @@ import server
 
 
 class TaskIntegrationTests(unittest.TestCase):
+    VISUAL_IMAGE = {'id': 'camera-frame', 'label': '当前画面', 'data_url': 'data:image/jpeg;base64,/9j/dGVzdA=='}
+
     def setUp(self):
         self.client = TestClient(server.app)
         server._hits.clear()
@@ -22,6 +24,12 @@ class TaskIntegrationTests(unittest.TestCase):
             response = self.client.get('/task/health')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {'ok': False, 'model': server.MODEL_OVERRIDE or server.TASK_MODEL, 'local_ocr': True})
+
+    def test_offline_start_does_not_create_a_cloud_client(self):
+        with patch.object(server, 'API_KEY', ''), patch.object(httpx, 'AsyncClient') as connection:
+            with TestClient(server.app) as client:
+                self.assertIs(client.get('/task/health').json()['ok'], False)
+            connection.assert_not_called()
 
     def test_missing_ocr_dependencies_are_reported(self):
         with patch.object(server, 'find_spec', return_value=None, create=True):
@@ -122,6 +130,42 @@ class TaskIntegrationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 404)
         upstream.assert_not_called()
 
+    def test_quick_speech_uses_requested_rate_and_separate_cache(self):
+        self.addCleanup(server._TTS_CACHE.clear)
+        server._TTS_CACHE.clear()
+        fast_audio, normal_audio = b'F' * 300, b'N' * 300
+        result = SimpleNamespace(get_audio_data=lambda: fast_audio, get_response=lambda: SimpleNamespace(status_code=200))
+        with patch.object(server, 'TTS_ENABLED', True), patch.object(server, 'SambertSpeechSynthesizer', create=True) as fast, patch.object(server, 'SpeechSynthesizer') as normal:
+            fast.call.return_value = result
+            normal.return_value.call.return_value = normal_audio
+            url = '/tts?fmt=bin'
+            body = {'text': 'A box beside the book.', 'rate': 1.2}
+            self.assertEqual(self.client.post(url, json={**body, 'quick': True}).content, fast_audio)
+            self.assertEqual(self.client.post(url, json=body).content, normal_audio)
+            self.assertEqual(self.client.post(url, json={**body, 'quick': 'true'}).content, normal_audio)
+            cached = self.client.post(url, json={**body, 'quick': True})
+            self.assertEqual(cached.content, fast_audio)
+            self.assertEqual(cached.headers['X-Cached'], '1')
+            self.assertEqual(self.client.post(url, json={'text': 'a' * 71, 'quick': True}).content, normal_audio)
+        fast.call.assert_called_once_with(model='sambert-zhichu-v1', text=body['text'], format='mp3', sample_rate=16000, rate=1.2)
+        self.assertEqual(normal.call_count, 2)
+        self.assertEqual(normal.call_args_list[0].kwargs['speech_rate'], 1.2)
+
+    def test_quick_speech_falls_back_on_sdk_exception_or_unsuccessful_result(self):
+        self.addCleanup(server._TTS_CACHE.clear)
+        server._TTS_CACHE.clear()
+        normal_audio = b'N' * 300
+        failed = SimpleNamespace(get_audio_data=lambda: b'F' * 300, get_response=lambda: SimpleNamespace(status_code=502))
+        with patch.object(server, 'TTS_ENABLED', True), patch.object(server, 'SambertSpeechSynthesizer', create=True) as fast, patch.object(server, 'SpeechSynthesizer') as normal:
+            fast.call.side_effect = [RuntimeError('private SDK detail'), failed]
+            normal.return_value.call.return_value = normal_audio
+            for text in ('A box on the table.', 'A book on the shelf.'):
+                response = self.client.post('/tts?fmt=bin', json={'text': text, 'quick': True})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.content, normal_audio)
+        self.assertEqual(fast.call.call_count, 2)
+        self.assertEqual(normal.call_count, 2)
+
     def test_task_errors_are_translated_to_http(self):
         from task_service import TaskError
         with patch.object(server, 'API_KEY', 'test-only'), patch.object(
@@ -130,6 +174,67 @@ class TaskIntegrationTests(unittest.TestCase):
             response = self.client.post('/task/turn', json={'text': '读一下'})
         self.assertEqual(response.status_code, 502)
         self.assertEqual(response.json()['detail'], '模型输出无法解析，请重试')
+
+    def test_visual_reads_one_image_without_task_state_and_reuses_connection(self):
+        provider_requests = []
+
+        async def provider_post(client, _url, *, json, headers):
+            provider_requests.append((client, json))
+            return httpx.Response(200, json={'choices': [{'message': {'content': '{"has_content":true,"text":"型号 A\\n重量 200 g"}'}}]})
+
+        with patch.object(server, 'API_KEY', 'test-only'), patch.object(httpx.AsyncClient, 'post', provider_post), TestClient(server.app) as client:
+            for kind in ('read', 'describe', 'observe'):
+                response = client.post('/task/visual', json={'kind': kind, 'image': self.VISUAL_IMAGE})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json(), {'text': '型号 A\n重量 200 g', 'has_content': True})
+        for connection, payload in provider_requests:
+            self.assertIs(connection, provider_requests[0][0])
+            parts = [part for message in payload['messages'] if isinstance(message['content'], list) for part in message['content']]
+            self.assertEqual([p['image_url']['url'] for p in parts if p['type'] == 'image_url'], [self.VISUAL_IMAGE['data_url']])
+            self.assertLess(payload['max_tokens'], 4096)
+
+    def test_visual_validates_single_image_without_echo_or_model_call(self):
+        private_input = 'private-input-photo'
+        invalid = [
+            {'kind': 'travel', 'image': self.VISUAL_IMAGE},
+            {'kind': 'observe', 'image': [self.VISUAL_IMAGE]},
+            {'kind': 'read', 'image': {**self.VISUAL_IMAGE, 'data_url': private_input}},
+            {'kind': 'read', 'image': self.VISUAL_IMAGE, 'state': {}},
+        ]
+        with patch.object(server, 'API_KEY', 'test-only'), patch.object(httpx.AsyncClient, 'post', AsyncMock()) as upstream:
+            for body in invalid:
+                response = self.client.post('/task/visual', json=body)
+                self.assertEqual(response.status_code, 422, body)
+                self.assertNotIn(private_input, response.text)
+            upstream.assert_not_awaited()
+
+    def test_visual_distinguishes_empty_content_from_bad_model_output(self):
+        def reply(content):
+            return httpx.Response(200, json={'choices': [{'message': {'content': content}}]})
+
+        replies = [reply('{"has_content":false,"text":""}'), reply('{"has_content":true,"text":""}')]
+        with patch.object(server, 'API_KEY', 'test-only'), patch.object(httpx.AsyncClient, 'post', AsyncMock(side_effect=replies)), TestClient(server.app) as client:
+            body = {'kind': 'read', 'image': self.VISUAL_IMAGE}
+            empty = client.post('/task/visual', json=body)
+            bad = client.post('/task/visual', json=body)
+        self.assertEqual(empty.json(), {'text': '', 'has_content': False})
+        self.assertEqual(bad.status_code, 502)
+
+    def test_observation_reserves_both_observation_and_shared_hosted_budgets(self):
+        reply = httpx.Response(200, json={'choices': [{'message': {'content': '{"has_content":true,"text":"桌面有一个纸盒。"}'}}]})
+        body = {'kind': 'observe', 'image': self.VISUAL_IMAGE}
+
+        with patch.object(server, 'HOSTED_PREVIEW', True), patch.object(server, 'HOSTED_RATE_LIMIT_PER_HOUR', 61), patch.object(server, 'TRUSTED_PROXY_IPS', {'testclient'}), patch.object(server, 'API_KEY', 'test-only'), patch.object(httpx.AsyncClient, 'post', AsyncMock(return_value=reply)) as upstream, patch.object(server.task_service, 'process_turn', AsyncMock(return_value={})), TestClient(server.app) as client:
+            def observe(peer):
+                return client.post('/task/visual', json=body, headers={'X-Forwarded-For': peer}).status_code
+
+            for i in range(1, 6):
+                self.assertEqual([observe(f'192.0.2.{i}') for _ in range(13)], [200] * 12 + [429])
+            self.assertEqual(observe('192.0.2.6'), 429)
+            # A rejected automatic frame cannot burn the last slot for a manual request.
+            self.assertEqual(client.post('/task/visual', json={**body, 'kind': 'describe'}).status_code, 200)
+            self.assertEqual(client.post('/task/turn', json={'text': '问一下'}).status_code, 429)
+            self.assertEqual(upstream.await_count, 61)
 
     def test_upstream_timeout_does_not_leak_request(self):
         from task_service import TaskError

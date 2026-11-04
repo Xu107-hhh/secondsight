@@ -13,6 +13,30 @@ test('turn uses same-origin contract, safe JSON and injected fetch', async () =>
   assert.ok(!/[^\x00-\x7f]/.test(request.options.body));
   assert.deepEqual(JSON.parse(request.options.body), body);
 });
+
+test('visual uses one image, validates result and exposes rate limit status', async () => {
+  const image = { id: 'frame', label: '相机画面', data_url: 'data:image/jpeg;base64,/9j/dGVzdA==' };
+  const api = impl.createTaskAPI({ fetch: async (url, options) => {
+    assert.equal(url, '/task/visual');
+    const { kind, image: sent } = JSON.parse(options.body);
+    assert.deepEqual(sent, image);
+    if (kind === 'observe') return { ok: false, status: 429 };
+    if (kind === 'read') return { ok: true, json: async () => ({ text: '', has_content: false }) };
+    return { ok: true, json: async () => ({ text: '', has_content: true }) };
+  } });
+  assert.deepEqual(await api.visual('read', image), { text: '', has_content: false });
+  await assert.rejects(api.visual('observe', image), error => error.status === 429 && /次数/.test(error.message));
+  await assert.rejects(api.visual('describe', image), /识别结果无法读取/);
+});
+
+test('visual cannot resolve with a late result after cancellation', async () => {
+  const controller = new AbortController();
+  const api = impl.createTaskAPI({ fetch: async () => {
+    controller.abort();
+    return { ok: true, json: async () => ({ text: '纸盒', has_content: true }) };
+  } });
+  await assert.rejects(api.visual('observe', {}, { signal: controller.signal }), { name: 'AbortError' });
+});
 test('ASR sends raw audio/wav and TTS uses binary endpoint without truncation', async () => {
   assert.equal(typeof impl.createTaskAPI, 'function'); const sent = [];
   const api = impl.createTaskAPI({ fetch: async (url, options) => { sent.push({ url, options }); return { ok: true, json: async () => ({ text: '转写' }), blob: async () => new Blob(['mp3'], { type: 'audio/mpeg' }) }; } });
@@ -21,6 +45,18 @@ test('ASR sends raw audio/wav and TTS uses binary endpoint without truncation', 
   assert.equal(sent[0].options.body, wav); assert.equal(sent[0].options.headers['Content-Type'], 'audio/wav');
   await api.synthesize('先确认。', 1.2);
   assert.equal(sent[1].url, '/tts?fmt=bin'); assert.equal(JSON.parse(sent[1].options.body).text, '先确认。');
+});
+
+test('synthesis sends the quick flag only for the opted-in request', async () => {
+  const sent = [];
+  const api = impl.createTaskAPI({ fetch: async (url, options) => {
+    assert.equal(url, '/tts?fmt=bin');
+    sent.push(JSON.parse(options.body));
+    return { ok: true, blob: async () => new Blob(['mp3']) };
+  } });
+  await api.synthesize('一个盒子。', 1.2, { quick: true });
+  await api.synthesize('一个盒子。', 1.2, { quick: false });
+  assert.deepEqual(sent, [{ text: '一个盒子。', rate: 1.2, quick: true }, { text: '一个盒子。', rate: 1.2 }]);
 });
 const ASR_LIMIT = 8 * 1024 * 1024;
 function longWav() {
