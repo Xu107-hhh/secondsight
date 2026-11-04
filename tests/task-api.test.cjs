@@ -22,6 +22,64 @@ test('ASR sends raw audio/wav and TTS uses binary endpoint without truncation', 
   await api.synthesize('先确认。', 1.2);
   assert.equal(sent[1].url, '/tts?fmt=bin'); assert.equal(JSON.parse(sent[1].options.body).text, '先确认。');
 });
+const ASR_LIMIT = 8 * 1024 * 1024;
+function longWav() {
+  const { encodeWav } = require('../web/task-client.js');
+  const samples = Float32Array.from({ length: ASR_LIMIT / 2 }, (_, i) => (i % 103 + 1) / 103);
+  return new Blob([encodeWav(samples, 16000)], { type: 'audio/wav' });
+}
+
+test('long WAV is sent in order as complete sample-aligned requests', async () => {
+  const wav = longWav();
+  const parts = [];
+  const api = impl.createTaskAPI({ fetch: async (url, { body, headers }) => {
+    assert.equal(url, '/asr');
+    assert.equal(headers['Content-Type'], 'audio/wav');
+    assert.ok(body.size <= ASR_LIMIT && body.size >= 6444);
+    const bytes = Buffer.from(await body.arrayBuffer());
+    assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+    assert.equal(bytes.readUInt32LE(4), bytes.length - 8);
+    assert.equal(bytes.toString('ascii', 8, 12), 'WAVE');
+    assert.equal(bytes.readUInt32LE(24), 16000);
+    assert.equal(bytes.toString('ascii', 36, 40), 'data');
+    assert.equal(bytes.readUInt32LE(40), bytes.length - 44);
+    assert.equal(bytes.length % 2, 0);
+    parts.push(bytes.subarray(44));
+    const text = parts.length === 1 ? '第一段。' : '第二段。';
+    return { ok: true, json: async () => ({ text }) };
+  } });
+  assert.match(await api.transcribe(wav), /^第一段。\s*第二段。$/);
+  assert.equal(parts.length, 2);
+  assert.ok(Buffer.concat(parts).equals(Buffer.from(await wav.arrayBuffer()).subarray(44)));
+});
+
+test('cancel stops long transcription before the next request even if fetch resolves', async () => {
+  const controller = new AbortController();
+  let requests = 0;
+  const api = impl.createTaskAPI({ fetch: async () => {
+    requests++;
+    controller.abort();
+    return { ok: true, json: async () => ({ text: '已取消' }) };
+  } });
+  await assert.rejects(api.transcribe(longWav(), { signal: controller.signal }), { name: 'AbortError' });
+  assert.equal(requests, 1);
+});
+
+test('a failed long transcription never returns only the earlier words', async () => {
+  let requests = 0;
+  const api = impl.createTaskAPI({ fetch: async () => ++requests === 1
+    ? { ok: true, json: async () => ({ text: '第一段。' }) }
+    : { ok: false, status: 502 } });
+  await assert.rejects(api.transcribe(longWav()), /长录音未完整转写/);
+  assert.equal(requests, 2);
+});
+
+test('an unrecognized large recording is rejected before upload', async () => {
+  let sent = false;
+  const api = impl.createTaskAPI({ fetch: async () => { sent = true; } });
+  await assert.rejects(api.transcribe(new Blob([new Uint8Array(ASR_LIMIT + 2)])), /无法分段.*重新录音/);
+  assert.equal(sent, false);
+});
 test('deadline aborts requests and returns actionable error', async () => {
   assert.equal(typeof impl.createTaskAPI, 'function'); let aborted = false;
   const api = impl.createTaskAPI({ timeoutMs: 10, fetch: (_url, options) => new Promise((_resolve, reject) => options.signal.addEventListener('abort', () => { aborted = true; reject(new DOMException('Aborted', 'AbortError')); })) });

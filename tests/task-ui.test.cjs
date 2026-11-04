@@ -305,28 +305,22 @@ test('cancelling while native audio renders prevents stale recognition and prese
   assert.equal(transcripts, 0); assert.equal(ui.turns.length, 0); assert.equal(ui.get('question').value, '新的问题');
 });
 
-test('recording allows two minutes counted after microphone permission is ready', async () => {
+test('recording remains active without a time counter or automatic stop', async () => {
   const clock = fakeClock(); const gum = deferred(); let transcripts = 0;
   const ui = page({ clock, getUserMedia: () => gum.promise, api: { transcribe: async () => { transcripts++; return '完整问题'; } } });
   ui.get('mic').click(); clock.advance(30000);
   assert.equal(ui.recorder(), undefined);
   gum.resolve({ getTracks: () => [{ stop() {} }] }); await tick();
-  assert.equal(ui.get('record-clock').textContent, '0 / 120 秒');
+  assert.equal(ui.get('record-clock'), undefined);
   assert.match(ui.get('status').textContent, /麦克风已就绪/);
-  clock.advance(20000); await tick();
+  clock.advance(300000); await tick();
   assert.equal(ui.recorder().state, 'recording'); assert.equal(transcripts, 0);
-  clock.advance(40000); await tick();
-  assert.equal(ui.recorder().state, 'recording'); assert.equal(transcripts, 0);
-  assert.equal(ui.get('record-clock').textContent, '60 / 120 秒');
-  clock.advance(59000); await tick();
-  assert.equal(ui.recorder().state, 'recording');
-  assert.equal(ui.get('record-clock').textContent, '119 / 120 秒');
-  clock.advance(1000); await tick();
+  ui.get('mic').click(); await tick();
   assert.equal(ui.recorder().state, 'inactive'); assert.equal(transcripts, 1);
   assert.equal(ui.get('question').value, '完整问题'); assert.equal(ui.turns.length, 0);
 });
 
-test('manual recording stop clears the two-minute automatic stop', async () => {
+test('manual recording stop transcribes once', async () => {
   const clock = fakeClock(); let transcripts = 0;
   const ui = page({ clock, api: { transcribe: async () => { transcripts++; return '短问题'; } } });
   ui.get('mic').click(); await tick(); clock.advance(1000);
@@ -334,6 +328,108 @@ test('manual recording stop clears the two-minute automatic stop', async () => {
   assert.equal(ui.recorder().state, 'inactive'); assert.equal(transcripts, 1);
   clock.advance(120000); await tick();
   assert.equal(transcripts, 1); assert.equal(ui.turns.length, 0);
+});
+
+test('mobile press and release keep the viewfinder open and send the release frame exactly once', async () => {
+  let cameraStops = 0; let micStops = 0; let transcriptCalls = 0;
+  const ui = page({ mobile: true, getUserMedia: async options => ({ getTracks: () => [{ stop() { if (options.audio) micStops++; else cameraStops++; } }] }),
+    api: { transcribe: async () => { transcriptCalls++; return '请读这一行文字'; } } });
+  ui.get('open-camera').click(); await tick();
+  const video = ui.get('camera-video'); video.videoWidth = 100; video.videoHeight = 100;
+  const stream = video.srcObject;
+  const mic = ui.get('mic');
+  mic.dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true }); await tick();
+  assert.equal(ui.recorder().state, 'recording'); assert.equal(video.srcObject, stream);
+  assert.equal(ui.turns.length, 0);
+  mic.dispatch('pointerup', { pointerId: 1 }); mic.dispatch('click', { detail: 1 }); await tick();
+  assert.equal(ui.recorder().state, 'inactive'); assert.equal(video.srcObject, stream);
+  assert.equal(cameraStops, 0); assert.equal(micStops, 1); assert.equal(transcriptCalls, 1);
+  assert.equal(ui.turns.length, 1); assert.equal(ui.turns[0].text, '请读这一行文字');
+  assert.equal(ui.turns[0].images.length, 1); assert.equal(ui.turns[0].focus_image_id, ui.turns[0].images[0].id);
+  assert.equal(ui.get('photos').children.length, 0);
+});
+
+test('releasing a hold before permission resolves stops late microphone tracks without sending', async () => {
+  const gum = deferred(); let stops = 0;
+  const ui = page({ mobile: true, getUserMedia: () => gum.promise });
+  ui.get('mic').dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true });
+  ui.get('mic').dispatch('pointerup', { pointerId: 1 });
+  ui.get('mic').dispatch('click', { detail: 1 });
+  gum.resolve({ getTracks: () => [{ stop() { stops++; } }] }); await tick();
+  assert.equal(stops, 1); assert.equal(ui.recorder(), undefined); assert.equal(ui.turns.length, 0);
+});
+
+test('a mobile hold with a possible model error opens confirmation instead of submitting', async () => {
+  const ui = page({ mobile: true, api: { transcribe: async () => '这台注释器 Snow 21 能朗读吗' } });
+  ui.get('mic').dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true }); await tick();
+  ui.get('mic').dispatch('pointerup', { pointerId: 1 }); await tick();
+  assert.equal(ui.turns.length, 0);
+  assert.equal(ui.get('question').value, '这台注释器 Snow 21 能朗读吗');
+  assert.match(ui.get('status').textContent, /型号需要核对/);
+});
+
+test('an open camera permission prompt can resolve during a microphone hold', async () => {
+  const camera = deferred(); let stops = 0;
+  const stream = { getTracks: () => [{ stop() { stops++; } }] };
+  const ui = page({ mobile: true, getUserMedia: options => options.audio ? Promise.resolve({ getTracks: () => [{ stop() {} }] }) : camera.promise });
+  ui.get('open-camera').click();
+  ui.get('mic').dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true }); await tick();
+  camera.resolve(stream); await tick();
+  assert.equal(ui.get('camera-video').srcObject, stream); assert.equal(stops, 0);
+  assert.match(ui.get('status').textContent, /麦克风已就绪/);
+  ui.get('mic').dispatch('pointercancel', { pointerId: 1 }); await tick();
+  assert.equal(ui.get('camera-video').srcObject, stream); assert.equal(ui.recorder().state, 'inactive'); assert.equal(ui.turns.length, 0);
+});
+
+test('a hold released before camera permission resolves waits for text confirmation', async () => {
+  const camera = deferred();
+  const stream = { getTracks: () => [{ stop() {} }] };
+  const ui = page({ mobile: true, getUserMedia: options => options.audio ? Promise.resolve(stream) : camera.promise,
+    api: { transcribe: async () => '帮我读这张图' } });
+  ui.get('open-camera').click();
+  ui.get('mic').dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true }); await tick();
+  ui.get('mic').dispatch('pointerup', { pointerId: 1 }); await tick();
+  assert.equal(ui.turns.length, 0);
+  assert.equal(ui.get('question').value, '帮我读这张图');
+  assert.match(ui.get('status').textContent, /未取到当前画面/);
+  camera.resolve(stream); await tick();
+  assert.equal(ui.get('camera-video').srcObject, stream);
+});
+
+test('backgrounding while decoding a released hold prevents later transcription and questions', async () => {
+  const rendered = deferred(); let transcripts = 0;
+  const ui = page({ mobile: true, renderAudio: () => rendered.promise, api: { transcribe: async () => { transcripts++; return '旧录音'; } } });
+  ui.get('mic').dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true }); await tick();
+  ui.get('mic').dispatch('pointerup', { pointerId: 1 }); await tick();
+  assert.equal(ui.offlineRenders.length, 1);
+  ui.hide(); rendered.resolve({ getChannelData: () => new Float32Array(1600).fill(0.25) }); await tick();
+  assert.equal(transcripts, 0); assert.equal(ui.turns.length, 0);
+});
+
+test('camera voice keeps manually attached photos and an existing draft available', async () => {
+  const ui = page({ mobile: true, api: { transcribe: async () => '请读当前画面' } });
+  await uploadPhotos(ui, 4);
+  ui.get('type-question').click(); ui.get('question').value = '这是一段草稿';
+  ui.get('open-camera').click(); await tick();
+  ui.get('camera-video').videoWidth = 100; ui.get('camera-video').videoHeight = 100;
+  ui.get('mic').dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true }); await tick();
+  ui.get('mic').dispatch('pointerup', { pointerId: 1 }); await tick();
+  assert.equal(ui.turns.length, 0);
+  assert.equal(ui.get('question').value, '这是一段草稿\n请读当前画面');
+  assert.equal(ui.get('type-question').attributes['aria-expanded'], 'true');
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns[0].images.length, 1); assert.equal(ui.turns[0].focus_image_id, 'voice-frame');
+  assert.equal(ui.get('photos').children.length, 4);
+});
+
+test('long transcriptions and ambiguous terms without supporting evidence remain editable', async () => {
+  for (const [original, cue] of [['这台注释器可以朗读吗', /可能有词听错/], ['长'.repeat(4001), /较长.*缩短/]]) {
+    const ui = page({ mobile: true, api: { transcribe: async () => original } });
+    ui.get('mic').dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true }); await tick();
+    ui.get('mic').dispatch('pointerup', { pointerId: 1 }); await tick();
+    assert.equal(ui.turns.length, 0); assert.equal(ui.get('question').value, original);
+    assert.match(ui.get('status').textContent, cue);
+  }
 });
 
 test('idle task does not claim microphone listening or show implementation changes', async () => {

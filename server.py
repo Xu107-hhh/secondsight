@@ -59,7 +59,7 @@ RATE_LIMIT_PER_HOUR = int(os.environ.get("RATE_LIMIT_PER_HOUR", "40"))
 HOSTED_PREVIEW = os.environ.get("HOSTED_PREVIEW", "") == "1"
 HOSTED_RATE_LIMIT_PER_HOUR = int(os.environ.get("HOSTED_RATE_LIMIT_PER_HOUR", "240"))
 MAX_TOKENS_CAP = 4096  # v2同资料通用助手对照使用同等输出预算；v1适配器仍请求1024
-ASR_BODY_LIMIT = 8 * 1024 * 1024  # 前端120秒、16k单声道PCM约3.84MB，兼容JSON传输
+ASR_BODY_LIMIT = 8 * 1024 * 1024  # 单次转写请求上限，网页在需要时分段发送 WAV
 OCR_FILE_LIMIT = 8 * 1024 * 1024
 OCR_MULTIPART_OVERHEAD = 16 * 1024
 

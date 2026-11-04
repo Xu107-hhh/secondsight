@@ -5,6 +5,9 @@
   else root.TaskAPI = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
+  const MAX_ASR_BYTES = 8 * 1024 * 1024;
+  const WAV_HEADER_BYTES = 44;
+  const WAV_FRAME_BYTES = 2;
   const asciiSafeJSON = value => JSON.stringify(value).replace(/[\u0080-\uFFFF]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
   function createTaskAPI({ fetch: fetcher = globalThis.fetch.bind(globalThis), timeoutMs = 65000 } = {}) {
     async function request(url, options = {}, signal, binary = false) {
@@ -48,6 +51,13 @@
       }
     }
     const json = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: asciiSafeJSON(body) });
+    async function transcribePart(wav, signal) {
+      if (signal?.aborted) throw new DOMException('请求已停止', 'AbortError');
+      const data = await request('/asr', { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav }, signal);
+      if (signal?.aborted) throw new DOMException('请求已停止', 'AbortError');
+      if (typeof data?.text !== 'string' || !data.text.trim()) throw new Error('没有听清，请靠近麦克风重录，或直接输入文字。');
+      return data.text;
+    }
     return {
       health: ({ signal } = {}) => request('/task/health', {}, signal),
       async localOCR(dataUrl, { signal } = {}) {
@@ -70,9 +80,38 @@
         return data;
       },
       async transcribe(wav, { signal } = {}) {
-        const data = await request('/asr', { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav }, signal);
-        if (typeof data?.text !== 'string' || !data.text.trim()) throw new Error('没有听清，请靠近麦克风重录，或直接输入文字。');
-        return data.text;
+        if (wav.size <= MAX_ASR_BYTES) return transcribePart(wav, signal);
+
+        // encodeWav produces a 44-byte header followed by mono, 16 kHz PCM16 samples.
+        const header = await wav.slice(0, WAV_HEADER_BYTES).arrayBuffer();
+        const info = new DataView(header);
+        const tag = offset => String.fromCharCode(...new Uint8Array(header, offset, 4));
+        const pcmBytes = wav.size - WAV_HEADER_BYTES;
+        if (tag(0) !== 'RIFF' || tag(8) !== 'WAVE' || tag(12) !== 'fmt ' || tag(36) !== 'data'
+          || info.getUint32(16, true) !== 16 || info.getUint16(20, true) !== 1 || info.getUint16(22, true) !== 1
+          || info.getUint32(24, true) !== 16000 || info.getUint16(32, true) !== WAV_FRAME_BYTES
+          || info.getUint16(34, true) !== 16 || info.getUint32(40, true) !== pcmBytes || pcmBytes % WAV_FRAME_BYTES) {
+          throw new Error('长录音格式无法分段，请重新录音或直接输入文字。');
+        }
+        const maxFrames = Math.floor((MAX_ASR_BYTES - WAV_HEADER_BYTES) / WAV_FRAME_BYTES);
+        const frames = pcmBytes / WAV_FRAME_BYTES;
+        // Balanced parts avoid leaving a tiny tail that ASR would reject as too short.
+        const partBytes = Math.ceil(frames / Math.ceil(frames / maxFrames)) * WAV_FRAME_BYTES;
+        const transcripts = [];
+        for (let start = WAV_HEADER_BYTES; start < wav.size; start += partBytes) {
+          const samples = wav.slice(start, start + partBytes);
+          const partHeader = new DataView(header.slice(0));
+          partHeader.setUint32(4, WAV_HEADER_BYTES - 8 + samples.size, true);
+          partHeader.setUint32(40, samples.size, true);
+          const part = new Blob([partHeader.buffer, samples], { type: 'audio/wav' });
+          try {
+            transcripts.push((await transcribePart(part, signal)).trim());
+          } catch (error) {
+            if (error.name === 'AbortError') throw error;
+            throw new Error(`长录音未完整转写。${error.message}`);
+          }
+        }
+        return transcripts.join(' ');
       },
       async synthesize(text, rate, { signal } = {}) {
         const blob = await request('/tts?fmt=bin', { ...json({ text, rate }), headers: { 'Content-Type': 'application/json', Accept: 'audio/mpeg' } }, signal, true);

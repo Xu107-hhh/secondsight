@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#f7f5ed">
   <title>看见 SecondSight · 辅具信息与出行规定</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23ba390c'/%3E%3Cpath d='M7 24Q24 4 41 24Q24 44 7 24Z' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='24' cy='24' r='6' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=3-mobile">
-  <script defer src="task-api.js?v=3"></script>
+  <link rel="stylesheet" href="style.css?v=3-press">
+  <script defer src="task-api.js?v=3-press"></script>
   <script defer src="task-client.js?v=3"></script>
-  <script defer src="app.js?v=3-mobile"></script>
+  <script defer src="app.js?v=3-press"></script>
 </head>
 <body>
   <a class="skip-link" href="#composer">跳到输入区</a>
@@ -38,23 +38,25 @@
         <div class="media-tools" role="group" aria-label="提问与停止">
           <button id="mic" class="voice-button" type="button" aria-describedby="voice-help" aria-pressed="false">
             <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="11" y="3" width="10" height="17" rx="5"/><path d="M6 15v1a10 10 0 0 0 20 0v-1M16 26v4M11 30h10"/></svg>
-            <span id="mic-label">点击说话</span><span id="record-clock" class="record-clock" aria-hidden="true" hidden></span>
+            <span id="mic-label">点击说话</span>
           </button>
           <button id="upload" type="button" class="outline-button" aria-label="从相册上传照片">相册</button>
-          <button id="type-question" type="button" class="outline-button" aria-label="输入文字">文字</button>
+          <button id="type-question" type="button" class="outline-button" aria-label="输入文字" aria-controls="message-editor">文字</button>
           <button id="stop" type="button" class="outline-button" aria-label="停止录音、相机、请求或播报">停止</button>
         </div>
-        <p id="voice-help" class="help-text">请等麦克风就绪后说话，再点一次结束录音，确认文字后发送。最长录音 2 分钟（120 秒）。</p>
+        <p id="voice-help" class="help-text">点按开始和结束录音，联网转写后可修改再发送。</p>
         <p id="status" class="activity-status" role="status" aria-live="polite" aria-atomic="true">准备好了。语音、文字、照片都可以。</p>
         <form id="task-form">
-          <label for="question">输入问题或粘贴资料</label>
-          <textarea id="question" rows="3" maxlength="4000" placeholder="例如：这件辅具的参数是什么意思？" aria-describedby="input-help"></textarea>
-          <p id="input-help" class="help-text">可以直接问，也可以先添加照片；后续材料接着补充。</p>
-          <section id="voice-review" class="voice-review" aria-label="转写核对" hidden>
-            <details><summary>查看原始转写</summary><p id="voice-original"></p></details>
-            <div id="voice-suggestion" hidden><p id="voice-suggestion-text"></p><button id="apply-suggestion" type="button" class="outline-button">采用建议</button></div>
-            <button id="restore-transcript" type="button" class="quiet-button" hidden>恢复原始转写</button>
-          </section>
+          <div id="message-editor">
+            <label for="question">输入问题或粘贴资料</label>
+            <textarea id="question" rows="3" maxlength="4000" placeholder="例如：这件辅具的参数是什么意思？" aria-describedby="input-help"></textarea>
+            <p id="input-help" class="help-text">可以直接问，也可以先添加照片；后续材料接着补充。</p>
+            <section id="voice-review" class="voice-review" aria-label="转写核对" hidden>
+              <details><summary>查看原始转写</summary><p id="voice-original"></p></details>
+              <div id="voice-suggestion" hidden><p id="voice-suggestion-text"></p><button id="apply-suggestion" type="button" class="outline-button">采用建议</button></div>
+              <button id="restore-transcript" type="button" class="quiet-button" hidden>恢复原始转写</button>
+            </section>
+          </div>
           <div id="photos" class="photos" aria-label="当前任务照片"></div>
           <div class="photo-actions">
             <button id="camera" type="button" class="outline-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>拍照</button>

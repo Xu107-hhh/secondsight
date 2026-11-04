@@ -22,7 +22,10 @@ async (page) => {
     await byId('status').filter({ hasText: /照片已添加|已添加.*照片/ }).waitFor({ timeout: 10000 });
   };
   async function turn(label, input) {
-    if (input) await byId('question').fill(input);
+    if (input) {
+      if (!await byId('question').isVisible()) await byId('type-question').click();
+      await byId('question').fill(input);
+    }
     const pending = post('/task/turn');
     const start = Date.now();
     await byId('send').click();
@@ -75,12 +78,12 @@ async (page) => {
     check(readResponse.ok(), 'captured frame read failed');
 
     const turnsBeforeRecording = requestPaths.filter(path => path === '/task/turn').length;
-    await byId('mic').click();
+    await byId('mic').press('Space');
     await status.filter({ hasText: '麦克风已就绪' }).waitFor();
     await page.waitForTimeout(5900);
     const speech = post('/asr');
     const speechStarted = Date.now();
-    await byId('mic').click();
+    await byId('mic').press('Space');
     const asr = await speech;
     const asrResult = await asr.json();
     if (asr.ok()) await app.waitForFunction(() => document.querySelector('#question').value.length > 0);
