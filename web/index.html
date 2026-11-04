@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#f7f2ea">
   <title>看见 SecondSight · 辅具信息与出行规定</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23a34e34'/%3E%3Cpath d='M7 24Q24 4 41 24Q24 44 7 24Z' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='24' cy='24' r='6' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=3.2-realtime.1">
-  <link rel="stylesheet" href="desktop.css?v=3.2-desktop.1">
+  <link rel="stylesheet" href="style.css?v=3.2-composer.1">
+  <link rel="stylesheet" href="desktop.css?v=3.2-composer.1">
   <script defer src="task-api.js?v=3.1-mobile"></script>
   <script defer src="task-client.js?v=3"></script>
   <script defer src="observe.js?v=3.1-local-lite"></script>
   <script defer src="realtime.js?v=3.2-realtime.1"></script>
-  <script defer src="app.js?v=3.2-desktop.1"></script>
+  <script defer src="app.js?v=3.2-composer.1"></script>
 </head>
 <body data-scene="look">
   <svg class="icon-definitions" aria-hidden="true"><defs>
@@ -31,7 +31,7 @@
   <header class="app-header">
     <a class="brand" href="./" aria-label="看见 SecondSight 首页">
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M6 24Q24 3 42 24Q24 45 6 24Z"/><circle cx="24" cy="24" r="6"/></svg></span>
-      <span><strong>看见</strong></span>
+      <span><strong>看见</strong><span class="brand-tagline">看清信息，安心出行</span></span>
     </a>
     <div class="header-tools">
       <button id="open-settings" class="quiet-button icon-button" type="button" aria-haspopup="dialog" aria-label="阅读与语音设置"><svg aria-hidden="true"><use href="#i-settings"/></svg><span class="control-caption">设置</span></button>
@@ -48,6 +48,8 @@
       <button id="scene-aid" type="button" aria-pressed="false">买对辅具</button>
       <button id="scene-travel" type="button" aria-pressed="false">出行准备</button>
     </nav>
+    <aside id="desktop-materials" aria-label="当前资料">
+    <div class="desktop-material-heading"><h2>图片与资料</h2></div>
     <section id="aid-welcome" class="scene-welcome mobile-only" aria-labelledby="aid-welcome-title">
       <div class="scene-illustration aid-illustration" aria-hidden="true">
         <svg viewBox="0 0 260 160"><path class="illustration-shadow" d="M52 139h160"/><rect class="illustration-paper" x="67" y="15" width="112" height="126" rx="14" transform="rotate(-7 123 78)"/><rect class="illustration-paper-front" x="87" y="25" width="112" height="126" rx="14"/><path class="illustration-line" d="M109 56h43m-43 13h67M109 117h20m13 0h34"/><rect class="illustration-selected" x="105" y="82" width="76" height="22" rx="6"/><path class="illustration-check" d="m113 93 4 4 8-9"/><path class="illustration-line" d="M134 93h34"/><circle class="illustration-lens" cx="192" cy="112" r="26"/><path class="illustration-check" d="m182 111 7 7 13-15"/><path class="illustration-handle" d="m211 132 18 18"/></svg>
@@ -69,10 +71,62 @@
       <div class="travel-examples" aria-label="填写示例"><span>距离发车</span><button id="travel-hours-24" type="button">还有 24 小时</button><button id="travel-hours-4" type="button">还有 4 小时</button></div>
     </section>
     <div id="camera-home" class="camera-home" hidden></div>
+      <details id="materials-panel">
+        <summary id="materials-summary">照片与读字</summary>
+        <form id="task-form">
+          <div id="photos" class="photos" aria-label="当前任务照片"></div>
+          <p id="pending-realtime-note" class="help-text" hidden>实时提问画面已暂存。移除一张照片后，它会自动加入；发送前不会替换已有资料。</p>
+          <div class="photo-actions">
+            <button id="camera" type="button" class="outline-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>拍照</button>
+            <span id="photo-count" class="small-note">最多 4 张</span>
+          </div>
+          <input id="photo-files" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+          <section class="local-ocr" aria-labelledby="ocr-title">
+            <h3 id="ocr-title">本机读字</h3>
+            <p id="ocr-help" class="help-text">拍照或上传后，可在运行看见服务的设备上识别文字。识别原文和本地语音无需调用云端模型。</p>
+            <div id="ocr-photo-field" hidden>
+              <label for="ocr-photo">要读的照片</label>
+              <select id="ocr-photo"></select>
+            </div>
+            <div class="photo-actions">
+              <button id="read-local" class="outline-button" type="button" aria-describedby="ocr-help" disabled>本机读字</button>
+              <button id="ocr-stop" class="outline-button" type="button" hidden>停止读字</button>
+              <button id="ocr-replay" class="outline-button" type="button" hidden>重听原文</button>
+            </div>
+            <p id="ocr-status" class="local-ocr-status" role="status" aria-live="polite" aria-atomic="true"></p>
+            <div id="ocr-result" hidden>
+              <h4>照片识别原文</h4>
+              <p id="ocr-text" class="ocr-text" hidden></p>
+              <p class="help-text">识别可能有错字或漏字，请以照片为准。</p>
+            </div>
+            <button id="ocr-continue" class="quiet-button" type="button" hidden>继续问这张照片</button>
+          </section>
+          <details class="context-options"><summary>出行查询选项</summary><label class="check-row" for="reuse-aid"><input id="reuse-aid" type="checkbox"><span>出行时，使用本对话已确认的辅具信息</span></label></details>
+          <p id="cloud-help" class="help-text">发送问题时，文字和当前附带的照片会提交给云端模型。</p>
+        </form>
+      </details>
+    </aside>
     <div class="workspace">
       <section id="answer-panel" class="answer-panel" aria-labelledby="answer-title" tabindex="-1">
         <div class="section-heading"><h2 id="answer-title">回答</h2><span id="answer-indicator" class="small-note">等待你的问题</span></div>
-        <div id="answer-empty" class="answer-empty"><svg viewBox="0 0 128 100" aria-hidden="true"><path d="M15 51Q64 0 113 51Q64 102 15 51Z"/><circle cx="64" cy="51" r="18"/><path d="M53 51h22M64 40v22"/></svg><h3>先问你关心的。</h3><p>回答可以看，也可以听。<br>需要时再展开依据。</p></div>
+        <div id="answer-empty" class="answer-empty">
+          <h3>有什么想看清楚的？</h3><p>直接提问，或从一个例子开始。</p>
+          <section id="desktop-examples" aria-label="试试这些问题">
+            <div class="examples-look">
+              <button id="example-look-find" class="desktop-example" type="button"><img src="scenes/s2-sofa-remote.jpg" alt="" width="96" height="72"><span><strong>遥控器在哪？</strong><small>找物示例 · AI 生成图片</small></span></button>
+              <button id="example-look-read" class="desktop-example" type="button"><img src="examples/snow12-versions.png" alt="" width="96" height="72"><span><strong>这页说明写了什么？</strong><small>读字示例 · 厂家手册</small></span></button>
+            </div>
+            <div class="examples-aid">
+              <button id="example-aid-device" class="desktop-example" type="button"><img src="examples/snow12-device.webp" alt="" width="96" height="72"><span><strong>Snow 12 到手能朗读吗？</strong><small>厂家产品图 · 所售配置待确认</small></span></button>
+              <button id="example-aid-manual" class="desktop-example" type="button"><img src="examples/snow12-versions.png" alt="" width="96" height="72"><span><strong>不同版本有什么区别？</strong><small>厂家手册 · 看懂功能与激活</small></span></button>
+            </div>
+            <div class="examples-travel">
+              <button id="example-travel-24" class="desktop-example" type="button"><svg aria-hidden="true"><use href="#i-train"/></svg><span><strong>还有 24 小时，怎样申请？</strong><small>高铁重点旅客进站引导</small></span></button>
+              <button id="example-travel-4" class="desktop-example" type="button"><svg aria-hidden="true"><use href="#i-train"/></svg><span><strong>只剩 4 小时，还能办理吗？</strong><small>根据剩余时间核对办理渠道</small></span></button>
+            </div>
+            <p class="example-note">选择后可编辑问题，再发送。</p>
+          </section>
+        </div>
         <p id="question-echo" class="question-echo" aria-label="你刚才的问题" hidden></p>
         <section id="quick-result" class="viewfinder-only viewfinder-result" aria-label="识别结果" hidden>
           <p id="quick-source" class="quick-source"></p>
@@ -141,52 +195,26 @@
               <button id="stop" type="button" class="outline-button" aria-label="停止录音、相机、请求或播报">停止</button>
               <span id="observe-help" hidden>站定后查看物品。选中的相机画面会联网识别。</span>
             </div>
-          <p id="voice-help" class="help-text">点按开始和结束录音，联网转写后可修改再发送。</p>
-          <p id="status" class="activity-status" role="status" aria-live="polite" aria-atomic="true"></p>
-          <p class="dock-disclosure">语音和提交的画面会联网处理</p>
-        </div>
-        <form id="task-form">
           <div id="message-editor">
-            <label for="question">输入问题或粘贴资料</label>
-            <textarea id="question" rows="3" maxlength="4000" placeholder="例如：这件辅具的参数是什么意思？" aria-describedby="input-help"></textarea>
-            <p id="input-help" class="help-text">可以直接问，也可以先添加照片；后续材料接着补充。</p>
+            <button id="attachment-summary" type="button" aria-controls="materials-panel" hidden>查看已附照片</button>
+            <div class="message-input-row">
+              <button id="close-editor" type="button" aria-label="返回语音输入"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
+              <label for="question" class="input-label">消息</label>
+              <textarea id="question" form="task-form" rows="1" maxlength="4000" placeholder="请输入消息…" enterkeyhint="send"></textarea>
+              <button id="composer-mic" type="button" aria-label="开始录音" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="11" y="3" width="10" height="17" rx="5"/><path d="M6 15v1a10 10 0 0 0 20 0v-1M16 26v4M11 30h10"/></svg></button>
+              <button id="send" form="task-form" class="primary-button" type="submit" aria-label="发送消息" hidden>发送</button>
+            </div>
             <section id="voice-review" class="voice-review" aria-label="转写核对" hidden>
               <details><summary>查看原始转写</summary><p id="voice-original"></p></details>
               <div id="voice-suggestion" hidden><p id="voice-suggestion-text"></p><button id="apply-suggestion" type="button" class="outline-button">采用建议</button></div>
               <button id="restore-transcript" type="button" class="quiet-button" hidden>恢复原始转写</button>
             </section>
           </div>
-          <div id="photos" class="photos" aria-label="当前任务照片"></div>
-          <p id="pending-realtime-note" class="help-text" hidden>实时提问画面已暂存。移除一张照片后，它会自动加入；发送前不会替换已有资料。</p>
-          <div class="photo-actions">
-            <button id="camera" type="button" class="outline-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>拍照</button>
-            <span id="photo-count" class="small-note">最多 4 张</span>
-          </div>
-          <input id="photo-files" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
-          <section class="local-ocr" aria-labelledby="ocr-title">
-            <h3 id="ocr-title">本机读字</h3>
-            <p id="ocr-help" class="help-text">拍照或上传后，可在运行看见服务的设备上识别文字。识别原文和本地语音无需调用云端模型。</p>
-            <div id="ocr-photo-field" hidden>
-              <label for="ocr-photo">要读的照片</label>
-              <select id="ocr-photo"></select>
-            </div>
-            <div class="photo-actions">
-              <button id="read-local" class="outline-button" type="button" aria-describedby="ocr-help" disabled>本机读字</button>
-              <button id="ocr-stop" class="outline-button" type="button" hidden>停止读字</button>
-              <button id="ocr-replay" class="outline-button" type="button" hidden>重听原文</button>
-            </div>
-            <p id="ocr-status" class="local-ocr-status" role="status" aria-live="polite" aria-atomic="true"></p>
-            <div id="ocr-result" hidden>
-              <h4>照片识别原文</h4>
-              <p id="ocr-text" class="ocr-text" hidden></p>
-              <p class="help-text">识别可能有错字或漏字，请以照片为准。</p>
-            </div>
-            <button id="ocr-continue" class="quiet-button" type="button" hidden>继续问这张照片</button>
-          </section>
-          <details class="context-options"><summary>出行查询选项</summary><label class="check-row" for="reuse-aid"><input id="reuse-aid" type="checkbox"><span>出行时，使用本对话已确认的辅具信息</span></label></details>
-          <p id="cloud-help" class="help-text">发送问题时，文字和当前附带的照片会提交给云端模型。</p>
-          <div class="submit-row"><button id="send" class="primary-button" type="submit" aria-describedby="cloud-help">发送到云端</button></div>
-        </form>
+          <p id="voice-help" class="help-text">点按开始和结束录音，联网转写后可修改再发送。</p>
+          <p id="status" class="activity-status" role="status" aria-live="polite" aria-atomic="true"></p>
+          <p class="dock-disclosure">语音和提交的画面会联网处理</p>
+        </div>
+
         <div id="error-panel" class="error-panel" hidden><p id="error-text"></p><button id="retry" type="button" class="outline-button">重试这次请求</button></div>
         <div class="task-actions"><button id="new-task" type="button" class="quiet-button">新对话</button></div>
         <p class="help-text">对话和照片仅留在当前页面，刷新或新对话后清空。</p>
@@ -218,7 +246,7 @@
         <button id="capture" type="button" class="primary-button" disabled hidden>定格这张</button>
         <button id="read-current" type="button" class="outline-button" hidden>本机读字</button>
         <button id="ask-current" type="button" class="outline-button" hidden>问这张照片</button>
-        <button id="camera-upload" type="button" class="outline-button">改为上传照片</button>
+        <button id="camera-upload" type="button" class="outline-button">上传图片</button>
       </div>
       <p id="camera-cloud-help" class="help-text" hidden>联网读图会发送本任务中的所有照片到云端，优先读取当前所选的照片。</p>
     </section>
@@ -229,6 +257,7 @@
       <button id="more-observe" type="button" class="outline-button" aria-describedby="observe-help">自动观察 / 画面变化提醒</button>
       <button id="more-tap" type="button" class="outline-button">点按录音</button>
       <button id="more-upload" type="button" class="outline-button">从相册选图</button>
+      <button id="more-materials" type="button" class="outline-button">照片与查询选项</button>
       <button id="more-text" type="button" class="outline-button">输入文字</button>
       <button id="more-capture" type="button" class="outline-button" hidden>拍照留存</button>
       <button id="more-settings" type="button" class="outline-button">阅读与语音设置</button>

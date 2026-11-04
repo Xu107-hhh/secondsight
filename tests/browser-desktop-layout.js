@@ -62,25 +62,32 @@ async (page) => {
     }), `${id}: too small or covered`);
   };
   const desktopColumns = async scene => {
-    const leftId = scene === 'look' ? 'camera-home' : `${scene}-welcome`;
-    check(await byId(leftId).isVisible(), `${scene}: primary visual area hidden`);
-    const result = await page.evaluate(id => {
-      const left = document.getElementById(id).getBoundingClientRect();
-      const right = document.getElementById('composer').getBoundingClientRect();
-      return { width: innerWidth, height: innerHeight, left: { x: left.x, right: left.right, width: left.width },
-        composer: { x: right.x, width: right.width }, scene: document.body.dataset.scene };
-    }, leftId);
-    check(result.left.width > 200 && result.composer.width > 200 && result.composer.x >= result.left.right,
-      `${scene} at ${result.width}: visual area and composer are not separate columns`);
+    check(await byId('desktop-materials').isVisible(), `${scene}: materials area hidden`);
+    check(await byId('question').isVisible(), `${scene}: desktop input needs an extra click`);
+    const result = await page.evaluate(() => {
+      const left = document.getElementById('answer-panel').getBoundingClientRect();
+      const composer = document.getElementById('composer').getBoundingClientRect();
+      const right = document.getElementById('desktop-materials').getBoundingClientRect();
+      return { width: innerWidth, height: innerHeight, conversation: { x: left.x, right: left.right, width: left.width },
+        composer: { x: composer.x, width: composer.width }, materials: { x: right.x, width: right.width }, scene: document.body.dataset.scene };
+    });
+    check(result.conversation.width > result.materials.width && result.materials.width > 200 && result.materials.x >= result.conversation.right,
+      `${scene} at ${result.width}: conversation should be the wider left column`);
+    check(Math.abs(result.conversation.x - result.composer.x) < 1 && Math.abs(result.conversation.width - result.composer.width) < 1,
+      `${scene}: input is not aligned with its conversation`);
     measurements.push(result); await noOverflow(scene);
   };
 
   for (const [width, height] of [[1440, 900], [1280, 720], [900, 700]]) {
     await page.setViewportSize({ width, height }); await ready();
     check(!await page.evaluate(() => matchMedia('(hover: none) and (pointer: coarse)').matches), 'Use a desktop-pointer browser config for this fixture');
+    check(await page.locator('.brand').isVisible() && await page.locator('.brand-tagline').isVisible(), 'desktop identity is missing');
     for (const scene of ['look', 'aid', 'travel']) {
       await byId(`scene-${scene}`).click(); await desktopColumns(scene);
-      for (const id of ['scene-look', 'scene-aid', 'scene-travel', 'mic', 'upload', 'type-question']) await reachable(id);
+      for (const id of ['scene-look', 'scene-aid', 'scene-travel', 'composer-mic']) await reachable(id);
+      check(await byId('send').isHidden(), `${scene}: empty input should show microphone instead of send`);
+      check(await byId('question').getAttribute('placeholder') === '请输入消息…', `${scene}: inconsistent input placeholder`);
+      check(await page.locator('#desktop-examples .desktop-example:visible').count() === 2, `${scene}: examples should match the selected scene`);
       if (scene === 'aid') { await reachable('aid-start-camera'); await reachable('aid-start-upload'); }
       if (scene === 'travel') await reachable('travel-start');
     }
@@ -97,6 +104,7 @@ async (page) => {
     await byId('quick-follow-up').click();
     const draft = `请保留这张图的追问 ${width}`;
     await byId('question').fill(draft);
+    check(await byId('composer-mic').isHidden() && await byId('send').isVisible(), 'text did not replace microphone with send');
     for (const nextWidth of [390, 780, 781, width]) {
       await page.setViewportSize({ width: nextWidth, height });
       check(await byId('question').inputValue() === draft, `draft lost at ${nextWidth}px`);
@@ -113,8 +121,8 @@ async (page) => {
     await reachable('relisten');
 
     await byId('open-settings').click(); await byId('font-size').selectOption('largest'); await byId('close-settings').click();
-    await noOverflow(`largest ${width}`); await reachable('type-question');
-    await byId('type-question').click();
+    await noOverflow(`largest ${width}`); await reachable('composer-mic');
+    await byId('question').fill('大字下仍能继续提问');
     await page.evaluate(() => document.documentElement.style.setProperty('--font-scale', 2));
     await noOverflow(`200% text ${width}`); await reachable('send'); await reachable('scene-travel');
     await source.scrollIntoViewIfNeeded();
@@ -126,7 +134,7 @@ async (page) => {
 
     await ready();
     const waiting = new Promise(resolve => { waitingReceived = resolve; });
-    await byId('type-question').click(); await byId('question').fill('等待取消测试'); await byId('send').click();
+    await byId('question').fill('等待取消测试'); await byId('send').click();
     await waiting;
     await reachable('stop'); await byId('stop').click();
     releaseWaiting(); waitingReceived = null;
@@ -147,6 +155,19 @@ async (page) => {
     await byId('realtime-interrupt').click(); await byId('realtime-end').click();
     check(await byId('realtime-panel').isHidden(), 'realtime panel remained after ending');
   }
+  await page.setViewportSize({ width: 1440, height: 900 }); await ready();
+  await byId('scene-aid').click();
+  const callsBeforeExample = submissions.length;
+  await byId('example-aid-device').click();
+  await page.locator('#photos .photo-item').waitFor();
+  check((await byId('question').inputValue()).includes('Snow 12'), 'example did not populate its editable question');
+  check(submissions.length === callsBeforeExample, 'example submitted a model request without confirmation');
+  check(await byId('materials-panel').evaluate(el => el.open), 'desktop materials are collapsed after loading an example');
+  await reachable('read-local'); await reachable('send');
+  await byId('question').fill('');
+  check(await byId('composer-mic').isVisible() && await byId('send').isHidden(), 'clearing the draft did not restore the microphone');
+  check(await page.locator('#photos .photo-item').count() === 1, 'clearing text removed its attachment');
+  measurements.push({ desktop_example: 'aid-device', attachment_preserved: true, automatic_submission: false });
   check(!errors.length, errors.join('\n'));
   return { measurements, submitted_questions: submissions.map(body => body.text), errors,
     scope: 'Desktop layout and mocked task/realtime flow; not real model, physical speech or TalkBack acceptance.' };

@@ -22,6 +22,7 @@
   let cameraStream = null; let cameraGeneration = 0; let cameraPending = false;
   let recorder = null; let recorderStream = null; let recordingTurn = null; let micPending = false;
   let heldPointer = null; let heldBounds = null; let ignorePointerClick = false; let editorOpen = false;
+  let composing = false;
   let speechGeneration = 0; let speechController = null; let playingAudio = null; let audioUrl = null;
   let speechCache = null; let observationSpeech = false;
   let quickRequest = null; let quickResult = null; let quickRetry = null; let followUp = null;
@@ -134,13 +135,46 @@
         button.removeAttribute('data-active');
       }
     }
+    renderComposer();
+  }
+  function renderComposer() {
+    const hasText = Boolean($('question').value.trim());
+    document.body.classList.toggle('has-draft', hasText);
+    const activeMic = Boolean(recordingTurn || micPending || asrController);
+    const transcribing = Boolean(recordingTurn?.finished || asrController);
+    $('send').hidden = !hasText || activeMic;
+    $('composer-mic').hidden = hasText && !activeMic;
+    $('composer-mic').disabled = preparingPhotos || client.snapshot().state?.status === 'ended' || transcribing;
+    $('composer-mic').setAttribute('aria-label', transcribing ? '正在转写' : micPending ? '取消麦克风请求' : recorder?.state === 'recording' ? '结束录音' : '开始录音');
+    $('composer-mic').setAttribute('aria-pressed', String(recorder?.state === 'recording'));
+    $('composer-mic').setAttribute('aria-busy', String(micPending || transcribing));
+    const input = $('question');
+    input.style.height = 'auto';
+    if (input.scrollHeight) input.style.height = `${input.scrollHeight}px`;
+    $('attachment-summary').hidden = !photos.length;
+    $('attachment-summary').textContent = `已附 ${photos.length} 张照片`;
+  }
+  function syncInputViewport() {
+    const viewport = window.visualViewport;
+    const height = window.innerHeight || document.documentElement.clientHeight || 0;
+    const keyboard = phoneLayout.matches && editorOpen && viewport && (viewport.scale || 1) <= 1.1 && height - viewport.height > 120;
+    document.body.classList.toggle('keyboard-open', Boolean(keyboard));
+    document.documentElement.style.setProperty('--keyboard-offset', `${keyboard ? Math.max(0, height - viewport.height - viewport.offsetTop) : 0}px`);
   }
   function showEditor(open) {
     editorOpen = open;
     document.body.classList.toggle('editor-open', open);
     $('type-question').setAttribute('aria-expanded', String(open));
+    if (open && phoneLayout.matches) $('materials-panel').open = false;
+    renderComposer(); syncInputViewport();
   }
-  function focusQuestion() { showEditor(true); $('question').focus(); }
+  function focusQuestion() { showEditor(true); $('question').focus({ preventScroll: true }); }
+  function openMaterials() {
+    showEditor(false); $('question').blur?.();
+    document.body.classList.toggle('materials-open', true);
+    $('materials-panel').open = true;
+    $('materials-summary').focus(); $('materials-summary').scrollIntoView?.({ block: 'nearest' });
+  }
   function clearVoiceDraft() { voiceOriginal = ''; voicePrefix = ''; voiceFrame = null; }
   function fillList(id, values, emptyText) {
     const list = $(id); list.replaceChildren();
@@ -153,7 +187,7 @@
     document.body.classList.toggle('has-task', Boolean(state));
     $('compose-title').textContent = state ? '继续提问或补充' : '有什么想了解的？';
     $('send').disabled = busy || ended || preparingPhotos;
-    $('send').textContent = preparingPhotos ? '照片准备中…' : busy ? '正在核对…' : '发送到云端';
+    $('send').textContent = preparingPhotos ? '准备中' : busy ? '发送中' : '发送';
     $('answer-panel').setAttribute('aria-busy', String(busy));
     $('photos').setAttribute('aria-busy', String(preparingPhotos));
     const visibleError = !busy && !draftChanged ? error : '';
@@ -243,6 +277,7 @@
       tapMic.setAttribute('aria-pressed', String(!held && recording));
       tapMic.setAttribute('aria-busy', String(!held && waiting));
     }
+    renderComposer();
   }
   function resetMicUI() { setMicUI(); }
   function stopRecording() {
@@ -291,7 +326,7 @@
   function edited() {
     if (!$('question').value.trim()) clearVoiceDraft();
     draftChanged = true; cancelAll({ keepPhotos: true, keepCamera: true });
-    status(preparingPhotos ? '照片正在读取，请稍等。文字会保留。' : '输入已更新。准备好后点击发送。');
+    renderComposer();
   }
   async function send(action = 'turn', override, { preserveDraft = false, fromEditor = false, revealAnswer = false } = {}) {
     if (action === 'turn' && pendingRealtimeFrame) { status('请先移除一张资料，加入暂存的实时画面后再发送。原有资料没有被替换。', true); return; }
@@ -580,7 +615,7 @@
           const review = reviewTranscript(text, voiceEvidence());
           const overLength = $('question').value.length > 4000;
           const frameUnavailable = turn.expectedFrame && !turn.frame;
-          if (turn.mode !== 'toggle' && !review.conflict && !review.suggestion && !review.needsReview && !voicePrefix && !overLength && !frameUnavailable) {
+          if (turn.mode !== 'toggle' && turn.mode !== 'editor' && !review.conflict && !review.suggestion && !review.needsReview && !voicePrefix && !overLength && !frameUnavailable) {
             await send();
             return;
           }
@@ -794,6 +829,7 @@
   }
   function syncCameraLayout() {
     const inline = phoneLayout.matches;
+    $('materials-panel').open = !inline;
     if ($('camera-surface').parentElement !== $('camera-home')) $('camera-home').append($('camera-surface'));
     $('camera-help').setAttribute('aria-live', 'off');
     $('camera-help').textContent = sceneHints[scene];
@@ -881,11 +917,12 @@
       const replace = node('button', 'quiet-button', '替换照片'); replace.type = 'button'; replace.setAttribute('aria-label', `替换${photo.label}`);
       replace.addEventListener('click', () => { replacementId = photo.id; $('photo-files').multiple = false; $('photo-files').click(); });
       const remove = node('button', 'quiet-button', '移除'); remove.type = 'button'; remove.setAttribute('aria-label', `移除${photo.label}`);
-      remove.addEventListener('click', () => { cancelAll(); edited(); photos = photos.filter(p => p.id !== photo.id); renderPhotos(); $('upload').focus(); });
+      remove.addEventListener('click', () => { cancelAll(); edited(); photos = photos.filter(p => p.id !== photo.id); renderPhotos(); if (phoneLayout.matches && !editorOpen) $('upload').focus(); else focusQuestion(); });
       actions.append(replace, remove); item.append(img, label, input, actions); $('photos').append(item);
     }
     if (!photos.some(photo => photo.id === ocrPhotoId)) selectOcrPhoto(photos[photos.length - 1]?.id || null);
     renderOcrPhotoOptions();
+    renderComposer();
   }
   function renderOcrPhotoOptions() {
     const select = $('ocr-photo');
@@ -987,6 +1024,7 @@
     } catch (_) { reportUnavailable('暂时无法连接服务。请检查网络后重试，或联系提供此页面的人。'); }
   }
   function resetTask() {
+    document.body.classList.toggle('materials-open', false);
     pendingRealtimeFrame = null;
     cancelAll(); draftChanged = false; photos = []; photoCounter = 0; replacementId = null; clearVoiceDraft(); showEditor(false);
     followUp = null; clearVisualResult();
@@ -1007,7 +1045,7 @@
     document.body.setAttribute('data-scene', next);
     for (const key of Object.keys(sceneHints)) $(`scene-${key}`).setAttribute('aria-pressed', String(scene === key));
     $('camera').hidden = scene === 'travel'; $('camera-help').textContent = sceneHints[scene];
-    $('question').placeholder = sceneHints[scene]; $('input-help').textContent = sceneHints[scene];
+    $('question').placeholder = '请输入消息…';
     renderCamera();
     status('');
     if (phoneLayout.matches) $(`scene-${scene}`).focus({ preventScroll: true });
@@ -1029,6 +1067,37 @@
     edited(); focusQuestion();
     status('问题已填好，可以修改后发送，也可以直接说。');
   }
+  async function loadExample(text, imagePath, label) {
+    if (preparingPhotos || photos.length || client.snapshot().state || $('question').value.trim()) return;
+    chooseQuestion(text);
+    if (!imagePath) return;
+    cancelAll({ keepCamera: true });
+    const generation = photoGeneration;
+    preparingPhotos = true; render(client.snapshot()); status('正在载入示例图片…');
+    try {
+      const response = await fetch(imagePath);
+      if (!response.ok) throw new Error('示例图片暂时无法加载。问题已保留，可以自己选图或清空问题后重试。');
+      const dataUrl = await imageData(await response.blob());
+      if (generation !== photoGeneration) return;
+      addPhoto(dataUrl);
+      photos[photos.length - 1].label = label;
+      renderPhotos();
+      status('示例图片和问题已准备好。可以修改后发送。');
+    } catch (error) {
+      if (generation === photoGeneration) status(error.message || '示例图片无法读取，请选一张自己的照片。', true);
+    } finally {
+      if (generation === photoGeneration) { preparingPhotos = false; render(client.snapshot()); }
+    }
+  }
+  const examples = [
+    ['example-look-find', '请看看这张图，遥控器在哪里？用周围物品说明位置。', 'scenes/s2-sofa-remote.jpg', '找物示例（AI 生成图片）'],
+    ['example-look-read', '请读出这页说明里的文字，再用中文告诉我它主要说了什么。看不清的地方不要猜。', 'examples/snow12-versions.png', 'Snow 12 厂家手册第18页'],
+    ['example-aid-device', '我在考虑买这款 Snow 12，在家看纸质书，看累了希望听朗读。这台买来就能把文字读给我听吗？', 'examples/snow12-device.webp', 'Snow 12 厂家场景图（非店铺所选套餐）'],
+    ['example-aid-manual', '这页 Snow 12 说明中的不同版本有什么区别？朗读功能是否需要激活，还需要问卖家哪些信息？', 'examples/snow12-versions.png', 'Snow 12 厂家手册第18页'],
+    ['example-travel-24', '高铁还有 24 小时发车，我想申请重点旅客进站引导，现在怎么申请？'],
+    ['example-travel-4', '高铁只剩 4 小时发车，我想申请重点旅客进站引导，现在怎么申请？'],
+  ];
+  for (const [id, text, imagePath, label] of examples) $(id)?.addEventListener('click', () => loadExample(text, imagePath, label));
   function checkAidConfiguration() {
     if (scene !== 'aid' || preparingPhotos || client.snapshot().busy) return;
     if (cameraStream) {
@@ -1062,8 +1131,18 @@
   $('realtime-play').addEventListener('click', () => { $('realtime-play').hidden = true; realtime.resumeAudio(); });
   $('realtime-handoff').addEventListener('click', handoffRealtime);
   $('dock-more')?.addEventListener('click', () => $('more').click());
-  $('task-form').addEventListener('submit', event => { event.preventDefault(); send('turn', undefined, { fromEditor: true }); });
+  $('task-form').addEventListener('submit', event => { event.preventDefault(); if (!composing) send('turn', undefined, { fromEditor: true }); });
   $('question').addEventListener('input', edited); $('reuse-aid').addEventListener('change', edited);
+  $('question').addEventListener('compositionstart', () => { composing = true; });
+  $('question').addEventListener('compositionend', () => { composing = false; renderComposer(); });
+  $('question').addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing || composing || event.keyCode === 229) return;
+    event.preventDefault();
+    if (!$('send').hidden && !$('send').disabled) send('turn', undefined, { fromEditor: true });
+  });
+  $('close-editor').addEventListener('click', () => { showEditor(false); $('question').blur?.(); $('mic').focus({ preventScroll: true }); });
+  $('composer-mic').addEventListener('click', () => { $('question').blur?.(); toggleRecording('editor'); });
+  $('attachment-summary').addEventListener('click', openMaterials);
   $('type-question').addEventListener('click', () => { cancelAll({ keepPhotos: true, keepCamera: true }); focusQuestion(); });
   $('stop').addEventListener('click', () => { cancelAll({ keepCamera: true }); status('已停止录音、请求与朗读。当前任务仍保留。'); });
   $('stop-speech').addEventListener('click', () => { observer.mute(); stopSpeech(); status('已停止朗读，回答仍保留。'); });
@@ -1079,13 +1158,14 @@
     showDialog(dialog); dialog._returnFocus = $('more');
   });
   $('close-more').addEventListener('click', () => $('more-dialog').close());
+  $('more-materials').addEventListener('click', () => { $('more-dialog')._returnFocus = null; $('more-dialog').close(); openMaterials(); });
   for (const [action, target] of Object.entries({ observe: 'observe-toggle', tap: 'tap-mic', upload: 'upload', text: 'type-question', capture: 'capture', settings: 'open-settings', reset: 'new-task' })) {
     $(`more-${action}`).addEventListener('click', () => {
       const dialog = $('more-dialog');
       dialog._returnFocus = null;
       dialog.close();
       if (action === 'tap') ignorePointerClick = false;
-      $(action === 'tap' ? 'mic' : 'more').focus({ preventScroll: true });
+      $(action === 'tap' ? (!phoneLayout.matches || editorOpen ? 'composer-mic' : 'mic') : 'more').focus({ preventScroll: true });
       $(target).click();
     });
   }
@@ -1189,7 +1269,8 @@
   $('camera').addEventListener('click', openCamera); $('open-camera').addEventListener('click', openCamera);
   $('close-camera').addEventListener('click', () => {
     closeCamera();
-    $(scene === 'aid' ? (photos.length || client.snapshot().state ? 'upload' : 'aid-start-camera') : 'open-camera').focus();
+    if (scene === 'aid' && (photos.length || client.snapshot().state) && (!phoneLayout.matches || editorOpen)) focusQuestion();
+    else $(scene === 'aid' ? (photos.length || client.snapshot().state ? 'upload' : 'aid-start-camera') : 'open-camera').focus();
     status('相机已关闭。');
   });
   $('camera-upload').addEventListener('click', () => { closeCamera(); replacementId = null; $('photo-files').multiple = true; $('photo-files').click(); });
@@ -1247,6 +1328,9 @@
     else cancelQuick();
   });
   window.addEventListener('pagehide', cancelAll);
+  window.addEventListener('resize', syncInputViewport);
+  window.visualViewport?.addEventListener('resize', syncInputViewport);
+  window.visualViewport?.addEventListener('scroll', syncInputViewport);
   window.addEventListener('offline', () => {
     if (realtime.active) { realtime.stop(); status('网络已断开，实时互动已结束。联网后可以重新连接。', true); }
     if (observer.state === 'idle') return;

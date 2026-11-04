@@ -188,6 +188,78 @@ async function uploadPhotos(ui, count = 1) {
   for (let i = 0; i < count; i++) { ui.images[start + i].onload(); await tick(); }
 }
 
+test('inline composer swaps empty microphone for send and preserves its draft when closed', () => {
+  const ui = page({ mobile: true });
+  ui.get('type-question').click();
+  assert.equal(ui.active(), ui.get('question'));
+  assert.equal(ui.get('composer-mic').hidden, false);
+  assert.equal(ui.get('send').hidden, true);
+  const initialStatus = ui.get('status').textContent;
+  ui.get('question').value = '这款助视器能朗读吗？'; ui.get('question').dispatch('input');
+  assert.equal(ui.get('composer-mic').hidden, true);
+  assert.equal(ui.get('send').hidden, false);
+  assert.equal(ui.get('status').textContent, initialStatus, 'typing must not repeatedly announce input updates');
+  ui.get('close-editor').click();
+  assert.equal(ui.get('question').value, '这款助视器能朗读吗？');
+  ui.get('type-question').click();
+  ui.get('question').value = ' '; ui.get('question').dispatch('input');
+  assert.equal(ui.get('composer-mic').hidden, false);
+  assert.equal(ui.get('send').hidden, true);
+});
+
+test('inline composer does not submit a Chinese candidate while composition is active', async () => {
+  const ui = page({ mobile: true }); ui.get('type-question').click();
+  ui.get('question').dispatch('compositionstart');
+  ui.get('question').value = '助视器'; ui.get('question').dispatch('input');
+  ui.get('question').dispatch('keydown', { key: 'Enter', isComposing: true });
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns.length, 0);
+  ui.get('question').dispatch('compositionend');
+  ui.get('question').dispatch('keydown', { key: 'Enter', shiftKey: true }); await tick();
+  assert.equal(ui.turns.length, 0);
+  ui.get('question').dispatch('keydown', { key: 'Enter' }); await tick();
+  assert.equal(ui.turns.length, 1); assert.equal(ui.turns[0].text, '助视器');
+});
+
+test('inline microphone transcribes into the editor and waits for explicit send', async () => {
+  const ui = page({ mobile: true, api: { transcribe: async () => '我想了解这款助视器' } });
+  ui.get('type-question').click(); ui.get('composer-mic').click(); await tick();
+  assert.equal(ui.recorder().state, 'recording');
+  assert.equal(ui.get('composer-mic').attributes['aria-label'], '结束录音');
+  ui.get('composer-mic').click(); await tick();
+  assert.equal(ui.turns.length, 0);
+  assert.equal(ui.get('question').value, '我想了解这款助视器');
+  assert.equal(ui.get('send').hidden, false); assert.equal(ui.get('composer-mic').hidden, true);
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns[0].text, '我想了解这款助视器');
+});
+
+test('attachments are available on demand without losing the inline draft', async () => {
+  const ui = page({ mobile: true }); await uploadPhotos(ui);
+  ui.get('question').value = '这台的型号是什么？'; ui.get('type-question').click();
+  assert.equal(ui.get('materials-panel').open, false);
+  assert.equal(ui.get('attachment-summary').hidden, false);
+  ui.get('attachment-summary').click();
+  assert.equal(ui.get('materials-panel').open, true);
+  assert.equal(ui.active(), ui.get('materials-summary'));
+  ui.get('type-question').click();
+  assert.equal(ui.get('materials-panel').open, false);
+  assert.equal(ui.get('question').value, '这台的型号是什么？');
+  assert.equal(ui.get('photos').children.length, 1);
+});
+
+test('closing the aid camera returns focus to the visible inline input', async () => {
+  for (const mobile of [false, true]) {
+    const ui = page({ mobile }); ui.get('scene-aid').click();
+    await uploadPhotos(ui);
+    ui.get('type-question').click();
+    ui.get('open-camera').click(); await tick();
+    ui.get('close-camera').click();
+    assert.equal(ui.active(), ui.get('question'));
+    assert.equal(ui.get('photos').children.length, 1);
+  }
+});
+
 test('mobile More opens secondary actions and returns focus when closed', () => {
   const ui = page({ mobile: true });
   const more = ui.get('more');
@@ -319,7 +391,7 @@ test('full stop blocks a pending OCR response and removing the current image cle
   assert.equal(ui.get('ocr-photo').value, 'photo-1');
   assert.equal(ui.get('ocr-text').textContent, '');
   assert.equal(ui.get('ocr-continue').hidden, true);
-  assert.equal(ui.active(), ui.get('upload'));
+  assert.equal(ui.active(), ui.get('question'));
 });
 
 test('a replacement clears the old OCR text, and no text and failure give separate recovery cues', async () => {
@@ -797,7 +869,7 @@ test('switching specialties confirms before resetting material and closes the ca
   assert.equal(confirms, 2); assert.equal(stops, 1);
   assert.equal(ui.get('scene-travel').attributes['aria-pressed'], 'true');
   assert.equal(ui.get('photos').children.length, 0);
-  assert.match(ui.get('input-help').textContent, /高铁.*24 小时.*重点旅客/);
+  assert.equal(ui.get('question').placeholder, '请输入消息…');
   ui.get('question').value = '高铁还有4小时出发'; ui.get('task-form').dispatch('submit'); await tick();
   assert.equal(ui.turns[0].state, null); assert.equal(ui.turns[0].images.length, 0);
   assert.equal(ui.turns[0].text, '高铁还有4小时出发');
