@@ -2,30 +2,31 @@
    Open the release origin first. Use the V3 camera and microphone fixtures when
    automating media. This uses real service endpoints and reports first results. */
 async (page) => {
-  const origin = new URL(page.url()).origin;
-  const results = { origin, environment: '390px Chromium emulation with media fixtures', steps: [], errors: [] };
+  const entry = page.url();
+  const results = { entry, environment: '390px Chromium emulation with media fixtures', steps: [], errors: [], platform_errors: [] };
+  let app = page.mainFrame();
   const check = (condition, message) => { if (!condition) results.errors.push(message); };
-  const byId = id => page.locator(`#${id}`);
-  const status = byId('status');
-  const q = byId('question');
-  const video = byId('camera-video');
+  const byId = id => app.locator(`#${id}`);
   const post = path => page.waitForResponse(response => response.request().method() === 'POST'
     && new URL(response.url()).pathname === path, { timeout: 75000 });
   const requestPaths = [];
   page.on('request', request => {
     if (request.method() === 'POST') requestPaths.push(new URL(request.url()).pathname);
   });
-  page.on('pageerror', error => results.errors.push(error.message));
+  page.on('pageerror', error => {
+    const errors = error.stack?.includes('https://g.alicdn.com/sail-web/maas/') ? results.platform_errors : results.errors;
+    errors.push(error.message);
+  });
   const upload = async files => {
     await byId('photo-files').setInputFiles(files.map(file => `docs/validation-pack/assets/${file}`));
-    await status.filter({ hasText: /照片已添加|已添加.*照片/ }).waitFor({ timeout: 10000 });
+    await byId('status').filter({ hasText: /照片已添加|已添加.*照片/ }).waitFor({ timeout: 10000 });
   };
   async function turn(label, input) {
-    if (input) await q.fill(input);
+    if (input) await byId('question').fill(input);
     const pending = post('/task/turn');
     const start = Date.now();
     await byId('send').click();
-    const feedback = await status.innerText();
+    const feedback = await byId('status').innerText();
     const feedbackMs = Date.now() - start;
     const response = await pending;
     const data = await response.json();
@@ -42,14 +43,22 @@ async (page) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(() => localStorage.setItem('secondsight_v2_preferences',
       JSON.stringify({ autoSpeak: false, font: 'normal', rate: 1 })));
-    const health = await (await page.request.get(`${origin}/task/health`)).json();
+    await page.goto(entry);
+    if (new URL(page.url()).hostname.endsWith('modelscope.cn')) {
+      await page.frameLocator('iframe[src*=".ms.show"]').first().locator('#camera-home').waitFor({ timeout: 30000 });
+      app = page.frames().find(frame => new URL(frame.url()).hostname.endsWith('.ms.show'));
+    }
+    const health = await app.evaluate(async () => (await fetch('/task/health')).json());
+    results.origin = new URL(app.url()).origin;
     results.health = { model: health.model, local_ocr: health.local_ocr };
-    await page.goto(origin);
+    const status = byId('status');
+    const q = byId('question');
+    const video = byId('camera-video');
     check(await byId('camera-home').isVisible(), 'mobile camera home missing');
-    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'mobile layout overflows');
+    check(await app.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'mobile layout overflows');
     check(await video.evaluate(el => !el.srcObject), 'camera started without user action');
     await byId('open-camera').click();
-    await page.waitForFunction(() => document.querySelector('#camera-video').videoWidth > 0);
+    await app.waitForFunction(() => document.querySelector('#camera-video').videoWidth > 0);
     const started = Date.now();
     await byId('capture').click();
     await byId('camera-still').waitFor({ state: 'visible' });
@@ -74,7 +83,7 @@ async (page) => {
     await byId('mic').click();
     const asr = await speech;
     const asrResult = await asr.json();
-    if (asr.ok()) await page.waitForFunction(() => document.querySelector('#question').value.length > 0);
+    if (asr.ok()) await app.waitForFunction(() => document.querySelector('#question').value.length > 0);
     results.steps.push({ label: '合成音频转写', http: asr.status(), elapsed_ms: Date.now() - speechStarted,
       transcript: await q.inputValue(), detail: asrResult.detail, retries: 0 });
     check(asr.ok(), `ASR HTTP ${asr.status()}`);
