@@ -1,0 +1,75 @@
+{
+  "release": {
+    "version": "3.2.0-rc.3",
+    "source_commit": "b576a343f7b01b6cf3ca00e6966002983c55eb23",
+    "previous_deployment_commit": "883037af9f76b7f0a703f3546d65316dfcfa9ad4",
+    "candidate": "XuYi137/secondsight-v31-mobile"
+  },
+  "records": [
+    {
+      "question": "这台 Snow 12 买来就能朗读吗？",
+      "status": 200,
+      "ms": 4798,
+      "answer": "目前不能确认这台 Snow 12 所选版本。请补拍已选套餐或订单选项，让型号与版本同框。朗读激活状态仍需确认。该系列有朗读和无朗读版本，升级需问经销商。问卖家：我选的 Snow 12 到手能直接朗读吗？需另购激活或升级吗？请演示。",
+      "evidence": [
+        {
+          "source_id": "aid-zoomax-snow12-ocr-version",
+          "quote": "手册第18页说明：若购买的是不含OCR和文字转语音功能的Snow 12版本，希望升级为OCR版本，应联系经销商或Zoomax。第21页说明：不含文字转语音功能的版本有30次免费试用机会，希望升级时联系Zoomax经销商。",
+          "title": "Zoomax Snow 12 User Guide V1.5 — OCR与文字转语音版本说明",
+          "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+          "location": "User Guide V1.5 印刷第18页 Activate OCR and Text-to-speech Function、印刷第21页 OCR and Text-to-speech Function；英文官方手册中文转述（PDF物理第22、25页）",
+          "verified_on": "2026-11-01"
+        }
+      ],
+      "meta": {
+        "model": "qwen3.8-flash",
+        "latency_ms": 4277,
+        "llm_calls": 1
+      }
+    },
+    {
+      "question": "我有高铁票，还有24小时发车，怎么申请进站引导？",
+      "status": 200,
+      "ms": 323,
+      "answer": "现在可通过铁路12306线上申请重点旅客服务。填写有效车票信息、实际乘车站、服务需求及相关证明材料。办理时限见12306《重点旅客预约服务说明》第4条。能否受理以铁路核验为准。",
+      "evidence": [
+        {
+          "source_id": "rail-12306-appointment-time",
+          "quote": "特殊重点旅客预约须在乘车前6小时线上提交申请\n不足6小时的应到乘车站现场提出申请，办理时限应不晚于乘车站列车开车前60分钟。",
+          "title": "重点旅客预约服务说明 — 中国铁路12306",
+          "url": "https://kyfw.12306.cn/otn/view/icentre_qxyyInfo.html",
+          "location": "当前可见说明第4条；原文节选（省去填写材料段，换行分隔；页面未标版本）",
+          "verified_on": "2026-11-04"
+        }
+      ],
+      "meta": {
+        "model": "qwen3.8-flash",
+        "latency_ms": 1,
+        "llm_calls": 0
+      }
+    },
+    {
+      "question": "改为只剩4小时，现在怎么申请？",
+      "status": 200,
+      "ms": 509,
+      "answer": "现在到实际乘车站现场提出申请。请在开车前60分钟办理截止前提出进站引导需求。办理时限见12306《重点旅客预约服务说明》第4条。能否受理以铁路核验为准。",
+      "evidence": [
+        {
+          "source_id": "rail-12306-appointment-time",
+          "quote": "特殊重点旅客预约须在乘车前6小时线上提交申请\n不足6小时的应到乘车站现场提出申请，办理时限应不晚于乘车站列车开车前60分钟。",
+          "title": "重点旅客预约服务说明 — 中国铁路12306",
+          "url": "https://kyfw.12306.cn/otn/view/icentre_qxyyInfo.html",
+          "location": "当前可见说明第4条；原文节选（省去填写材料段，换行分隔；页面未标版本）",
+          "verified_on": "2026-11-04"
+        }
+      ],
+      "meta": {
+        "model": "qwen3.8-flash",
+        "latency_ms": 1,
+        "llm_calls": 0
+      }
+    }
+  ],
+  "errors": [],
+  "environment": "Hosted HTTPS in synthetic mobile Chromium; not a phone acceptance test"
+}

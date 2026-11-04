@@ -26,7 +26,7 @@ license: Apache License 2.0
 
 手机打开先进入取景页，可以「帮我看」「买对辅具」或「出行准备」。语音、相册和文字可直接操作。本轮分支为 `feat/secondsight-v3.2-finals`，版本为 `3.2.0-rc.3`；四人分工、赛前一天与现场48小时安排、当前验证和待验收项统一见 [V3.2 决赛交接](docs/v3.2-finals.md)。指定 Intel 电脑的安装步骤见 [V3 赛前交接](docs/v3-prep.md)。
 
-源码版本与魔搭部署版本独立记录。[候选体验空间](https://www.modelscope.cn/studios/XuYi137/secondsight-v31-mobile?mode=full)目前仍是此前候选部署，不能据此认定已运行 V3.2；本轮尚未更新线上。[V3 原体验链接](https://www.modelscope.cn/studios/XuYi137/secondsight-v3-mobile?mode=full)保持不变。
+源码版本与魔搭部署版本独立记录。[候选体验空间](https://www.modelscope.cn/studios/XuYi137/secondsight-v31-mobile?mode=full)已运行 `v3.2.0-rc.3`（源码 `b576a34`），从分享入口完成实时及专项复核。具体边界见 [验证与发布记录](docs/v3.2-verification.md)。[V3 原体验链接](https://www.modelscope.cn/studios/XuYi137/secondsight-v3-mobile?mode=full)保持不变。
 
 ## 怎样使用
 

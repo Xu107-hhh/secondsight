@@ -1,9 +1,12 @@
 /* Actual shared HTTPS entry: one photo question + rail condition update. */
 async page => {
   const records = [], errors = [];
-  page.on('dialog', dialog => dialog.accept());
   page.on('pageerror', error => { if (!error.stack?.includes('g.alicdn.com')) errors.push(error.message); });
-  await page.addInitScript(() => localStorage.setItem('secondsight_v2_preferences', JSON.stringify({autoSpeak:false,font:'normal',rate:1})));
+  // Native confirm focus is covered separately; this fixture follows the accept path.
+  await page.addInitScript(() => {
+    window.confirm = () => true;
+    localStorage.setItem('secondsight_v2_preferences', JSON.stringify({autoSpeak:false,font:'normal',rate:1}));
+  });
   await page.reload();
   await page.frameLocator('iframe[src*=".ms.show"]').first().locator('#realtime-toggle').waitFor({timeout:45000});
   const app = page.frames().find(frame => new URL(frame.url()).hostname.endsWith('.ms.show'));

@@ -1,0 +1,10 @@
+{
+  "version": "3.2.0-rc.3",
+  "source_commit": "b576a343f7b01b6cf3ca00e6966002983c55eb23",
+  "previous_deployment_commit": "883037af9f76b7f0a703f3546d65316dfcfa9ad4",
+  "candidate": "XuYi137/secondsight-v31-mobile",
+  "deployment_commit": "18d34275cf222e33d33a4683178e24fd0b99e2dd",
+  "deployment_status_at_request": "Building",
+  "verified_runtime_status": "Running",
+  "verified_at": "2026-11-05T00:21:23.627140+08:00"
+}

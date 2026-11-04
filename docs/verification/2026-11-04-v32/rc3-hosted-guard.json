@@ -1,0 +1,81 @@
+{
+  "environment": "Chromium synthetic media, real upstream WebRTC",
+  "events": [],
+  "failures": [],
+  "probe": {
+    "events": [
+      {
+        "type": "session.created",
+        "time": 2646.1000000089407
+      },
+      {
+        "type": "session.updated",
+        "time": 2773.2000000029802
+      },
+      {
+        "type": "input_audio_buffer.speech_started",
+        "time": 3150
+      },
+      {
+        "type": "conversation.item.created",
+        "time": 3433.4000000059605
+      },
+      {
+        "type": "conversation.item.input_audio_transcription.delta",
+        "time": 3433.5
+      },
+      {
+        "type": "conversation.item.input_audio_transcription.delta",
+        "time": 3436.9000000059605
+      },
+      {
+        "type": "conversation.item.input_audio_transcription.delta",
+        "time": 3444.6000000089407
+      },
+      {
+        "type": "conversation.item.input_audio_transcription.delta",
+        "time": 3814.2000000029802
+      },
+      {
+        "type": "conversation.item.input_audio_transcription.delta",
+        "time": 3816.7000000029802
+      },
+      {
+        "type": "input_audio_buffer.speech_stopped",
+        "time": 4769.9000000059605
+      },
+      {
+        "type": "input_audio_buffer.committed",
+        "time": 4783.5
+      },
+      {
+        "type": "conversation.item.input_audio_transcription.delta",
+        "time": 4912.100000008941
+      },
+      {
+        "type": "conversation.item.input_audio_transcription.delta",
+        "time": 4920.5
+      },
+      {
+        "type": "conversation.item.input_audio_transcription.completed",
+        "time": 4925.600000008941,
+        "text": "寸和机身重量。"
+      }
+    ],
+    "errors": [],
+    "audio": []
+  },
+  "ui": {
+    "state": "",
+    "status": "这涉及精确参数或使用规定，先核对依据。问题和刚才的画面已带入核对，已有资料仍保留。确认文字后发送。",
+    "answer": "",
+    "user": "你：寸和机身重量。",
+    "draft": "寸和机身重量。\n请核对资料和官方依据，不确定处列出待确认事项。",
+    "photoCount": 1
+  },
+  "ended": {
+    "panelHidden": true,
+    "latePlaying": 0,
+    "cameraLive": true
+  }
+}
