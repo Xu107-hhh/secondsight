@@ -680,6 +680,32 @@ test('switching specialties confirms before resetting material and closes the ca
   assert.equal(ui.turns[0].text, '高铁还有4小时出发');
 });
 
+test('travel time shortcut prepares an editable question without submitting or inventing a ticket', async () => {
+  const ui = page({ mobile: true });
+  ui.get('scene-travel').click();
+  ui.get('travel-hours-24').click();
+  assert.match(ui.get('question').value, /24.*小时.*进站引导/);
+  assert.doesNotMatch(ui.get('question').value, /已.{0,2}(票|购)|低视力/);
+  assert.equal(ui.turns.length, 0);
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.get('question-echo').textContent, ui.turns[0].text);
+});
+
+test('aid configuration shortcut uses selected materials and preserves an unsent draft', async () => {
+  const ui = page({ mobile: true });
+  ui.get('scene-aid').click();
+  ui.get('aid-check-config').click();
+  assert.equal(ui.turns.length, 0);
+  await uploadPhotos(ui, 2);
+  ui.get('question').value = '我还想问续航';
+  ui.get('aid-check-config').click(); await tick();
+  assert.equal(ui.turns.length, 1);
+  assert.equal(ui.turns[0].images.length, 2);
+  assert.equal(ui.turns[0].focus_image_id, 'photo-2');
+  assert.match(ui.turns[0].text, /已选套餐/);
+  assert.equal(ui.get('question').value, '我还想问续航');
+});
+
 test('cloud-only read uses the selected image and preserves an unsent question', async () => {
   const ui = page({ mobile: true, api: { health: async () => ({ ok: true, local_ocr: false }) } }); await tick();
   await uploadPhotos(ui);

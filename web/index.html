@@ -3,24 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f7f5ed">
+  <meta name="theme-color" content="#f3f2f8">
   <title>看见 SecondSight · 辅具信息与出行规定</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23ba390c'/%3E%3Cpath d='M7 24Q24 4 41 24Q24 44 7 24Z' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='24' cy='24' r='6' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=3.1-local-lite">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%236554e8'/%3E%3Cpath d='M7 24Q24 4 41 24Q24 44 7 24Z' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='24' cy='24' r='6' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css?v=3.1-unified">
   <script defer src="task-api.js?v=3.1-mobile"></script>
   <script defer src="task-client.js?v=3"></script>
   <script defer src="observe.js?v=3.1-local-lite"></script>
   <script defer src="app.js?v=3.1-local-lite"></script>
 </head>
 <body data-scene="look">
+  <svg class="icon-definitions" aria-hidden="true"><defs>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 7h5l2-3h4l2 3h5v13H3Z"/><circle cx="12" cy="13" r="4"/></symbol>
+    <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.5"/><path d="m3 16 5-5 4 4 3-3 6 6"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 15h10"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="m9 3-.7 2.1-2.2.6L4 5l-2 3 1.6 1.7v2.6L2 14l2 3 2.1-.7 2.2.6L9 19h4l.7-2.1 2.2-.6 2.1.7 2-3-1.6-1.7V9.7L20 8l-2-3-2.1.7-2.2-.6L13 3Z"/><circle cx="11" cy="11" r="3"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
+    <symbol id="i-train" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="17" rx="5"/><path d="M5 10h14M12 2v8M8 19l-2 3m10-3 2 3"/><path d="M8 15h.01M16 15h.01"/></symbol>
+    <symbol id="i-document" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7Z"/><path d="M14 2v5h5M8 12h8M8 16h5"/></symbol>
+  </defs></svg>
   <a class="skip-link" href="#composer">跳到输入区</a>
   <a class="skip-link second-skip" href="#answer-panel">跳到最新回答</a>
   <header class="app-header">
     <a class="brand" href="./" aria-label="看见 SecondSight 首页">
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M6 24Q24 3 42 24Q24 45 6 24Z"/><circle cx="24" cy="24" r="6"/></svg></span>
-      <span><strong>看见</strong><span class="brand-en">SecondSight</span></span>
+      <span><strong>看见</strong><span class="brand-en">你的随身 AI 助手</span></span>
     </a>
-    <button id="open-settings" class="quiet-button" type="button" aria-haspopup="dialog">阅读与语音设置</button>
+    <div class="header-tools">
+      <button id="open-settings" class="quiet-button icon-button" type="button" aria-haspopup="dialog" aria-label="阅读与语音设置"><svg aria-hidden="true"><use href="#i-settings"/></svg><span class="control-caption">设置</span></button>
+      <button id="more" type="button" class="quiet-button icon-button mobile-only" aria-label="更多操作" aria-haspopup="dialog" aria-controls="more-dialog" aria-expanded="false"><svg aria-hidden="true"><use href="#i-more"/></svg><span class="control-caption">更多</span></button>
+    </div>
   </header>
   <main id="main">
     <section class="intro" aria-labelledby="welcome-title">
@@ -32,11 +46,32 @@
       <button id="scene-aid" type="button" aria-pressed="false">买对辅具</button>
       <button id="scene-travel" type="button" aria-pressed="false">出行准备</button>
     </nav>
+    <section id="aid-welcome" class="scene-welcome mobile-only" aria-labelledby="aid-welcome-title">
+      <div class="scene-illustration aid-illustration" aria-hidden="true">
+        <svg viewBox="0 0 260 160"><path class="illustration-shadow" d="M52 139h160"/><rect class="illustration-paper" x="67" y="15" width="112" height="126" rx="14" transform="rotate(-7 123 78)"/><rect class="illustration-paper-front" x="87" y="25" width="112" height="126" rx="14"/><path class="illustration-line" d="M109 56h43m-43 13h67M109 117h20m13 0h34"/><rect class="illustration-selected" x="105" y="82" width="76" height="22" rx="6"/><path class="illustration-check" d="m113 93 4 4 8-9"/><path class="illustration-line" d="M134 93h34"/><circle class="illustration-lens" cx="192" cy="112" r="26"/><path class="illustration-check" d="m182 111 7 7 13-15"/><path class="illustration-handle" d="m211 132 18 18"/></svg>
+      </div>
+      <p class="scene-eyebrow">买对辅具</p>
+      <h2 id="aid-welcome-title">看懂配置，再决定</h2>
+      <p class="scene-description">拍下商品页或包装，帮你核对<br>型号、所选套餐和待确认的信息。</p>
+      <div class="welcome-actions"><button id="aid-start-camera" type="button" class="primary-button"><svg aria-hidden="true"><use href="#i-camera"/></svg>拍商品</button><button id="aid-start-upload" type="button" class="outline-button"><svg aria-hidden="true"><use href="#i-photo"/></svg>选图片</button></div>
+      <p class="welcome-example">也可以直接问「这款到手就能朗读吗？」</p>
+    </section>
+    <section id="travel-welcome" class="scene-welcome mobile-only" aria-labelledby="travel-welcome-title">
+      <div class="scene-illustration travel-illustration" aria-hidden="true">
+        <svg viewBox="0 0 260 160"><path class="illustration-route" d="M45 116V76q0-12 12-12h33m80 0h29q14 0 14 14v33"/><circle class="illustration-stop" cx="45" cy="119" r="7"/><circle class="illustration-stop" cx="213" cy="119" r="7"/><rect class="illustration-paper-front" x="87" y="15" width="86" height="118" rx="23"/><path class="illustration-line" d="M87 79h86m-43-64v64"/><path class="illustration-selected" d="M99 32h62v35H99Z"/><path class="illustration-line" d="M130 32v35M108 104h.01M152 104h.01M106 134l-13 18m61-18 13 18M103 144h54"/></svg>
+      </div>
+      <p class="scene-eyebrow">出行准备</p>
+      <h2 id="travel-welcome-title">出发前，心里有底</h2>
+      <p class="scene-description">说出你的行程和需要的帮助，<br>查清办理方式与申请时限。</p>
+      <button id="travel-start" type="button" class="travel-entry"><span class="entry-icon"><svg aria-hidden="true"><use href="#i-train"/></svg></span><span><strong>高铁进站引导</strong><small>查询重点旅客服务</small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      <div class="travel-examples" aria-label="填写示例"><span>距离发车</span><button id="travel-hours-24" type="button">还有 24 小时</button><button id="travel-hours-4" type="button">还有 4 小时</button></div>
+    </section>
     <div id="camera-home" class="camera-home" hidden></div>
     <div class="workspace">
       <section id="answer-panel" class="answer-panel" aria-labelledby="answer-title" tabindex="-1">
         <div class="section-heading"><h2 id="answer-title">回答</h2><span id="answer-indicator" class="small-note">等待你的问题</span></div>
         <div id="answer-empty" class="answer-empty"><svg viewBox="0 0 128 100" aria-hidden="true"><path d="M15 51Q64 0 113 51Q64 102 15 51Z"/><circle cx="64" cy="51" r="18"/><path d="M53 51h22M64 40v22"/></svg><h3>先问你关心的。</h3><p>回答可以看，也可以听。<br>需要时再展开依据。</p></div>
+        <p id="question-echo" class="question-echo" aria-label="你刚才的问题" hidden></p>
         <section id="quick-result" class="viewfinder-only viewfinder-result" aria-label="识别结果" hidden>
           <p id="quick-source" class="quick-source"></p>
           <p id="quick-result-text" class="quick-result-text"></p>
@@ -64,16 +99,24 @@
           <div class="viewfinder-only quick-tools" role="group" aria-label="相机快捷操作">
             <button id="quick-describe" type="button" class="outline-button">看一眼</button>
             <button id="quick-read" type="button" class="outline-button">读文字</button>
+            <button id="look-observe" type="button" class="outline-button" aria-pressed="false">持续观察</button>
+          </div>
+          <div class="specialty-tools aid-tools mobile-only" role="group" aria-label="辅具快捷操作">
+            <button id="aid-check-config" type="button">查配置</button><button id="aid-compare" type="button">比参数</button><button id="aid-add-photo" type="button">补图片</button>
+          </div>
+          <div class="specialty-tools travel-tools mobile-only" role="group" aria-label="出行快捷操作">
+            <button id="travel-apply-window" type="button">申请时限</button><button id="travel-follow-up" type="button">补充行程</button>
           </div>
           <div class="media-tools" role="group" aria-label="提问与停止">
-            <button id="upload" type="button" class="outline-button" aria-label="从相册上传照片">相册</button>
+            <button id="upload" type="button" class="outline-button" aria-label="从相册上传照片"><svg aria-hidden="true"><use href="#i-photo"/></svg><span class="control-caption">相册</span></button>
             <button id="mic" class="voice-button" type="button" aria-describedby="voice-help" aria-pressed="false">
               <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="11" y="3" width="10" height="17" rx="5"/><path d="M6 15v1a10 10 0 0 0 20 0v-1M16 26v4M11 30h10"/></svg>
               <span id="mic-label">点击说话</span>
             </button>
-            <button id="more" type="button" class="outline-button viewfinder-only" aria-haspopup="dialog" aria-controls="more-dialog" aria-expanded="false">更多</button>
-            <button id="type-question" type="button" class="outline-button" aria-label="输入文字" aria-controls="message-editor">文字</button>
+            <button id="type-question" type="button" class="outline-button" aria-label="输入文字" aria-controls="message-editor"><svg aria-hidden="true"><use href="#i-keyboard"/></svg><span class="control-caption">文字</span></button>
             <button id="tap-mic" type="button" class="outline-button" aria-describedby="voice-help" aria-pressed="false">点按录音</button>
+
+          </div>
             <div class="look-activity">
               <button id="observe-toggle" type="button" class="outline-button viewfinder-only" aria-describedby="observe-help" aria-pressed="false">持续观察</button>
               <button id="observe-stop" type="button" class="outline-button viewfinder-only" hidden>停止观察</button>
@@ -81,7 +124,6 @@
               <button id="stop" type="button" class="outline-button" aria-label="停止录音、相机、请求或播报">停止</button>
               <span id="observe-help" hidden>站定后查看物品。选中的相机画面会联网识别。</span>
             </div>
-          </div>
           <p id="voice-help" class="help-text">点按开始和结束录音，联网转写后可修改再发送。</p>
           <p id="status" class="activity-status" role="status" aria-live="polite" aria-atomic="true">准备好了。语音、文字、照片都可以。</p>
           <p class="dock-disclosure">语音和提交的画面会联网处理</p>
@@ -147,6 +189,10 @@
       <div class="camera-stage">
         <video id="camera-video" autoplay playsinline muted aria-label="相机预览" hidden></video>
         <img id="camera-still" alt="" hidden>
+        <div class="mobile-welcome mobile-only">
+          <div class="viewfinder-mark" aria-hidden="true"><svg viewBox="0 0 150 130"><path class="viewfinder-corners" d="M34 8H15a7 7 0 0 0-7 7v20m108-27h19a7 7 0 0 1 7 7v20M8 95v20a7 7 0 0 0 7 7h19m108-27v20a7 7 0 0 1-7 7h-19"/><path d="M34 65s15-24 41-24 41 24 41 24-15 24-41 24-41-24-41-24Z"/><circle cx="75" cy="65" r="11"/></svg></div>
+          <h2>想看什么，开口问我</h2><p>对准物品、包装或文字<br>我来帮你看清楚</p>
+        </div>
         <button id="open-camera" class="primary-button" type="button" aria-describedby="camera-help">开启相机</button>
       </div>
       <p id="camera-help" role="status" aria-atomic="true">开启后对准物品或文字。</p>
