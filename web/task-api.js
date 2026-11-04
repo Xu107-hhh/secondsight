@@ -17,6 +17,11 @@
       try {
         const res = await fetcher(url, { ...options, signal: controller.signal });
         if (!res.ok) {
+          if (url === '/local-ocr') {
+            if ([400, 413, 415, 422].includes(res.status)) throw new Error('本机识别无法读取这张照片，请重拍或换一张再试。');
+            if (res.status === 429) throw new Error('本机读字正忙或已达次数上限，请稍后重试。');
+            throw new Error('本机识别暂时不可用，请稍后重试。');
+          }
           if (url === '/asr' && [400, 422].includes(res.status)) {
             throw new Error('录音没有有效声音或无法读取。请等“正在录音”后说话，再重新录音；当前对话仍保留。');
           }
@@ -45,6 +50,18 @@
     const json = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: asciiSafeJSON(body) });
     return {
       health: ({ signal } = {}) => request('/task/health', {}, signal),
+      async localOCR(dataUrl, { signal } = {}) {
+        const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+        if (!match) throw new Error('无法读取照片，请重拍或换一张再试。');
+        const bytes = Uint8Array.from(atob(match[2]), char => char.charCodeAt(0));
+        const body = new FormData();
+        body.append('image', new Blob([bytes], { type: match[1] }), `photo.${match[1].split('/')[1]}`);
+        const data = await request('/local-ocr', { method: 'POST', body }, signal);
+        if (typeof data?.text !== 'string' || !['ok', 'no_text'].includes(data.status) || Boolean(data.text.trim()) !== (data.status === 'ok')) {
+          throw new Error('识别结果无法读取，请重试。');
+        }
+        return data;
+      },
       async turn(body, { signal } = {}) {
         const data = await request('/task/turn', json(body), signal);
         if (!data || !data.state || typeof data.state !== 'object' || Array.isArray(data.state) || typeof data.answer !== 'string' || typeof data.speech !== 'string' || ['evidence', 'missing', 'next_steps', 'changes', 'warnings'].some(key => !Array.isArray(data[key]))) {

@@ -1,4 +1,4 @@
-/* 看见 v2: one task, one memory-only context, voice and text share the same turn. */
+/* 看见 v3: read a photo locally, then ask about the same material. */
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -9,6 +9,8 @@
   let prefs = loadPreferences(storage);
   let photos = []; let photoCounter = 0; let replacementId = null;
   let photoGeneration = 0; let preparingPhotos = false; let draftChanged = false;
+  let ocrPhotoId = null; let ocrController = null; let ocrText = ''; let ocrSpeaking = false;
+  let followUpPhotoId = null;
   let cameraStream = null; let cameraGeneration = 0;
   let recorder = null; let recorderStream = null; let recordTimer = null; let clockTimer = null; let micPending = false;
   const MAX_RECORDING_SECONDS = 120;
@@ -39,7 +41,7 @@
     document.body.classList.toggle('has-task', Boolean(state));
     $('compose-title').textContent = state ? '继续提问或补充' : '有什么想了解的？';
     $('send').disabled = busy || ended || preparingPhotos;
-    $('send').textContent = preparingPhotos ? '照片准备中…' : busy ? '正在核对…' : '发送';
+    $('send').textContent = preparingPhotos ? '照片准备中…' : busy ? '正在核对…' : '发送到云端';
     $('answer-panel').setAttribute('aria-busy', String(busy));
     $('photos').setAttribute('aria-busy', String(preparingPhotos));
     const visibleError = !busy && !draftChanged ? error : '';
@@ -72,6 +74,7 @@
     for (const id of ['mic', 'camera', 'upload']) $(id).disabled = ended || preparingPhotos;
     $('query-evidence').disabled = busy || ended || preparingPhotos;
     $('query-next').disabled = busy || ended || preparingPhotos;
+    renderOcr(snapshot);
     $('history-panel').hidden = history.length < 2;
     $('history').replaceChildren();
     for (const entry of history.slice(0, -1)) {
@@ -122,6 +125,11 @@
     if (playingAudio) { playingAudio.pause(); playingAudio.removeAttribute('src'); playingAudio.load(); playingAudio = null; }
     if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = null; }
     window.speechSynthesis?.cancel();
+    if (ocrSpeaking) {
+      ocrSpeaking = false;
+      ocrStatus('已停止朗读，识别原文仍保留。');
+      renderOcr();
+    }
   }
   function closeCamera() {
     cameraGeneration++;
@@ -130,7 +138,10 @@
     if ($('camera-dialog').open) $('camera-dialog').close();
   }
   function cancelAll({ keepPhotos = false } = {}) {
-    if (!keepPhotos) { photoGeneration++; preparingPhotos = false; }
+    if (!keepPhotos) {
+      photoGeneration++; preparingPhotos = false;
+      stopOcrRequest();
+    }
     asrController?.abort(); asrController = null; client.cancel(); stopRecording(); stopSpeech(); closeCamera();
   }
   function edited() {
@@ -142,10 +153,12 @@
     const text = override ?? $('question').value.trim();
     if (action === 'turn' && !text && !photos.length) { status('请先说一句话、输入文字，或添加照片。', true); $('question').focus(); return; }
     cancelAll(); draftChanged = false; status(action === 'end' ? '正在结束当前任务…' : '正在核对信息，请稍等。');
-    const result = await client.submit({ text, images: action === 'turn' ? photos : [], action, reuse_aid: $('reuse-aid').checked });
+    const focusImageId = followUpPhotoId;
+    if (action === 'turn') followUpPhotoId = null;
+    const result = await client.submit({ text, images: action === 'turn' ? photos : [], action, reuse_aid: $('reuse-aid').checked, focus_image_id: focusImageId });
     if (!result) return;
     $('question').value = '';
-    if (action === 'end') { photos = []; renderPhotos(); $('reuse-aid').checked = false; }
+    if (result.state.status === 'ended') { photos = []; renderPhotos(); $('reuse-aid').checked = false; }
     status(action === 'end' ? '任务已结束。可以新建任务。' : '回答已更新。可以重听、补充信息或查看依据。');
     if (action === 'evidence') $('evidence-details').open = true;
     if (prefs.autoSpeak || action === 'evidence' || action === 'next') speak(result.speech);
@@ -170,17 +183,109 @@
       audio.src = url; audio.play().catch(finish);
     });
   }
-  function browserSpeech(text, signal) {
+  function browserSpeech(text, signal, voice) {
     return new Promise((resolve, reject) => {
       if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') { reject(new Error('此浏览器不能朗读，请阅读屏幕上的回答。')); return; }
-      const utterance = new SpeechSynthesisUtterance(text); utterance.lang = 'zh-CN'; utterance.rate = prefs.rate;
+      const utterance = new SpeechSynthesisUtterance(text); utterance.lang = voice?.lang || 'zh-CN'; utterance.rate = prefs.rate;
+      if (voice) utterance.voice = voice;
       const finish = error => { clearTimeout(timer); signal.removeEventListener('abort', abort); error ? reject(error) : resolve(); };
       const abort = () => { window.speechSynthesis.cancel(); finish(new DOMException('停止朗读', 'AbortError')); };
       const timer = setTimeout(() => { window.speechSynthesis.cancel(); finish(new Error('浏览器朗读没有完成，请点击重听或阅读回答。')); }, Math.max(15000, text.length * 800));
       utterance.onend = () => finish(); utterance.onerror = () => finish(new Error('浏览器朗读失败，请检查音量或阅读回答。'));
       if (signal.aborted) { abort(); return; }
-      signal.addEventListener('abort', abort, { once: true }); window.speechSynthesis.speak(utterance);
+      signal.addEventListener('abort', abort, { once: true });
+      try { window.speechSynthesis.speak(utterance); }
+      catch (error) { finish(error); }
     });
+  }
+  function ocrStatus(text, error = false) {
+    $('ocr-status').textContent = text;
+    $('ocr-status').classList.toggle('is-error', error);
+  }
+  function renderOcr({ busy, state } = client.snapshot()) {
+    const unavailable = busy || preparingPhotos || state?.status === 'ended';
+    $('ocr-photo-field').hidden = photos.length < 2;
+    $('ocr-photo').disabled = unavailable;
+    $('read-local').disabled = unavailable || !ocrPhotoId;
+    $('read-local').setAttribute('aria-disabled', String(Boolean(ocrController)));
+    const stop = $('ocr-stop');
+    const stopHadFocus = document.activeElement === stop;
+    stop.hidden = !ocrController && !ocrSpeaking;
+    $('ocr-replay').hidden = !ocrText;
+    $('ocr-replay').disabled = unavailable;
+    $('ocr-result').hidden = !ocrText;
+    $('ocr-text').hidden = !ocrText;
+    if ($('ocr-text').textContent !== ocrText) $('ocr-text').textContent = ocrText;
+    $('ocr-continue').hidden = !ocrText;
+    $('ocr-continue').disabled = unavailable;
+    if (!unavailable && stop.hidden && stopHadFocus) {
+      $(ocrText ? 'ocr-replay' : 'read-local').focus();
+    }
+  }
+  function stopOcrRequest() {
+    if (!ocrController) return;
+    ocrController.abort(); ocrController = null;
+    ocrStatus('已停止等待识别结果，可以稍后重新读字。');
+  }
+  function selectOcrPhoto(id, replaced = false) {
+    if (id !== ocrPhotoId || replaced) {
+      stopOcrRequest();
+      if (ocrSpeaking) stopSpeech();
+      ocrPhotoId = id; ocrText = ''; followUpPhotoId = null;
+      ocrStatus('');
+    }
+    $('ocr-photo').value = id || '';
+    renderOcr();
+  }
+  async function playOcr() {
+    if (!ocrText) return;
+    stopSpeech();
+    const language = /[\u3400-\u9fff]/.test(ocrText) ? /^zh(?:-|_|$)/i : /^en(?:-|_|$)/i;
+    const voices = window.speechSynthesis?.getVoices?.() || [];
+    const voice = voices.find(item => item.localService === true && language.test(item.lang));
+    if (!voice || typeof SpeechSynthesisUtterance === 'undefined') {
+      ocrStatus('当前没有适合这段文字的本地语音，可以阅读下方原文。', true); return;
+    }
+    const controller = new AbortController(); speechController = controller; ocrSpeaking = true;
+    ocrStatus('正在朗读识别原文，可随时停止。'); renderOcr();
+    try {
+      for (const part of splitSpeech(ocrText)) {
+        if (controller.signal.aborted) return;
+        await browserSpeech(part, controller.signal, voice);
+      }
+      if (!controller.signal.aborted) ocrStatus('原文朗读结束，可以重听或继续提问。');
+    } catch (_) {
+      if (!controller.signal.aborted) ocrStatus('本地朗读失败，可以重听或阅读下方原文。', true);
+    } finally {
+      if (speechController === controller) {
+        speechController = null; ocrSpeaking = false; renderOcr();
+      }
+    }
+  }
+  async function readLocal() {
+    const photo = photos.find(item => item.id === ocrPhotoId);
+    if (!photo || $('read-local').disabled || ocrController) return;
+    cancelAll({ keepPhotos: true });
+    if (prefs.autoSpeak) window.speechSynthesis?.getVoices?.();
+    const controller = new AbortController(); ocrController = controller; ocrText = '';
+    ocrStatus(`正在识别${photo.label}的文字，请稍等。`); renderOcr();
+    try {
+      const data = await api.localOCR(photo.data_url, { signal: controller.signal });
+      if (ocrController !== controller) return;
+      if (data.status === 'no_text') {
+        ocrStatus('没有识别到文字。请靠近文字重拍，或换一张清晰照片。');
+      } else {
+        ocrText = data.text;
+        ocrStatus('识别完成，可以阅读下方原文或继续提问。');
+      }
+    } catch (error) {
+      if (ocrController === controller) ocrStatus(`识别失败。${error.message || '请重试。'}`, true);
+    } finally {
+      if (ocrController === controller) {
+        ocrController = null; renderOcr();
+        if (ocrText && prefs.autoSpeak) playOcr();
+      }
+    }
   }
   async function speak(text) {
     stopSpeech();
@@ -314,7 +419,7 @@
       const item = node('div', 'photo-item'); const img = node('img'); img.src = photo.data_url; img.alt = `${photo.label}，第 ${photo.revision} 版`;
       const label = node('label', '', `照片名称 · 第 ${photo.revision} 版`); label.htmlFor = `label-${photo.id}`;
       const input = node('input'); input.id = label.htmlFor; input.value = photo.label; input.maxLength = 80;
-      input.addEventListener('input', () => { edited(); photo.label = input.value.trim() || '未命名照片'; img.alt = `${photo.label}，第 ${photo.revision} 版`; });
+      input.addEventListener('input', () => { edited(); photo.label = input.value.trim() || '未命名照片'; img.alt = `${photo.label}，第 ${photo.revision} 版`; renderOcrPhotoOptions(); });
       const actions = node('div', 'photo-buttons');
       const replace = node('button', 'quiet-button', '替换照片'); replace.type = 'button'; replace.setAttribute('aria-label', `替换${photo.label}`);
       replace.addEventListener('click', () => { replacementId = photo.id; $('photo-files').multiple = false; $('photo-files').click(); });
@@ -322,11 +427,22 @@
       remove.addEventListener('click', () => { cancelAll(); edited(); photos = photos.filter(p => p.id !== photo.id); renderPhotos(); $('upload').focus(); });
       actions.append(replace, remove); item.append(img, label, input, actions); $('photos').append(item);
     }
+    if (!photos.some(photo => photo.id === ocrPhotoId)) selectOcrPhoto(photos[photos.length - 1]?.id || null);
+    renderOcrPhotoOptions();
+  }
+  function renderOcrPhotoOptions() {
+    const select = $('ocr-photo');
+    select.replaceChildren(...photos.map(photo => {
+      const option = node('option', '', photo.label); option.value = photo.id;
+      return option;
+    }));
+    select.value = ocrPhotoId || '';
   }
   function addPhoto(dataUrl, replaceId) {
     const old = photos.find(photo => photo.id === replaceId);
     if (old) { old.data_url = dataUrl; old.revision++; }
     else if (photos.length < 4) { photoCounter++; photos.push({ id: `photo-${photoCounter}`, data_url: dataUrl, label: `照片 ${photoCounter}`, revision: 1 }); }
+    selectOcrPhoto(old?.id || photos[photos.length - 1].id, Boolean(old));
     renderPhotos();
   }
   function imageData(file) {
@@ -359,7 +475,7 @@
         loaded.push(await imageData(file)); if (generation !== photoGeneration) return;
       }
       for (const url of loaded) addPhoto(url, replaceId);
-      status('照片已添加。可以修改照片名称，再说说想核对什么。');
+      status(`${loaded.length > 1 ? `已添加 ${loaded.length} 张照片` : '照片已添加'}。可以本机读字，或发送问题。`);
     } catch (error) { if (generation === photoGeneration) status(error.message, true); }
     finally { if (generation === photoGeneration) { preparingPhotos = false; render(client.snapshot()); } }
   }
@@ -396,8 +512,8 @@
     try {
       const data = await api.health();
       if (generation !== healthGeneration) return;
-      if (data.ok) $('health-status').textContent = `服务可用。当前服务：${data.model || '已连接'}`;
-      else reportUnavailable('服务尚未就绪。请稍后重试，或联系提供此页面的人。');
+      if (data.ok) $('health-status').textContent = `云端服务可用。当前模型：${data.model || '已连接'}`;
+      else reportUnavailable('云端服务尚未就绪。仍可尝试本机读字。请稍后重试云端问答或联系服务提供者。');
     } catch (_) { reportUnavailable('暂时无法连接服务。请检查网络后重试，或联系提供此页面的人。'); }
   }
   $('task-form').addEventListener('submit', event => { event.preventDefault(); send(); });
@@ -419,10 +535,23 @@
     const canvas = document.createElement('canvas'); const ratio = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
     canvas.width = Math.round(video.videoWidth * ratio); canvas.height = Math.round(video.videoHeight * ratio);
     canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-    const url = canvas.toDataURL('image/jpeg', 0.86); closeCamera(); draftChanged = true; client.inputChanged(); addPhoto(url); status('照片已拍好。请告诉我想核对什么。');
+    const url = canvas.toDataURL('image/jpeg', 0.86); closeCamera(); draftChanged = true; client.inputChanged(); addPhoto(url); status('照片已拍好。可以本机读字，或发送问题。');
   });
   $('upload').addEventListener('click', () => { replacementId = null; $('photo-files').multiple = true; $('photo-files').click(); });
   $('photo-files').addEventListener('change', uploadFiles); $('photo-files').addEventListener('cancel', () => { replacementId = null; });
+  $('ocr-photo').addEventListener('change', () => selectOcrPhoto($('ocr-photo').value));
+  $('read-local').addEventListener('click', readLocal);
+  $('ocr-stop').addEventListener('click', () => {
+    stopOcrRequest(); if (ocrSpeaking) stopSpeech();
+    renderOcr();
+  });
+  $('ocr-replay').addEventListener('click', () => { cancelAll({ keepPhotos: true }); playOcr(); });
+  $('ocr-continue').addEventListener('click', () => {
+    stopOcrRequest(); if (ocrSpeaking) stopSpeech();
+    followUpPhotoId = ocrPhotoId;
+    renderOcr(); $('question').focus();
+    status('请继续输入问题，或点击说话。发送到云端会优先核对刚读过的照片，并附上当前保留的照片。');
+  });
   $('open-settings').addEventListener('click', () => { stopSpeech(); showDialog($('settings-dialog')); checkHealth(); });
   $('close-settings').addEventListener('click', () => $('settings-dialog').close());
   for (const id of ['font-size', 'speech-rate', 'auto-speak']) $(id).addEventListener('change', updatePreferences);

@@ -1,0 +1,6 @@
+# Optional OCR dependencies for the local Windows x64 Python 3.12 server.
+rapidocr-onnxruntime==1.4.4
+onnxruntime==1.23.2
+opencv-python==4.13.0.92
+Pillow==12.2.0
+python-multipart==0.0.29

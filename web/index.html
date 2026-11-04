@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#f7f5ed">
   <title>看见 SecondSight · 辅具信息与出行规定</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23ba390c'/%3E%3Cpath d='M7 24Q24 4 41 24Q24 44 7 24Z' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='24' cy='24' r='6' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=2">
-  <script defer src="task-api.js?v=2"></script>
-  <script defer src="task-client.js?v=2"></script>
-  <script defer src="app.js?v=2"></script>
+  <link rel="stylesheet" href="style.css?v=3">
+  <script defer src="task-api.js?v=3"></script>
+  <script defer src="task-client.js?v=3"></script>
+  <script defer src="app.js?v=3"></script>
 </head>
 <body>
   <a class="skip-link" href="#composer">跳到输入区</a>
@@ -24,7 +24,7 @@
   <main id="main">
     <section class="intro" aria-labelledby="welcome-title">
       <div><p class="intro-note">你的辅具与出行助手</p><h1 id="welcome-title">读懂辅具，<br>查清出行规定。</h1></div>
-      <p class="intro-description">输入或说出问题，也可以添加商品图、参数或说明页。</p>
+      <p class="intro-description">拍照或上传说明页，就能本机读字。想了解更多，可以输入或说出问题。</p>
     </section>
     <div class="workspace">
       <section id="composer" class="compose-panel" aria-labelledby="compose-title" tabindex="-1">
@@ -46,8 +46,29 @@
             <span id="photo-count" class="small-note">最多 4 张</span>
           </div>
           <input id="photo-files" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+          <section class="local-ocr" aria-labelledby="ocr-title">
+            <h3 id="ocr-title">本机读字</h3>
+            <p id="ocr-help" class="help-text">拍照或上传后，可在运行看见服务的设备上识别文字。识别原文和本地语音无需调用云端模型。</p>
+            <div id="ocr-photo-field" hidden>
+              <label for="ocr-photo">要读的照片</label>
+              <select id="ocr-photo"></select>
+            </div>
+            <div class="photo-actions">
+              <button id="read-local" class="outline-button" type="button" aria-describedby="ocr-help" disabled>本机读字</button>
+              <button id="ocr-stop" class="outline-button" type="button" hidden>停止读字</button>
+              <button id="ocr-replay" class="outline-button" type="button" hidden>重听原文</button>
+            </div>
+            <p id="ocr-status" class="local-ocr-status" role="status" aria-live="polite" aria-atomic="true"></p>
+            <div id="ocr-result" hidden>
+              <h4>照片识别原文</h4>
+              <p id="ocr-text" class="ocr-text" hidden></p>
+              <p class="help-text">识别可能有错字或漏字，请以照片为准。</p>
+            </div>
+            <button id="ocr-continue" class="quiet-button" type="button" hidden>继续问这张照片</button>
+          </section>
           <details class="context-options"><summary>出行查询选项</summary><label class="check-row" for="reuse-aid"><input id="reuse-aid" type="checkbox"><span>出行时，使用本对话已确认的辅具信息</span></label></details>
-          <div class="submit-row"><button id="send" class="primary-button" type="submit">发送</button><button id="stop" class="outline-button" type="button">停止全部</button></div>
+          <p id="cloud-help" class="help-text">发送问题时，文字和当前附带的照片会提交给云端模型。</p>
+          <div class="submit-row"><button id="send" class="primary-button" type="submit" aria-describedby="cloud-help">发送到云端</button><button id="stop" class="outline-button" type="button">停止全部</button></div>
         </form>
         <div id="error-panel" class="error-panel" hidden><p id="error-text"></p><button id="retry" type="button" class="outline-button">重试这次请求</button></div>
         <div id="start-prompts" class="start-prompts"><p>也可以从这里开始</p>
@@ -89,7 +110,7 @@
     <div class="dialog-heading"><h2 id="settings-title">阅读与语音</h2><button id="close-settings" class="quiet-button" type="button">完成</button></div>
     <label for="font-size">文字大小</label><select id="font-size"><option value="normal">标准</option><option value="large">大字</option><option value="largest">特大字</option></select>
     <label for="speech-rate">朗读语速</label><select id="speech-rate"><option value="0.8">慢一点</option><option value="1">标准速度</option><option value="1.2">快一点</option><option value="1.4">更快</option></select>
-    <label class="check-row" for="auto-speak"><input id="auto-speak" type="checkbox" checked><span>自动朗读回答</span></label>
+    <label class="check-row" for="auto-speak"><input id="auto-speak" type="checkbox" checked><span>自动朗读识别原文和回答</span></label>
     <p class="help-text">正在使用读屏软件时，可关闭自动朗读，按自己的节奏阅读。</p><p class="help-text">只在此浏览器保存字号、语速与朗读偏好，不保存任务或照片。</p>
     <button id="clear-storage" type="button" class="outline-button">清除本地偏好</button>
     <details class="advanced-settings"><summary>连接信息</summary><p id="health-status">正在检查服务连接…</p><button id="check-health" type="button" class="outline-button">重新检查</button></details><p id="settings-status" class="help-text"></p>

@@ -65,6 +65,14 @@ textarea::placeholder { color: #686c63; opacity: 1; }
 .quiet-button { border: 0; background: transparent; color: var(--orange-dark); }
 .photo-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .photo-actions .small-note { margin-left: auto; }
+.local-ocr { margin-block: 18px; padding: 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; }
+.local-ocr h3, .local-ocr h4 { margin: 0; }
+.local-ocr label { display: block; font-size: .79rem; font-weight: 650; }
+.local-ocr select { margin-block: 6px 10px; font-size: .79rem; }
+.local-ocr-status { color: var(--green); font-size: .82rem; }
+.local-ocr-status:not(:empty) { margin-block: 8px; }
+.local-ocr-status.is-error { color: var(--orange-dark); }
+.ocr-text { margin-block: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .88rem; }
 .check-row { display: flex; gap: 11px; align-items: start; font-size: .79rem; cursor: pointer; min-height: 48px; padding-block: 13px; margin-top: 9px; }
 .context-options { margin-top: 8px; }
 .context-options .check-row { margin-top: 0; }

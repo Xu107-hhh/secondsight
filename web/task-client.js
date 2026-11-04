@@ -81,8 +81,10 @@
       snapshot, cancel, inputChanged: cancel,
       token: () => generation, isCurrent: token => token === generation,
       newTask() { cancel(); state = null; result = null; error = ''; failed = null; history = []; emit(); },
-      submit({ text = '', images = [], action = 'turn', reuse_aid = false } = {}) {
-        return run({ state: clone(state), text, images: images.map(({ id, data_url, label }) => ({ id, data_url, label })), action, reuse_aid: reuse_aid === true });
+      submit({ text = '', images = [], action = 'turn', reuse_aid = false, focus_image_id = null } = {}) {
+        const payload = { state: clone(state), text, images: images.map(({ id, data_url, label }) => ({ id, data_url, label })), action, reuse_aid: reuse_aid === true };
+        if (action === 'turn' && images.some(({ id }) => id === focus_image_id)) payload.focus_image_id = focus_image_id;
+        return run(payload);
       },
       retry() { return failed ? run(clone(failed)) : Promise.resolve(null); },
     };

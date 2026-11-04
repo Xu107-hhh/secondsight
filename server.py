@@ -29,6 +29,9 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import UploadFile
+from starlette.formparsers import MultiPartException, MultiPartParser
+from local_ocr import LocalOCRError, OCR_IMAGE_TYPES, recognize_image
 from task_service import TaskError, TaskService, TaskTurnRequest
 
 # 双后端：默认 DashScope（生产）；设 MS_TOKEN 时走魔搭 api-inference（免费过渡方案，无 ASR）
@@ -54,6 +57,8 @@ _TTS_CACHE: "collections.OrderedDict[str, bytes]" = collections.OrderedDict()
 RATE_LIMIT_PER_HOUR = int(os.environ.get("RATE_LIMIT_PER_HOUR", "40"))
 MAX_TOKENS_CAP = 4096  # v2同资料通用助手对照使用同等输出预算；v1适配器仍请求1024
 ASR_BODY_LIMIT = 8 * 1024 * 1024  # 前端120秒、16k单声道PCM约3.84MB，兼容JSON传输
+OCR_FILE_LIMIT = 8 * 1024 * 1024
+OCR_MULTIPART_OVERHEAD = 16 * 1024
 
 # TTS SDK 从环境变量读 Key（构造器不收 key 参数）；平台已注入 DASHSCOPE_API_KEY，此处兜底
 if PROVIDER != "ms" and API_KEY:
@@ -133,13 +138,7 @@ async def task_sources():
 async def task_turn(payload: TaskTurnRequest, request: Request):
     if payload.action == "turn" and not API_KEY:
         raise HTTPException(503, "在线模型尚未配置，请联系服务提供者；已输入的内容会保留。")
-    peer = request.client.host if request.client else "?"
-    if peer in TRUSTED_PROXY_IPS:
-        try:
-            peer = str(ipaddress.ip_address(request.headers.get("x-forwarded-for", "").split(",")[0].strip()))
-        except ValueError:
-            pass
-    if not rate_ok("task:" + peer):
+    if not rate_ok("task:" + trusted_peer(request)):
         raise HTTPException(429, "本小时体验次数已达上限，请稍后再试。")
     try:
         return await task_service.process_turn(payload)
@@ -170,9 +169,80 @@ def rate_ok(key: str) -> bool:
     return True
 
 
+def trusted_peer(request: Request) -> str:
+    peer = request.client.host if request.client else "?"
+    if peer in TRUSTED_PROXY_IPS:
+        try:
+            return str(ipaddress.ip_address(request.headers.get("x-forwarded-for", "").split(",")[0].strip()))
+        except ValueError:
+            pass
+    return peer
+
+
 def client_key(request: Request, prefix: str) -> str:
     ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "?")
     return prefix + ip.split(",")[0].strip()
+
+
+class OCRBodyTooLarge(MultiPartException):
+    pass
+
+
+async def read_ocr_upload(request: Request) -> bytes:
+    if request.headers.get("content-type", "").partition(";")[0].strip().lower() != "multipart/form-data":
+        raise HTTPException(415, "请以图片文件上传。")
+    try:
+        from python_multipart.exceptions import MultipartParseError
+    except ImportError:
+        raise HTTPException(503, "当前设备未安装本地文字识别组件。") from None
+
+    body_limit = OCR_FILE_LIMIT + OCR_MULTIPART_OVERHEAD
+
+    async def limited_stream():
+        total = 0
+        async for chunk in request.stream():
+            total += len(chunk)
+            if total > body_limit:
+                raise OCRBodyTooLarge("OCR upload exceeds body limit")
+            yield chunk
+
+    try:
+        length = request.headers.get("content-length")
+        if length is not None and int(length) > body_limit:
+            raise OCRBodyTooLarge("OCR upload exceeds body limit")
+        form = await MultiPartParser(request.headers, limited_stream(), max_files=1, max_fields=0).parse()
+    except OCRBodyTooLarge:
+        raise HTTPException(413, "图片过大，请选择 8 MB 以内的图片。") from None
+    except (MultiPartException, MultipartParseError, ValueError):
+        raise HTTPException(400, "图片上传格式不正确，请重新上传。") from None
+
+    try:
+        image = form.get("image")
+        if not isinstance(image, UploadFile):
+            raise HTTPException(422, "请上传一张图片。")
+        if image.content_type not in OCR_IMAGE_TYPES and image.content_type not in (None, "application/octet-stream"):
+            raise HTTPException(415, "请上传 JPEG、PNG 或 WebP 图片。")
+        content = await image.read(OCR_FILE_LIMIT + 1)
+    finally:
+        await form.close()
+    if len(content) > OCR_FILE_LIMIT:
+        raise HTTPException(413, "图片过大，请选择 8 MB 以内的图片。")
+    if not content:
+        raise HTTPException(422, "图片为空，请重新上传。")
+    return content
+
+
+@app.post("/local-ocr")
+async def local_ocr(request: Request, response: Response):
+    if not rate_ok("ocr:" + trusted_peer(request)):
+        raise HTTPException(429, "本小时体验次数已达上限，请稍后再试。")
+    content = await read_ocr_upload(request)
+    try:
+        text = await run_in_threadpool(recognize_image, content)
+    except LocalOCRError as error:
+        raise HTTPException(error.status_code, error.detail) from None
+    response.headers["Cache-Control"] = "no-store"
+    return {"status": "ok" if text else "no_text", "text": text}
 
 
 @app.get("/llm")

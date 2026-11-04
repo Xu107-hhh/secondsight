@@ -39,3 +39,27 @@ test('invalid recording asks for a new recording without discarding the current 
     await assert.rejects(api.transcribe(new Blob(['wav'])), error => /录音/.test(error.message) && /重录|重新录/.test(error.message) && !/新建任务|照片|private-provider/.test(error.message));
   }
 });
+
+test('local OCR sends the attached image as multipart data to the same origin', async () => {
+  let request;
+  const response = { status: 'ok', text: '型号 A\n重量 200 g' };
+  const api = impl.createTaskAPI({ fetch: async (url, options) => {
+    request = { url, options };
+    return { ok: true, json: async () => response };
+  } });
+  assert.deepEqual(await api.localOCR('data:image/jpeg;base64,/9j/dGVzdA=='), response);
+  assert.equal(request.url, '/local-ocr');
+  assert.equal(request.options.method, 'POST');
+  const image = request.options.body.get('image');
+  assert.equal(image.type, 'image/jpeg');
+  assert.deepEqual(new Uint8Array(await image.arrayBuffer()), Uint8Array.of(255, 216, 255, 116, 101, 115, 116));
+});
+
+test('local OCR distinguishes an empty image from unavailable recognition', async () => {
+  const image = 'data:image/jpeg;base64,/9j/dGVzdA==';
+  const blank = { status: 'no_text', text: '' };
+  const empty = impl.createTaskAPI({ fetch: async () => ({ ok: true, json: async () => blank }) });
+  assert.deepEqual(await empty.localOCR(image), blank);
+  const unavailable = impl.createTaskAPI({ fetch: async () => ({ ok: false, status: 503 }) });
+  await assert.rejects(unavailable.localOCR(image), /本机识别.*稍后/);
+});

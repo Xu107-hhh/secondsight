@@ -20,16 +20,16 @@ models: #关联模型
 license: Apache License 2.0
 ---
 
-# 看见 SecondSight v2
+# 看见 SecondSight V3 赛前准备版
 
 以视障用户为核心，帮助读懂辅具商品信息、查清适用的出行规定。直接输入或粘贴问题，也可以添加商品截图、拍照或说话；两条主线共用一段对话，不要求先填写用户档案。
 
-当前协作分支为 `feat/secondsight-v2`。它与初赛 v1 分开维护，GitHub 推送不等于线上发布；原参赛服务仍保留 v1。当前产品范围见 [产品边界](docs/product-scope.md)，实际测试结果和未完成项以 [验证记录](docs/v2-verification.md) 为准。
+V3 赛前分支 `feat/secondsight-v3-prep` 从 `v2.0.0.1` 开始。使用步骤、赛前复测与指定 Intel 电脑的现场交接见 [V3 赛前交接](docs/v3-prep.md)。历史基线见 [V2 验证记录](docs/v2-verification.md)。
 
 ## 怎样使用
 
-1. 输入一个具体问题，或粘贴已有商品资料。需要看材料时再添加照片／截图，等待“照片已添加”后发送。
-2. 语音输入时点击“点击说话”，允许麦克风，等页面提示麦克风已就绪后再说话；说完再次点击结束录音。单次最长2分钟（120秒），识别文字会留在输入框，检查或更正后点击“发送”。
+1. 拍照或上传截图后，可先点「本机读字」。多图时可以选择要读的照片。识别结果保留原文，可停止或重听，也可点击「继续问这张照片」再发送到云端。
+2. 也可直接输入问题、粘贴资料或点击「点击说话」。等麦克风就绪后再说，说完点击「结束录音」。单次最长 120 秒，转写可更正，再点击「发送到云端」。
 3. 先看或听回答，需要时再展开依据、查看待确认事项。补文字或图片可继续同一对话；换型号时明确说明当前候选。
 4. 可随时“停止全部”；开始另一件事用“新对话”。正在使用读屏软件时，可在阅读与语音设置中关闭应用自动朗读。
 
@@ -40,13 +40,13 @@ license: Apache License 2.0
 需要 Python 3.12；前端为静态 HTML/CSS/JavaScript，无需构建。
 
 ```powershell
-git clone --branch feat/secondsight-v2 https://github.com/Xu107-hhh/secondsight.git
+git clone --branch feat/secondsight-v3-prep https://github.com/Xu107-hhh/secondsight.git
 Set-Location -LiteralPath 'secondsight'
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-ocr.txt
 ```
 
-真实问答、语音识别与语音合成需要百炼 API Key 及对应服务额度。服务读取进程环境变量，不自动加载 `.env` 文件。以下方式在当前终端输入密钥，不把密钥写入代码或命令历史：
+本机读字使用 OCR 依赖中的预置模型，无需百炼 API Key。云端问答、语音转写和回答播报需要百炼 API Key 及服务额度。服务读取进程环境变量。可在当前终端输入密钥后启动：
 
 ```powershell
 $secondSightKey = Read-Host '输入百炼 API Key' -AsSecureString
@@ -57,7 +57,7 @@ $secondSightKey.Dispose()
 
 打开 <http://127.0.0.1:7862>。端口已占用时选另一个空闲端口，避免误连旧服务。关闭终端会结束该终端环境；密钥不得进入截图、日志、CSV附件或 Git。
 
-未配置密钥仍可查看页面和资料，但真实请求不会返回模拟答案。手机相机和麦克风需要 HTTPS 等安全上下文，普通局域网 HTTP 地址不能作为手机可用性验收环境。
+只试本机读字时，直接运行启动命令即可。原文朗读依赖浏览器中的对应语言本地语音，原文可用读屏读取。手机相机和麦克风需要 HTTPS 等安全上下文，普通局域网 HTTP 地址不能作为手机可用性验收环境。默认 Docker 构建只安装云端服务依赖。V3 的本机读字验收使用上面的 Windows 环境。
 
 ### 录音与浏览器
 

@@ -67,10 +67,148 @@ function page(overrides = {}) {
     start() { this.state = 'recording'; }
     stop() { this.state = 'inactive'; this.ondataavailable?.({ data: new Blob(['audio']) }); this.onstop?.(); }
   }
-  const context = { document: doc, window, navigator: { mediaDevices: { getUserMedia: overrides.getUserMedia || (async () => ({ getTracks: () => tracks })) } }, TaskClient, TaskAPI: { createTaskAPI: () => api }, MediaRecorder: Recorder, Image: class { constructor() { images.push(this); this.naturalWidth = 100; this.naturalHeight = 100; } }, Blob, URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} }, Audio: class extends Element { constructor() { super(); audios.push(this); } }, DOMException, AbortController, setTimeout, clearTimeout, setInterval, clearInterval, console, Float32Array, ...overrides.clock };
+  window.speechSynthesis = overrides.speechSynthesis;
+  const context = { document: doc, window, navigator: { mediaDevices: { getUserMedia: overrides.getUserMedia || (async () => ({ getTracks: () => tracks })) } }, TaskClient, TaskAPI: { createTaskAPI: () => api }, MediaRecorder: Recorder, Image: class { constructor() { images.push(this); this.naturalWidth = 100; this.naturalHeight = 100; } }, Blob, URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} }, Audio: class extends Element { constructor() { super(); audios.push(this); } }, SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } }, DOMException, AbortController, setTimeout, clearTimeout, setInterval, clearInterval, console, Float32Array, ...overrides.clock };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8'), context);
   return { get: id => elements.get(id), turns, audios, images, saved, offlineRenders, active: () => doc.activeElement, recorder: () => recorder };
 }
+
+async function uploadPhotos(ui, count = 1) {
+  const start = ui.images.length;
+  ui.get('photo-files').files = Array.from({ length: count }, () => ({ type: 'image/png', size: 100 }));
+  ui.get('photo-files').dispatch('change');
+  for (let i = 0; i < count; i++) { ui.images[start + i].onload(); await tick(); }
+}
+
+test('local OCR exposes literal text and keeps the same attachment and draft for an explicit cloud turn', async () => {
+  let image;
+  const original = '型号 A\n<img src=x>';
+  const ui = page({ api: { localOCR: async data => { image = data; return { status: 'ok', text: original }; } } });
+  ui.get('question').value = '看这个型号'; ui.get('question').dispatch('input');
+  await uploadPhotos(ui);
+  assert.match(ui.get('status').textContent, /照片.*本机读字/);
+  assert.equal(ui.get('ocr-photo-field').hidden, true);
+  assert.equal(ui.get('ocr-continue').hidden, true);
+  ui.get('read-local').click(); await tick();
+  assert.equal(ui.get('ocr-text').textContent, original);
+  assert.equal(ui.get('ocr-continue').hidden, false);
+  assert.equal(ui.get('answer').hidden, true);
+  assert.equal(ui.turns.length, 0);
+  ui.get('ocr-continue').click();
+  assert.equal(ui.active(), ui.get('question'));
+  assert.equal(ui.get('question').value, '看这个型号');
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns[0].images[0].data_url, image);
+  assert.equal(ui.turns[0].focus_image_id, ui.turns[0].images[0].id);
+  assert.equal(ui.turns[0].text, '看这个型号');
+});
+
+test('capture announces that a photo is ready to read and makes it the current material', async () => {
+  const ui = page({ api: { localOCR: async () => ({ status: 'ok', text: '拍照识别原文' }) } });
+  ui.get('camera').click(); await tick();
+  ui.get('camera-video').videoWidth = 100; ui.get('camera-video').videoHeight = 100;
+  ui.get('capture').click();
+  assert.match(ui.get('status').textContent, /照片已拍好.*本机读字/);
+  assert.equal(ui.get('camera-dialog').open, false);
+  assert.equal(ui.get('ocr-photo').value, 'photo-1');
+  ui.get('read-local').click(); await tick();
+  assert.equal(ui.get('ocr-text').textContent, '拍照识别原文');
+});
+
+test('local stop and replay use only an explicitly local voice', async () => {
+  const spoken = []; let cloudSpeech = 0; let cancelled = 0;
+  const voice = { localService: true, lang: 'zh-CN' };
+  const ui = page({ autoSpeak: true, speechSynthesis: {
+    getVoices: () => [{ localService: false, lang: 'zh-CN', default: true }, voice],
+    speak: utterance => spoken.push(utterance), cancel: () => { cancelled++; },
+  }, api: { localOCR: async () => ({ status: 'ok', text: '原始型号' }), synthesize: async () => { cloudSpeech++; } } });
+  await uploadPhotos(ui);
+  ui.get('read-local').click(); await tick();
+  assert.equal(spoken[0].voice, voice);
+  assert.equal(spoken[0].text, '原始型号');
+  const beforeStop = cancelled;
+  ui.get('ocr-stop').focus(); ui.get('ocr-stop').click(); await tick();
+  assert.ok(cancelled > beforeStop);
+  assert.match(ui.get('ocr-status').textContent, /已停止/);
+  assert.equal(ui.get('ocr-text').textContent, '原始型号');
+  assert.equal(ui.active(), ui.get('ocr-replay'));
+  ui.get('ocr-replay').click(); await tick();
+  assert.equal(spoken[1].voice, voice);
+  ui.get('stop').click(); await tick();
+  assert.match(ui.get('ocr-status').textContent, /已停止/);
+  assert.equal(cloudSpeech, 0);
+});
+
+test('unavailable local speech retains the OCR text without invoking a remote voice', async () => {
+  let speeches = 0;
+  const ui = page({ autoSpeak: true, speechSynthesis: {
+    getVoices: () => [{ localService: false, lang: 'zh-CN' }], speak: () => { speeches++; }, cancel() {},
+  }, api: { localOCR: async () => ({ status: 'ok', text: '仍可阅读' }), synthesize: async () => { speeches++; } } });
+  await uploadPhotos(ui);
+  ui.get('read-local').click(); await tick();
+  assert.match(ui.get('ocr-status').textContent, /本地语音.*原文/);
+  assert.equal(ui.get('ocr-text').textContent, '仍可阅读');
+  assert.equal(speeches, 0);
+});
+
+test('changing the selected image or resetting a task rejects late local OCR results', async () => {
+  let pending = deferred(); let signal;
+  const ui = page({ api: { localOCR: (_data, options) => { signal = options.signal; return pending.promise; } } });
+  await uploadPhotos(ui, 2);
+  assert.equal(ui.get('ocr-photo-field').hidden, false);
+  ui.get('ocr-photo').value = 'photo-1'; ui.get('ocr-photo').dispatch('change');
+  ui.get('read-local').click();
+  assert.match(ui.get('ocr-status').textContent, /正在识别/);
+  ui.get('ocr-photo').value = 'photo-2'; ui.get('ocr-photo').dispatch('change');
+  assert.equal(signal.aborted, true);
+  pending.resolve({ status: 'ok', text: '迟到的第一张照片' }); await tick();
+  assert.equal(ui.get('ocr-text').hidden, true);
+  pending = deferred(); ui.get('read-local').click(); ui.get('new-task').click();
+  assert.equal(signal.aborted, true);
+  pending.resolve({ status: 'ok', text: '旧任务第二张照片' }); await tick();
+  assert.equal(ui.get('ocr-text').hidden, true);
+  assert.equal(ui.get('read-local').disabled, true);
+});
+
+test('full stop blocks a pending OCR response and removing the current image clears its result', async () => {
+  const pending = deferred(); let calls = 0;
+  const ui = page({ api: { localOCR: () => calls++ ? Promise.resolve({ status: 'ok', text: '重新识别原文' }) : pending.promise } });
+  await uploadPhotos(ui, 2);
+  ui.get('read-local').click(); ui.get('stop').click();
+  pending.resolve({ status: 'ok', text: '停止后迟到的原文' }); await tick();
+  assert.match(ui.get('ocr-status').textContent, /已停止等待识别结果/);
+  assert.equal(ui.get('ocr-text').hidden, true);
+  ui.get('read-local').click(); await tick();
+  assert.equal(ui.get('ocr-text').textContent, '重新识别原文');
+  const [, remove] = ui.get('photos').children[1].children[3].children;
+  remove.click();
+  assert.equal(ui.get('ocr-photo').value, 'photo-1');
+  assert.equal(ui.get('ocr-text').textContent, '');
+  assert.equal(ui.get('ocr-continue').hidden, true);
+  assert.equal(ui.active(), ui.get('upload'));
+});
+
+test('a replacement clears the old OCR text, and no text and failure give separate recovery cues', async () => {
+  let response = { status: 'ok', text: '旧照片原文' };
+  const ui = page({ api: { localOCR: async () => {
+    if (response instanceof Error) throw response;
+    return response;
+  } } });
+  await uploadPhotos(ui);
+  ui.get('read-local').click(); await tick();
+  const [replace] = ui.get('photos').children[0].children[3].children;
+  replace.click(); await uploadPhotos(ui);
+  assert.equal(ui.get('ocr-photo').value, 'photo-1');
+  assert.equal(ui.get('ocr-text').hidden, true);
+  assert.equal(ui.get('ocr-text').textContent, '');
+  response = { status: 'no_text', text: '' };
+  ui.get('read-local').click(); await tick();
+  assert.match(ui.get('ocr-status').textContent, /没有识别到文字.*重拍/);
+  response = new Error('本机识别暂时不可用，请稍后重试。');
+  ui.get('read-local').click(); await tick();
+  assert.match(ui.get('ocr-status').textContent, /识别失败.*重试/);
+  assert.equal(ui.get('ocr-replay').hidden, true);
+});
 
 test('photo preparation blocks sending and survives editing the accompanying question', async () => {
   const ui = page();

@@ -75,6 +75,14 @@ class TaskServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["state"]["facts"][0]["origin"], "image")
         self.assertIn("模型观察", result["answer"])
 
+    async def test_follow_up_focus_targets_selected_photo_and_preserves_other_images(self):
+        service = self.service(reply())
+        await service.process_turn({"text": "这张放大器照片上型号是什么？", "focus_image_id": "photo-2",
+                                    "images": [image(), image("photo-2")]})
+        prompt = json.loads(self.model.messages[0][-1]["content"][0]["text"])
+        self.assertEqual(prompt["focus_image_id"], "photo-2")
+        self.assertEqual([item["id"] for item in prompt["images"]], ["photo-1", "photo-2"])
+
     async def test_no_image_never_claims_visual_observation(self):
         service = self.service(reply(answer="照片里是 Snow 12", facts=[
             fact("product_model", "Snow 12", "Snow 12", origin="image", image_id="fake")]))
