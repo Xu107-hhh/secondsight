@@ -21,7 +21,7 @@
   let scene = 'look';
   let cameraStream = null; let cameraGeneration = 0; let cameraPending = false;
   let recorder = null; let recorderStream = null; let recordingTurn = null; let micPending = false;
-  let heldPointer = null; let ignorePointerClick = false; let editorOpen = false;
+  let heldPointer = null; let heldBounds = null; let ignorePointerClick = false; let editorOpen = false;
   let speechGeneration = 0; let speechController = null; let playingAudio = null; let audioUrl = null;
   let speechCache = null; let observationSpeech = false;
   let quickRequest = null; let quickResult = null; let quickRetry = null; let followUp = null;
@@ -33,9 +33,9 @@
   const observer = SceneObserver.createObserver({
     signature: sampleCamera, capture: visualFrame,
     describe: (image, signal) => api.visual('observe', image, { signal }),
-    onResult: ({ result, image, duplicate, muted }) => {
+    onResult: ({ result, image, duplicate, muted, stillCurrent }) => {
       if (duplicate) return;
-      showVisualResult('observe', image, result, false, !muted);
+      showVisualResult('observe', image, result, false, !muted, stillCurrent);
     },
     onState: renderObservation,
   });
@@ -49,6 +49,21 @@
     statusRevision++;
     $('status').textContent = text;
     $('status').classList.toggle('is-error', error);
+    renderActivity();
+  }
+  function renderActivity(busy = client.snapshot().busy) {
+    const active = {
+      stop: Boolean(busy || recordingTurn || asrController || quickRequest || ocrController),
+      'stop-speech': Boolean(speechController),
+    };
+    for (const [id, visible] of Object.entries(active)) {
+      const button = $(id);
+      if (visible) button.setAttribute('data-active', '');
+      else {
+        if (phoneLayout.matches && scene === 'look' && document.activeElement === button) $('more').focus({ preventScroll: true });
+        button.removeAttribute('data-active');
+      }
+    }
   }
   function showEditor(open) {
     editorOpen = open;
@@ -136,15 +151,16 @@
   }
   function setMicUI(mode, phase) {
     const held = mode !== 'tap';
+    const useMain = held || (phoneLayout.matches && scene === 'look');
     const waiting = phase === 'waiting';
     const recording = phase === 'recording';
     const label = waiting ? '等待麦克风…' : mode === 'hold' ? '松开结束' : '结束录音';
     const defaultLabel = phoneLayout.matches ? '按住说话' : '点击说话';
-    const mainLabel = held && phase ? label : defaultLabel;
+    const mainLabel = useMain && phase ? label : defaultLabel;
     $('mic-label').textContent = mainLabel;
     $('mic').setAttribute('aria-label', mainLabel);
-    $('mic').setAttribute('aria-pressed', String(held && recording));
-    $('mic').setAttribute('aria-busy', String(held && waiting));
+    $('mic').setAttribute('aria-pressed', String(useMain && recording));
+    $('mic').setAttribute('aria-busy', String(useMain && waiting));
     if (tapMic) {
       tapMic.textContent = !held && phase ? label : '点按录音';
       tapMic.setAttribute('aria-pressed', String(!held && recording));
@@ -157,7 +173,7 @@
     const current = recorder; recorder = null;
     if (current) { current.onstop = null; current.ondataavailable = null; if (current.state !== 'inactive') current.stop(); }
     recorderStream?.getTracks().forEach(track => track.stop()); recorderStream = null;
-    resetMicUI();
+    resetMicUI(); renderActivity();
   }
   function stopSpeech() {
     observationSpeech = false;
@@ -170,6 +186,7 @@
       ocrStatus('已停止朗读，识别原文仍保留。');
       renderOcr();
     }
+    renderActivity();
   }
   function closeCamera() {
     const wasOpen = cameraPending || Boolean(cameraStream);
@@ -286,6 +303,7 @@
     if ($('ocr-text').textContent !== ocrText) $('ocr-text').textContent = ocrText;
     $('ocr-continue').hidden = !ocrText;
     $('ocr-continue').disabled = unavailable;
+    renderActivity(busy);
     if (!unavailable && stop.hidden && stopHadFocus) {
       $(ocrText ? 'ocr-replay' : 'read-local').focus();
     }
@@ -355,20 +373,25 @@
       }
     }
   }
-  async function speak(text, { control = $('relisten'), localOnly = false, preferLocal = false, quiet = false, observation = false } = {}) {
+  async function speak(text, { control = $('relisten'), localOnly = false, preferLocal = false, quiet = false, observation = false, stillCurrent = () => true } = {}) {
     stopSpeech();
     if (!String(text || '').trim()) { status('这次没有可朗读的内容，可以阅读回答或继续提问。'); return; }
     observationSpeech = observation;
     const generation = speechGeneration; const taskToken = client.token();
     const controller = new AbortController(); speechController = controller;
-    const current = () => generation === speechGeneration && client.isCurrent(taskToken) && !controller.signal.aborted;
+    const finish = () => { speechController = null; observationSpeech = false; renderActivity(); };
+    const current = () => {
+      if (generation !== speechGeneration || controller.signal.aborted) return false;
+      if (client.isCurrent(taskToken) && stillCurrent()) return true;
+      controller.abort(); finish(); return false;
+    };
+    renderActivity();
     if (speechCache?.text !== text || speechCache.rate !== prefs.rate || speechCache.quick !== preferLocal) {
       speechCache = { text, rate: prefs.rate, quick: preferLocal, parts: new Map() };
     }
     const cache = speechCache.parts;
     const language = /[\u3400-\u9fff]/.test(text) ? /^zh(?:-|_|$)/i : /^en(?:-|_|$)/i;
     let localVoice = (localOnly || preferLocal) && window.speechSynthesis?.getVoices?.().find(voice => voice.localService && language.test(voice.lang));
-    const finish = () => { speechController = null; observationSpeech = false; };
     if (localOnly && !localVoice) { finish(); status('没有可用的本地朗读语音，可以查看原文。'); return; }
     if (!quiet) status('正在准备朗读。');
     let fallback = false;
@@ -426,7 +449,8 @@
     const turn = { mode, finished: false, frame: null, expectedFrame: false };
     recordingTurn = turn; micPending = true;
     setMicUI(mode, 'waiting');
-    status(mode === 'hold' ? '等待麦克风。若出现授权提示，请允许，再试“点按录音”。' : '请允许使用麦克风，等“正在录音”后再说。');
+    const tapPath = scene === 'look' ? '从“更多”选择“点按录音”' : '点“点按录音”';
+    status(mode === 'hold' ? `等待麦克风。若出现授权提示，请允许，再${tapPath}。` : '请允许使用麦克风，等“正在录音”后再说。');
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -483,12 +507,13 @@
           else status(`${review.conflict ? '型号需要核对。' : review.suggestion ? '有转写建议，请核对。' : review.needsReview ? '可能有词听错。' : '已转写。'}请确认后发送，也可以修改。`);
         } catch (error) {
           if (client.isCurrent(token) && error.name !== 'AbortError') {
-            const retry = phoneLayout.matches ? '请试“点按录音”，也可以输入文字。' : '请重新录音或输入文字。';
+            const retry = phoneLayout.matches && scene === 'look' ? '请在“更多”里点按录音或输入文字。' : '请重新录音或输入文字。';
             status(error.name === 'EncodingError' ? `录音无法读取。${retry}` : error.message || `没有听清。${retry}`, true);
           }
         } finally {
           if (recordingTurn === turn) recordingTurn = null;
           if (asrController === controller) asrController = null;
+          renderActivity();
           if (context) context.close().catch(() => {});
         }
       };
@@ -558,7 +583,7 @@
     quickResult = null; quickRetry = null;
     $('quick-result').hidden = true;
   }
-  function showVisualResult(kind, image, result, local, autoPlay) {
+  function showVisualResult(kind, image, result, local, autoPlay, stillCurrent) {
     const text = result.text;
     const empty = !result.has_content;
     const failure = result.failure;
@@ -577,7 +602,7 @@
     $('quick-previous').hidden = !client.snapshot().result;
     const shouldSpeak = quickResult && autoPlay && prefs.autoSpeak;
     status(message || (shouldSpeak ? '识别完成，可以重听或查看完整结果。' : $('quick-result-text').textContent), Boolean(failure));
-    if (shouldSpeak) speak(text, { control: $('quick-replay'), localOnly: local, preferLocal: true, quiet: true, observation: kind === 'observe' });
+    if (shouldSpeak) speak(text, { control: $('quick-replay'), localOnly: local, preferLocal: true, quiet: true, observation: kind === 'observe', stillCurrent });
   }
   async function quickVisual(kind, retryImage = null) {
     if (scene !== 'look' || preparingPhotos) return;
@@ -608,12 +633,19 @@
       if (quickRequest === controller) showVisualResult(kind, image, { text: '', has_content: false, failure: `识别失败。${error.message || '请重试。'}` }, local, false);
     } finally {
       if (quickRequest === controller) quickRequest = null;
+      renderActivity();
     }
   }
   function renderObservation(state, reason) {
     const toggle = $('observe-toggle');
     toggle.textContent = state === 'paused' ? '继续观察' : state === 'active' ? '观察中' : '持续观察';
     toggle.setAttribute('aria-pressed', String(state === 'active'));
+    if (state === 'paused') toggle.setAttribute('data-paused', '');
+    else toggle.removeAttribute('data-paused');
+    $('more-observe').textContent = state === 'paused' ? '继续观察' : '持续观察';
+    $('more-observe').hidden = state === 'active';
+    if (phoneLayout.matches && scene === 'look' && ((state !== 'paused' && document.activeElement === toggle) ||
+        (state === 'idle' && document.activeElement === $('observe-stop')))) $('more').focus({ preventScroll: true });
     $('observe-stop').hidden = state === 'idle';
     if (reason === 'start' || reason === 'resume') status('持续观察已开启。请站定后对准物品。');
     else if (reason === 'pause') status('已暂停观察。可完成手动操作后继续。');
@@ -680,10 +712,11 @@
   function syncCameraLayout() {
     closeCamera();
     const inline = phoneLayout.matches;
+    if (!inline && $('more-dialog').open) $('more-dialog').close();
     $(inline ? 'camera-home' : 'camera-dialog').append($('camera-surface'));
     $('camera-help').setAttribute('aria-live', inline ? 'off' : 'polite');
     $('camera-help').textContent = sceneHints[scene];
-    $('voice-help').textContent = inline ? '可按住说话，也可点按录音。录音会联网转写，取景时只上传结束时的一帧，未取景时会附上本轮照片。' : '点按开始和结束录音，联网转写后可修改再发送。';
+    $('voice-help').textContent = inline ? '按住说话，松开结束。读屏和键盘可激活按钮开始和结束，也可以在更多操作中选择点按录音。录音会联网转写，取景时只上传结束时的一帧。' : '点按开始和结束录音，联网转写后可修改再发送。';
     showEditor(editorOpen);
     if (!recorder && !micPending) resetMicUI();
     renderCamera();
@@ -822,7 +855,7 @@
     finally { if (generation === photoGeneration) { preparingPhotos = false; render(client.snapshot()); } }
   }
   function showDialog(dialog) { dialog._returnFocus = document.activeElement; dialog.showModal(); }
-  for (const dialog of [$('camera-dialog'), $('settings-dialog'), $('observe-consent')]) {
+  for (const dialog of [$('camera-dialog'), $('settings-dialog'), $('observe-consent'), $('more-dialog')]) {
     dialog.addEventListener('keydown', event => {
       if (event.key !== 'Tab') return;
       const items = [...dialog.querySelectorAll('button:not(:disabled), input, select, textarea, a[href], summary')].filter(element => element.getClientRects().length && !element.hidden);
@@ -831,7 +864,12 @@
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     });
-    dialog.addEventListener('close', () => { if (dialog.open) return; if (dialog === $('camera-dialog')) closeCamera(); dialog._returnFocus?.focus(); });
+    dialog.addEventListener('close', () => {
+      if (dialog.open) return;
+      if (dialog === $('camera-dialog')) closeCamera();
+      if (dialog === $('more-dialog')) $('more').setAttribute('aria-expanded', 'false');
+      dialog._returnFocus?.focus({ preventScroll: true });
+    });
     dialog.addEventListener('click', event => { if (event.target === dialog) { const rect = dialog.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close(); } });
   }
   function applyPreferences() {
@@ -872,7 +910,7 @@
   }
   function changeScene(next) {
     if (next === scene) {
-      if (phoneLayout.matches && scene !== 'travel') $(cameraStream ? 'capture' : 'open-camera').focus();
+      if (phoneLayout.matches && scene !== 'travel') $(cameraStream ? (scene === 'look' ? 'quick-describe' : 'capture') : 'open-camera').focus();
       else focusQuestion();
       return;
     }
@@ -902,6 +940,27 @@
   $('type-question').addEventListener('click', () => { cancelAll({ keepPhotos: true, keepCamera: phoneLayout.matches }); focusQuestion(); });
   $('stop').addEventListener('click', () => { cancelAll({ keepCamera: phoneLayout.matches && scene === 'look' }); status('已停止录音、请求与朗读。当前任务仍保留。'); });
   $('stop-speech').addEventListener('click', () => { observer.mute(); stopSpeech(); status('已停止朗读，回答仍保留。'); });
+  $('more').addEventListener('click', () => {
+    const dialog = $('more-dialog');
+    $('more-capture').hidden = !cameraStream || $('capture').disabled;
+    $('more-reset').hidden = !client.snapshot().state && !photos.length && !$('question').value.trim();
+    $('more-tap').disabled = $('tap-mic').disabled;
+    $('more-upload').disabled = $('upload').disabled;
+    $('more-text').disabled = $('type-question').disabled;
+    $('more').setAttribute('aria-expanded', 'true');
+    showDialog(dialog); dialog._returnFocus = $('more');
+  });
+  $('close-more').addEventListener('click', () => $('more-dialog').close());
+  for (const [action, target] of Object.entries({ observe: 'observe-toggle', tap: 'tap-mic', upload: 'upload', text: 'type-question', capture: 'capture', settings: 'open-settings', reset: 'new-task' })) {
+    $(`more-${action}`).addEventListener('click', () => {
+      const dialog = $('more-dialog');
+      dialog._returnFocus = null;
+      dialog.close();
+      if (action === 'tap') ignorePointerClick = false;
+      $(action === 'tap' ? 'mic' : 'more').focus({ preventScroll: true });
+      $(target).click();
+    });
+  }
   $('quick-describe').addEventListener('click', () => quickVisual('describe'));
   $('quick-read').addEventListener('click', () => quickVisual('read'));
   $('quick-retry').addEventListener('click', () => { if (quickRetry) quickVisual(quickRetry.kind, quickRetry.image); });
@@ -938,20 +997,20 @@
   });
   $('observe-stop').addEventListener('click', () => {
     observer.stop(); stopSpeech();
-    $('observe-toggle').focus({ preventScroll: true });
+    $('more').focus({ preventScroll: true });
     status('已停止持续观察。相机仍可用。');
   });
   const mic = $('mic');
   mic.addEventListener('pointerdown', event => {
     if (!phoneLayout.matches || event.isPrimary === false || event.button !== 0 || heldPointer !== null || recorder || micPending) return;
-    heldPointer = event.pointerId; ignorePointerClick = true;
+    heldPointer = event.pointerId; heldBounds = mic.getBoundingClientRect?.(); ignorePointerClick = true;
     try { mic.setPointerCapture?.(event.pointerId); } catch (_) { /* The document listener can still receive release. */ }
     startRecording('hold');
   });
   function endHold(event, cancelled) {
     if (heldPointer !== event.pointerId) return;
-    heldPointer = null;
-    const bounds = mic.getBoundingClientRect?.();
+    const bounds = heldBounds;
+    heldPointer = null; heldBounds = null;
     const tolerance = 24;
     const outside = bounds && (event.clientX < bounds.left - tolerance || event.clientX > bounds.right + tolerance ||
       event.clientY < bounds.top - tolerance || event.clientY > bounds.bottom + tolerance);
@@ -959,7 +1018,8 @@
       if (!recordingTurn) return;
       const waiting = micPending;
       cancelAll({ keepPhotos: true, keepCamera: true });
-      status(waiting ? '麦克风还没就绪。允许后请试“点按录音”。' : '已取消这次录音。也可试“点按录音”。');
+      const tapPath = scene === 'look' ? '从“更多”选择“点按录音”' : '点“点按录音”';
+      status(`${waiting ? '麦克风还没就绪。允许后可' : '已取消这次录音。也可'}${tapPath}。`);
     } else finishRecording();
   }
   mic.addEventListener('pointerup', event => endHold(event, false));
@@ -1008,7 +1068,7 @@
     closeCamera(); draftChanged = true; client.inputChanged(); addPhoto(url);
     const message = `照片已拍好，画面已定格。可以${localOcrAvailable ? '本机读字' : '联网读图'}，或问这张照片。`;
     cameraMessage(message);
-    if (phoneLayout.matches) $('read-current').focus();
+    if (phoneLayout.matches) $(scene === 'look' ? 'quick-read' : 'read-current').focus();
   });
   $('upload').addEventListener('click', () => { closeCamera(); replacementId = null; $('photo-files').multiple = true; $('photo-files').click(); });
   $('photo-files').addEventListener('change', uploadFiles); $('photo-files').addEventListener('cancel', () => { replacementId = null; });

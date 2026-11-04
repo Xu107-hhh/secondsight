@@ -2,9 +2,12 @@
 import asyncio
 import base64
 import copy
+import io
 import json
 import unittest
 from unittest.mock import patch
+
+from PIL import Image
 
 from task_service import TaskError, TaskService, TaskTurnRequest, compare_quantities, normalize_quantity
 
@@ -16,6 +19,14 @@ PNG = "data:image/png;base64," + base64.b64encode(
 
 def image(image_id="photo-1", suffix=""):
     return {"id": image_id, "data_url": PNG + suffix, "label": "产品照片"}
+
+
+def sku_photo(image_id="photo-1"):
+    full = Image.new("RGB", (800, 1200), "white")
+    full.paste("black", (0, 0, 800, 700))
+    data = io.BytesIO()
+    full.save(data, format="PNG")
+    return dict(id=image_id, data_url="data:image/png;base64," + base64.b64encode(data.getvalue()).decode(), label="商品页")
 
 
 def reply(**updates):
@@ -167,6 +178,65 @@ class TaskServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("不能确认", result["answer"])
         self.assertIn("激活状态仍需确认", result["answer"])
         self.assertFalse(any(f["key"] in ("sale_configuration", "reading_activation") for f in result["state"]["facts"]))
+
+    async def test_snow12_selected_fine_print_crop_reuses_the_focused_photo_provenance(self):
+        photo = sku_photo()
+        payload = {"text": "这台 Snow 12 到手能朗读吗？请核对已选套餐。", "images": [image("other"), photo],
+                   "focus_image_id": "photo-1"}
+        baseline = Completion(reply(answer="无法确认。"))
+        baseline_reply = await TaskService(complete=baseline, enable_sku_recheck=False).process_turn(payload)
+        model = Completion(reply(answer="无法确认。", sku_region=[80, 700, 920, 885]),
+                           json.dumps({"sku_quote": "已选商品选项：Snow 12 OCR版", "activation_quote": ""}))
+        result = await TaskService(complete=model).process_turn(payload)
+        self.assertIn("不能确认", baseline_reply["answer"])
+        self.assertEqual(baseline_reply["meta"]["llm_calls"], 1)
+        self.assertIn("所给照片局部可见「已选商品选项：Snow 12 OCR版」", result["answer"])
+        self.assertIn("激活状态仍需确认", result["answer"])
+        self.assertEqual(result["meta"]["llm_calls"], 2)
+        self.assertEqual(result["state"]["images"], baseline_reply["state"]["images"])
+        self.assertEqual(result["state"]["image_origins"], baseline_reply["state"]["image_origins"])
+        found = [f for f in result["state"]["facts"] if f["key"] == "sale_configuration"]
+        self.assertEqual([(f["image_id"], f["value"]) for f in found], [("photo-1", "OCR版")])
+        crop_inputs = model.messages[1][1]["content"]
+        self.assertEqual(len(crop_inputs), 1)
+        cropped = Image.open(io.BytesIO(base64.b64decode(crop_inputs[0]["image_url"]["url"].split(",", 1)[1])))
+        self.assertLess(cropped.height / cropped.width, 0.6)
+        self.assertGreater(min(cropped.getpixel((20, 20))), 245)
+
+    async def test_snow12_crop_failure_or_neutral_options_ask_for_selected_package(self):
+        photo = sku_photo()
+        for readback in (TaskError(429, "繁忙"), "not json", json.dumps({
+            "sku_quote": "备选：Snow 12 OCR版或者标准版", "activation_quote": "Snow 12 OCR版是否已激活？",
+        })):
+            with self.subTest(readback=readback):
+                model = Completion(reply(sku_region=[80, 700, 920, 885]), readback)
+                result = await TaskService(complete=model).process_turn({"text": "Snow 12 到手能朗读吗？", "images": [photo]})
+                self.assertIn("请补拍已选套餐", result["answer"])
+                self.assertIn("问卖家", result["answer"])
+                self.assertEqual(result["meta"]["llm_calls"], 2)
+                self.assertFalse(any(f["key"] in ("sale_configuration", "reading_activation") for f in result["state"]["facts"]))
+
+    async def test_snow12_ignores_unusable_region_and_unrelated_requests_use_one_call(self):
+        photo = sku_photo()
+        model = Completion(reply(sku_region=[0, 0, 1000, 1000]), reply())
+        service = TaskService(complete=model)
+        result = await service.process_turn({"text": "Snow 12 到手能朗读吗？", "images": [photo]})
+        self.assertEqual(result["meta"]["llm_calls"], 1)
+        result = await service.process_turn({"text": "Snow 12 机身有多重？", "images": [photo]})
+        self.assertEqual(result["meta"]["llm_calls"], 1)
+        self.assertNotIn("sku_region", model.messages[1][0]["content"])
+
+    async def test_explicit_sku_verification_uses_one_portrait_fallback_and_reads_adjacent_selected_heading(self):
+        quote = "已选套餐\nSnow 12 标准版（未开通朗读）"
+        model = Completion(reply(sku_region=None, facts=[
+            fact("product_model", "ZOOMAX Snow 12", "ZOOMAX Snow 12", origin="image", image_id="photo-1", subject="Snow 12")
+        ]), json.dumps({"sku_quote": quote, "activation_quote": quote}))
+        result = await TaskService(complete=model).process_turn({
+            "text": "Snow 12 到手能朗读吗？请核对图片里的已选套餐。", "images": [sku_photo()]})
+        self.assertEqual(result["meta"]["llm_calls"], 2)
+        self.assertIn("是标准版", result["answer"])
+        self.assertIn("标注为「未开通」", result["answer"])
+        self.assertEqual(result["answer"].count(quote), 1)
 
     async def test_snow12_identified_from_current_photo_gets_the_matching_manual(self):
         service = TaskService(complete=Completion(reply(facts=[

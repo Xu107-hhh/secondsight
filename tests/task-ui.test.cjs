@@ -92,6 +92,32 @@ async function uploadPhotos(ui, count = 1) {
   for (let i = 0; i < count; i++) { ui.images[start + i].onload(); await tick(); }
 }
 
+test('mobile More opens secondary actions and returns focus when closed', () => {
+  const ui = page({ mobile: true });
+  const more = ui.get('more');
+  assert.ok(more, 'the compact dock needs a More control');
+  more.focus(); more.click();
+  assert.equal(ui.get('more-dialog').open, true);
+  ui.get('close-more').click();
+  assert.equal(ui.get('more-dialog').open, false);
+  assert.equal(ui.active(), more);
+  more.click(); ui.get('more-text').click();
+  assert.equal(ui.get('more-dialog').open, false);
+  assert.equal(ui.active(), ui.get('question'));
+});
+
+test('tap recording from More uses the main control to finish without reopening the dialog', async () => {
+  const ui = page({ mobile: true });
+  ui.get('more').click(); ui.get('more-tap').click(); await tick();
+  assert.equal(ui.get('more-dialog').open, false);
+  assert.equal(ui.get('mic-label').textContent, '结束录音');
+  assert.equal(ui.active(), ui.get('mic'));
+  ui.get('mic').dispatch('pointerdown', { pointerId: 1, button: 0 });
+  ui.get('mic').click(); await tick();
+  assert.equal(ui.turns.length, 1);
+  assert.equal(ui.get('mic-label').textContent, '按住说话');
+});
+
 test('local OCR exposes literal text and keeps the same attachment and draft for an explicit cloud turn', async () => {
   let image;
   const original = '型号 A\n<img src=x>';

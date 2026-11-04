@@ -53,9 +53,10 @@ h3 { font-size: .93rem; font-weight: 750; margin-block: 19px 8px; }
 .voice-button svg { width: 34px; height: 34px; stroke-width: 2; }
 .voice-button[aria-pressed="true"] { background: var(--ink); }
 .interaction-dock { display: contents; }
-#tap-mic, .dock-disclosure, .viewfinder-only { display: none; }
+#tap-mic, .dock-disclosure, .viewfinder-only, .outline-button.viewfinder-only { display: none; }
 .media-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .media-tools .voice-button { grid-column: 1 / -1; grid-row: 1; }
+.look-activity { display: contents; }
 .help-text { color: var(--muted); font-size: .75rem; margin-block: 9px 14px; line-height: 1.65; }
 .activity-status { min-height: 2.9em; padding-block: 4px 12px; font-size: .82rem; color: var(--green); }
 .activity-status.is-error { color: var(--orange-dark); }
@@ -223,21 +224,21 @@ body.has-task .intro-description { font-size: .79rem; }
 }
 @media (max-width: 780px), (hover: none) and (pointer: coarse) and (max-width: 1024px) {
   body[data-scene="look"] {
-    --camera-background: #151917;
-    --camera-control: #232925;
+    --camera-background: #121614;
+    --camera-control: #242b27;
     --camera-text: #fffef9;
     --camera-border: #89978d;
     --camera-highlight: #ffda88;
     background: var(--camera-background);
     color: var(--camera-text);
-    padding-bottom: calc(242px + env(safe-area-inset-bottom));
+    padding-bottom: calc(142px + env(safe-area-inset-bottom));
   }
   body[data-scene="look"] .app-header, body[data-scene="look"] .scene-nav { position: relative; top: auto; z-index: 2; border: 0; background: transparent; }
-  body[data-scene="look"] .app-header { padding-block: max(5px, env(safe-area-inset-top)) 0; }
-  body[data-scene="look"] .brand, body[data-scene="look"] .app-header .quiet-button {
-    background: var(--camera-control); color: var(--camera-text); border-radius: 10px; padding-inline: 10px;
+  body[data-scene="look"] .app-header { padding-block: max(4px, env(safe-area-inset-top)) 0; }
+  body[data-scene="look"] .brand {
+    width: fit-content; min-height: 44px; background: var(--camera-background); color: var(--camera-text); border-radius: 9px; padding-inline: 10px;
   }
-  body[data-scene="look"] .brand-mark, body[data-scene="look"] .brand-en { display: none; }
+  body[data-scene="look"] :is(.brand-mark, .brand-en, #open-settings, .page-footer, #new-task) { display: none; }
   body[data-scene="look"] .brand strong { font-size: 1.12rem; letter-spacing: 0; }
   body[data-scene="look"] .scene-nav { margin-bottom: 0; padding-block: 6px; }
   body[data-scene="look"] :is(.scene-nav button, .camera-home button) {
@@ -246,26 +247,25 @@ body.has-task .intro-description { font-size: .79rem; }
   body[data-scene="look"] .scene-nav button[aria-pressed="true"] {
     color: var(--camera-background); background: var(--camera-highlight); border-color: var(--camera-highlight);
   }
-  body[data-scene="look"] .camera-home { min-height: max(82px, calc(100dvh - 27rem)); margin: 0; position: relative; }
+  body[data-scene="look"] .camera-home { min-height: max(82px, calc(100dvh - 21rem)); margin: 0; position: relative; }
   body[data-scene="look"] .camera-home #camera-surface { display: block; }
   body[data-scene="look"] .camera-home .camera-stage {
     position: fixed; inset: 0; width: 100%; height: 100dvh; border-radius: 0; background: var(--camera-background);
   }
   body[data-scene="look"] .camera-home #camera-video { object-fit: cover; }
   body[data-scene="look"] .camera-home #camera-still { object-fit: contain; }
-  body[data-scene="look"] .camera-home .dialog-heading, body[data-scene="look"] .camera-home .dialog-actions {
+  body[data-scene="look"] .camera-home .dialog-heading {
     position: relative; z-index: 1; padding: 0; margin: 0;
   }
   body[data-scene="look"] .camera-home .dialog-heading { justify-content: end; }
-  body[data-scene="look"] .camera-home .dialog-actions { position: absolute; inset: 0 auto auto 0; max-width: calc(100% - 106px); gap: 4px; }
-  body[data-scene="look"] .camera-home :is(#capture, #read-current, #ask-current, #close-camera) { min-height: 48px; padding: 6px 8px; }
+  body[data-scene="look"] .camera-home .dialog-actions { display: none; }
+  body[data-scene="look"] .camera-home #close-camera { min-height: 48px; padding: 6px 8px; }
   body[data-scene="look"] .camera-home :is(#camera-title, #camera-cloud-help) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   body[data-scene="look"] .camera-home .camera-stage #open-camera { position: absolute; inset: max(24%, 122px) auto auto 50%; transform: translateX(-50%); }
   body[data-scene="look"] .camera-home .camera-stage:has(#camera-still:not([hidden])) #open-camera {
     inset: calc(114px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) auto auto; transform: none;
   }
   body[data-scene="look"] .workspace { position: relative; z-index: 1; }
-  body[data-scene="look"] .page-footer { position: relative; }
   body[data-scene="look"] .answer-panel { padding: 8px 10px; border: 1px solid var(--camera-border); border-radius: 12px; color: var(--camera-text); background: var(--camera-control); }
   body[data-scene="look"] .answer-panel:has(#quick-result:not([hidden])) { display: block; }
   body[data-scene="look"] .answer-panel .section-heading { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
@@ -293,22 +293,26 @@ body.has-task .intro-description { font-size: .79rem; }
   body[data-scene="look"] #quick-result-details summary { min-width: 48px; min-height: 48px; padding: 10px 2px; }
   body[data-scene="look"] .quick-result-actions button { min-width: 48px; padding-inline: 4px; }
   body[data-scene="look"] .interaction-dock {
-    grid-template-columns: minmax(0, 1fr); grid-template-areas: "shortcuts" "media" "status" "disclosure";
-    gap: 4px; padding-block-start: 6px; background: var(--camera-background); color: var(--camera-text); border-color: var(--camera-border);
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.52fr) minmax(48px, .78fr);
+    grid-template-areas: "activity activity activity activity" "status status status status" "describe read speak more";
+    gap: 5px; padding-block-start: 7px; background: var(--camera-background); color: var(--camera-text); border-color: var(--camera-border);
   }
-  body[data-scene="look"] .quick-tools {
-    grid-area: shortcuts; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px;
+  body[data-scene="look"] .interaction-dock :is(.quick-tools, .media-tools) { display: contents; }
+  body[data-scene="look"] #quick-describe { grid-area: describe; }
+  body[data-scene="look"] #quick-read { grid-area: read; }
+  body[data-scene="look"] #more { grid-area: more; display: inline-flex; }
+  body[data-scene="look"] .interaction-dock :is(#upload, #type-question, #tap-mic, .dock-disclosure) { display: none; }
+  body[data-scene="look"] .look-activity {
+    display: flex; flex-wrap: wrap; gap: 5px; grid-area: activity;
   }
-  body[data-scene="look"] .media-tools {
-    grid-area: media; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
-    grid-template-areas: "album speak text" "tap speech stop"; gap: 4px;
-  }
-  body[data-scene="look"] .media-tools #stop-speech { display: inline-flex; grid-area: speech; }
+  body[data-scene="look"] .look-activity :is(#stop, #stop-speech, #observe-toggle, #observe-stop) { display: none; }
+  body[data-scene="look"] .look-activity :is(#stop[data-active], #stop-speech[data-active], #observe-toggle[data-paused], #observe-stop:not([hidden])) { display: inline-flex; flex: 1; }
+  body[data-scene="look"] .look-activity:not(:has(#stop[data-active], #stop-speech[data-active], #observe-toggle[data-paused], #observe-stop:not([hidden]))) { display: none; }
   body[data-scene="look"] .interaction-dock :is(.outline-button, .voice-button) {
     min-width: 48px; min-height: 48px; padding: 5px 3px; background: var(--camera-control); color: var(--camera-text); border-color: var(--camera-border);
     font-size: .81rem; overflow-wrap: anywhere;
   }
-  body[data-scene="look"] .interaction-dock :is(.voice-button, #observe-toggle[aria-pressed="true"]) {
+  body[data-scene="look"] .interaction-dock .voice-button {
     background: var(--camera-highlight); color: var(--camera-background);
   }
   body[data-scene="look"] .interaction-dock .voice-button { min-height: 52px; font-size: .98rem; }
@@ -317,14 +321,22 @@ body.has-task .intro-description { font-size: .79rem; }
     color: var(--camera-text); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
   }
   body[data-scene="look"] .interaction-dock #status.is-error { color: #ffb397; }
-  body[data-scene="look"] .dock-disclosure, body[data-scene="look"] .page-footer :is(p, a) { color: #d7ded8; }
-  body[data-scene="look"] :is(.app-header, .scene-nav, .camera-home, .answer-panel, .interaction-dock) :focus-visible {
+  body[data-scene="look"] #more-dialog {
+    background: var(--camera-background); color: var(--camera-text); border-color: var(--camera-border);
+    border-radius: 18px; max-width: 28rem; padding: 16px;
+  }
+  body[data-scene="look"] #more-dialog .more-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  body[data-scene="look"] #more-dialog button { color: var(--camera-text); background: var(--camera-control); border-color: var(--camera-border); padding-inline: 7px; }
+  body[data-scene="look"] #more-dialog .help-text { color: var(--camera-text); margin-bottom: 0; }
+  body[data-scene="look"] :is(.app-header, .scene-nav, .camera-home, .answer-panel, .interaction-dock, #more-dialog) :focus-visible {
     outline: 3px solid var(--camera-highlight); outline-offset: 1px; box-shadow: 0 0 0 5px var(--camera-background);
   }
   body[data-scene="look"] :is(#task-form, .task-panel, .task-actions, .error-panel) { color: var(--ink); }
-  body[data-scene="look"] :is(.task-panel, .task-actions), body[data-scene="look"]:is(.has-photos, .editor-open) #task-form {
+  body[data-scene="look"] :is(.task-panel, .task-actions:not(:has(#new-task))), body[data-scene="look"]:is(.has-photos, .editor-open) #task-form {
     padding: 12px; background: var(--surface); border-radius: 10px;
   }
+  body[data-scene="look"] .compose-panel .task-actions:has(#new-task), body[data-scene="look"] .compose-panel > .help-text { display: none; }
+  body[data-scene="look"]:has(.look-activity :is(#stop[data-active], #stop-speech[data-active], #observe-stop:not([hidden]))) { padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
   body[data-scene="look"]:is(.editor-open, .large-text) { padding-bottom: 0; }
   body[data-scene="look"]:is(.editor-open, .large-text) .interaction-dock { position: static; margin-inline: -8px; }
   body[data-scene="look"]:is(.editor-open, .large-text) .interaction-dock #status { display: block; }
@@ -333,7 +345,7 @@ body.has-task .intro-description { font-size: .79rem; }
     body[data-scene="look"] { padding-bottom: 0; }
     body[data-scene="look"] .interaction-dock { position: static; margin-inline: -8px; }
     body[data-scene="look"] .camera-home { min-height: 100px; }
-    body[data-scene="look"] .quick-tools { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    body[data-scene="look"] .interaction-dock { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "activity activity" "status status" "describe read" "speak more"; }
   }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }

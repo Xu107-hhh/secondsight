@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#f7f5ed">
   <title>看见 SecondSight · 辅具信息与出行规定</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23ba390c'/%3E%3Cpath d='M7 24Q24 4 41 24Q24 44 7 24Z' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='24' cy='24' r='6' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=3.1-mobile">
+  <link rel="stylesheet" href="style.css?v=3.1-local-lite">
   <script defer src="task-api.js?v=3.1-mobile"></script>
   <script defer src="task-client.js?v=3"></script>
-  <script defer src="observe.js?v=3.1-mobile"></script>
-  <script defer src="app.js?v=3.1-mobile"></script>
+  <script defer src="observe.js?v=3.1-local-lite"></script>
+  <script defer src="app.js?v=3.1-local-lite"></script>
 </head>
 <body data-scene="look">
   <a class="skip-link" href="#composer">跳到输入区</a>
@@ -64,9 +64,6 @@
           <div class="viewfinder-only quick-tools" role="group" aria-label="相机快捷操作">
             <button id="quick-describe" type="button" class="outline-button">看一眼</button>
             <button id="quick-read" type="button" class="outline-button">读文字</button>
-            <button id="observe-toggle" type="button" class="outline-button" aria-describedby="observe-help" aria-pressed="false">持续观察</button>
-            <button id="observe-stop" type="button" class="outline-button" hidden>停止观察</button>
-            <span id="observe-help" hidden>站定后查看物品。选中的相机画面会联网识别。</span>
           </div>
           <div class="media-tools" role="group" aria-label="提问与停止">
             <button id="upload" type="button" class="outline-button" aria-label="从相册上传照片">相册</button>
@@ -74,10 +71,16 @@
               <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="11" y="3" width="10" height="17" rx="5"/><path d="M6 15v1a10 10 0 0 0 20 0v-1M16 26v4M11 30h10"/></svg>
               <span id="mic-label">点击说话</span>
             </button>
+            <button id="more" type="button" class="outline-button viewfinder-only" aria-haspopup="dialog" aria-controls="more-dialog" aria-expanded="false">更多</button>
             <button id="type-question" type="button" class="outline-button" aria-label="输入文字" aria-controls="message-editor">文字</button>
             <button id="tap-mic" type="button" class="outline-button" aria-describedby="voice-help" aria-pressed="false">点按录音</button>
-            <button id="stop-speech" type="button" class="outline-button viewfinder-only">停止朗读</button>
-            <button id="stop" type="button" class="outline-button" aria-label="停止录音、相机、请求或播报">停止</button>
+            <div class="look-activity">
+              <button id="observe-toggle" type="button" class="outline-button viewfinder-only" aria-describedby="observe-help" aria-pressed="false">持续观察</button>
+              <button id="observe-stop" type="button" class="outline-button viewfinder-only" hidden>停止观察</button>
+              <button id="stop-speech" type="button" class="outline-button viewfinder-only">停止朗读</button>
+              <button id="stop" type="button" class="outline-button" aria-label="停止录音、相机、请求或播报">停止</button>
+              <span id="observe-help" hidden>站定后查看物品。选中的相机画面会联网识别。</span>
+            </div>
           </div>
           <p id="voice-help" class="help-text">点按开始和结束录音，联网转写后可修改再发送。</p>
           <p id="status" class="activity-status" role="status" aria-live="polite" aria-atomic="true">准备好了。语音、文字、照片都可以。</p>
@@ -155,6 +158,19 @@
       </div>
       <p id="camera-cloud-help" class="help-text" hidden>联网读图会发送本任务中的所有照片到云端，优先读取当前所选的照片。</p>
     </section>
+  </dialog>
+  <dialog id="more-dialog" aria-labelledby="more-title">
+    <div class="dialog-heading"><h2 id="more-title">更多操作</h2><button id="close-more" type="button" class="quiet-button">关闭</button></div>
+    <div class="more-options">
+      <button id="more-observe" type="button" class="outline-button" aria-describedby="observe-help">持续观察</button>
+      <button id="more-tap" type="button" class="outline-button">点按录音</button>
+      <button id="more-upload" type="button" class="outline-button">从相册选图</button>
+      <button id="more-text" type="button" class="outline-button">输入文字</button>
+      <button id="more-capture" type="button" class="outline-button" hidden>拍照留存</button>
+      <button id="more-settings" type="button" class="outline-button">阅读与语音设置</button>
+      <button id="more-reset" type="button" class="outline-button" hidden>新对话</button>
+    </div>
+    <p class="help-text">语音和提交的画面会联网处理。</p>
   </dialog>
   <dialog id="observe-consent" aria-labelledby="observe-title" aria-describedby="observe-description">
     <h2 id="observe-title">开启持续观察</h2>

@@ -21,9 +21,14 @@ async (page) => {
     await byId('photo-files').setInputFiles(files.map(file => `docs/validation-pack/assets/${file}`));
     await byId('status').filter({ hasText: /照片已添加|已添加.*照片/ }).waitFor({ timeout: 10000 });
   };
+  const secondary = async (action, legacy) => {
+    if (!await byId('more').isVisible()) { await byId(legacy).click(); return; }
+    await byId('more').click();
+    await byId(`more-${action}`).click();
+  };
   async function turn(label, input) {
     if (input) {
-      if (!await byId('question').isVisible()) await byId('type-question').click();
+      if (!await byId('question').isVisible()) await secondary('text', 'type-question');
       await byId('question').fill(input);
     }
     const pending = post('/task/turn');
@@ -63,14 +68,15 @@ async (page) => {
     await byId('open-camera').click();
     await app.waitForFunction(() => document.querySelector('#camera-video').videoWidth > 0);
     const started = Date.now();
-    await byId('capture').click();
+    await secondary('capture', 'capture');
     await byId('camera-still').waitFor({ state: 'visible' });
     results.steps.push({ label: '定格', feedback: await status.innerText(), elapsed_ms: Date.now() - started });
     check(await video.evaluate(el => !el.srcObject), 'camera track retained after freezing');
 
-    const read = post(health.local_ocr ? '/local-ocr' : '/task/turn');
+    const compact = await byId('more').isVisible();
+    const read = post(health.local_ocr ? '/local-ocr' : compact ? '/task/visual' : '/task/turn');
     const readStarted = Date.now();
-    await byId('read-current').click();
+    await byId(compact ? 'quick-read' : 'read-current').click();
     const readResponse = await read;
     const readResult = await readResponse.json();
     results.steps.push({ label: health.local_ocr ? '本机读字' : '联网读图', http: readResponse.status(),
@@ -108,11 +114,12 @@ async (page) => {
       const audio = await playback;
       results.steps.push({ label: '重听回答', http: audio.status(), bytes: (await audio.body()).length });
       check(audio.ok(), 'cloud playback failed');
-      await byId('stop').click();
+      if (await byId('stop-speech').isVisible()) await byId('stop-speech').click();
+      else if (await byId('stop').isVisible()) await byId('stop').click();
       check(await byId('answer').isVisible(), 'stop removed the answer');
     }
 
-    await byId('new-task').click();
+    await secondary('reset', 'new-task');
     await byId('scene-aid').click();
     await upload(['m02.webp']);
     const first = await turn('Snow 12 先问', '我想买这台 Snow 12 看纸质书。到手就能把文字读给我听吗？');

@@ -16,7 +16,8 @@ async (page) => {
     await page.goto(entry);
     const size = await page.evaluate(() => {
       const camera = document.querySelector('#camera-home .camera-stage').getBoundingClientRect();
-      const shortcuts = ['quick-describe', 'quick-read', 'observe-toggle', 'mic', 'tap-mic', 'type-question'];
+      const shortcuts = Array.from(document.querySelectorAll('.interaction-dock button'))
+        .filter(button => button.getClientRects().length).map(button => button.id);
       return { width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth,
         cameraRatio: (camera.width * camera.height) / (innerWidth * innerHeight),
         targets: shortcuts.map(id => {
@@ -26,6 +27,7 @@ async (page) => {
     });
     check(size.cameraRatio >= 0.7, `camera covers ${Math.round(size.cameraRatio * 100)}% at ${width}×${height}`);
     check(size.scrollWidth <= width, `horizontal overflow at ${width}×${height}`);
+    check(size.targets.map(([id]) => id).join(',') === 'quick-describe,quick-read,mic,more', `unexpected idle controls at ${width}×${height}`);
     for (const [id, box] of size.targets) {
       check(box && box.width >= 48 && box.height >= 48, `${id} has a small touch target`);
       check(box.top >= 0 && box.bottom <= height, `${id} outside the viewport`);
@@ -49,11 +51,18 @@ async (page) => {
   await page.locator('#send').click();
   await page.locator('#answer').waitFor();
   check(await beforeDock('answer-text'), 'follow-up result is outside the viewfinder');
-  const tapIsReachable = await page.locator('#tap-mic').evaluate(button => {
+  const moreIsReachable = await page.locator('#more').evaluate(button => {
     const bounds = button.getBoundingClientRect();
     return button.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2));
   });
-  check(tapIsReachable, 'another panel intercepts tap recording after an answer');
+  check(moreIsReachable, 'another panel intercepts More after an answer');
+  await page.locator('#more').press('Enter');
+  await page.locator('#more-dialog').waitFor();
+  for (const id of ['more-tap', 'more-observe', 'more-upload', 'more-text', 'more-settings', 'more-capture']) {
+    check(await page.locator(`#${id}`).isVisible(), `${id} is missing from More`);
+  }
+  await page.keyboard.press('Escape');
+  check(await page.locator('#more').evaluate(button => document.activeElement === button), 'dismissed More did not restore focus');
   await page.locator('#answer-expand').click();
   check(await page.locator('#answer-expand').getAttribute('aria-expanded') === 'true', 'cannot open the complete answer');
   await page.evaluate(() => {
@@ -66,5 +75,6 @@ async (page) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(entry);
   check(await page.locator('#quick-describe').isHidden(), 'mobile shortcut leaked onto desktop');
+  check(await page.locator('#more').isHidden(), 'mobile More leaked onto desktop');
   return measurements;
 }

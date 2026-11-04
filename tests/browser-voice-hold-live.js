@@ -86,19 +86,24 @@ async (page) => {
       if (holding) await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
       await touch.detach();
     }
-    await at('tap-mic').tap();
+    const compact = await at('more').isVisible();
+    if (compact) { await at('more').tap(); await at('more-tap').tap(); }
+    else await at('tap-mic').tap();
     await at('status').filter({ hasText: /麦克风已就绪|正在录音/ }).waitFor({ timeout: 7000 });
+    if (compact) check(await at('stop').isVisible(), 'recording has no contextual cancel control');
     await page.waitForTimeout(5400);
     const tapAsr = post('/asr');
     const tapTurn = post('/task/turn');
-    await at('tap-mic').tap();
+    await at(compact ? 'mic' : 'tap-mic').tap();
     const tapResult = await tapAsr;
     const tapAnswer = await tapTurn;
     check(tapResult.ok() && tapAnswer.ok(), 'two-touch fallback failed to answer');
     check(await currentCamera(), 'tap fallback stopped the viewfinder');
     result.steps.push({ phase: 'tap_fallback', asr: tapResult.status(), answer: tapAnswer.status(), camera_track_live: true });
-    await at('stop').click();
-    check(await currentCamera(), 'stopping requests shut down the viewfinder');
+    if (!compact) {
+      await at('stop').click();
+      check(await currentCamera(), 'stopping requests shut down the viewfinder');
+    }
     await at('close-camera').click();
     check(await at('camera-video').evaluate(video => !video.srcObject && window.holdProbeTrack.readyState === 'ended'),
       'closing the camera did not release its track');
