@@ -123,15 +123,15 @@ test('a new spoken turn hides handoff until its matching transcript arrives', as
   const ui = page({ mobile: true });
   ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
   const rt = ui.realtimeOptions();
-  rt.onSpeechStart({ itemId: 'one' }); rt.onTranscript('user', '这台配置呢？', true, { itemId: 'one' });
+  rt.onSpeechStart({ itemId: 'one' }); rt.onTranscript('user', '请把文字朗读给我听。', true, { itemId: 'one' });
   assert.equal(ui.get('realtime-handoff').hidden, false);
   rt.onSpeechStart({ itemId: 'two' });
   assert.equal(ui.get('realtime-handoff').hidden, true);
-  rt.onTranscript('user', '旧配置问题', true, { itemId: 'one' });
+  rt.onTranscript('user', '旧朗读问题', true, { itemId: 'one' });
   assert.equal(ui.get('realtime-handoff').hidden, true);
-  rt.onTranscript('user', '这台朗读功能呢？', true, { itemId: 'two' });
+  rt.onTranscript('user', '再朗读一下这段文字。', true, { itemId: 'two' });
   ui.get('realtime-handoff').click();
-  assert.match(ui.get('question').value, /这台朗读功能/); assert.doesNotMatch(ui.get('question').value, /旧配置问题/);
+  assert.match(ui.get('question').value, /再朗读一下这段文字/); assert.doesNotMatch(ui.get('question').value, /旧朗读问题/);
 });
 test('full photo collection keeps realtime question and queues its frame until a slot is freed', async () => {
   const ui = page({ mobile: true }); await uploadPhotos(ui, 4);
@@ -147,6 +147,38 @@ test('full photo collection keeps realtime question and queues its frame until a
   assert.equal(ui.get('photos').children.length, 4); assert.equal(ui.get('pending-realtime-note').hidden, true);
   ui.get('task-form').dispatch('submit'); await tick();
   assert.equal(ui.turns[0].images.length, 4); assert.match(ui.turns[0].text, /这款套餐/);
+});
+test('explicit specs and specialty questions automatically become editable evidence drafts', async () => {
+  for (const question of ['请读一下屏幕尺寸和机身重量。', '这款到手就能朗读吗？', '请对比两款商品的参数。', '高铁还有四小时，怎么申请进站引导？']) {
+    const ui = page({ mobile: true }); ui.get('question').value = '已有补充';
+    ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+    ui.get('camera-video').videoWidth = 1280; ui.get('camera-video').videoHeight = 720;
+    const rt = ui.realtimeOptions(); rt.onSpeechStart({ itemId: 'one' }); rt.onSpeechEnd({ itemId: 'one' });
+    rt.onTranscript('user', question, true, { itemId: 'one' });
+    assert.equal(ui.realtime.active, false, question); assert.equal(ui.turns.length, 0, 'must wait for confirmation');
+    assert.ok(ui.get('question').value.includes(question)); assert.match(ui.get('question').value, /已有补充/);
+    assert.equal(ui.get('photos').children.length, 1); assert.match(ui.get('status').textContent, /核对/);
+    assert.ok(ui.realtimeCalls.some(call => call[0] === 'interrupt'));
+  }
+});
+test('ordinary object, color and general reading questions stay in realtime', async () => {
+  for (const question of ['这是什么物品？', '杯子是什么颜色？', '请读一下这张图上的文字。', '请把文字朗读给我听。']) {
+    const ui = page({ mobile: true }); ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+    const rt = ui.realtimeOptions(); rt.onSpeechStart({ itemId: 'one' }); rt.onSpeechEnd({ itemId: 'one' });
+    rt.onTranscript('user', question, true, { itemId: 'one' });
+    assert.equal(ui.realtime.active, true, question); assert.equal(ui.get('question').value, '');
+    rt.onTranscript('assistant', '可以，我来看看。', false); assert.equal(ui.get('realtime-answer').textContent, '可以，我来看看。');
+    ui.hide();
+  }
+});
+test('automatic handoff narrates only a safe transition when automatic reading is enabled', async () => {
+  const spoken = [];
+  const ui = page({ mobile: true, autoSpeak: true, api: { synthesize: async text => { spoken.push(text); return new Blob(['safe transition']); } } });
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  const rt = ui.realtimeOptions(); rt.onSpeechStart({ itemId: 'one' }); rt.onSpeechEnd({ itemId: 'one' });
+  rt.onTranscript('user', '请读机身重量。', true, { itemId: 'one' }); await tick();
+  assert.equal(ui.realtime.active, false); assert.match(spoken.join(''), /需要核对/);
+  assert.doesNotMatch(spoken.join(''), /105|123|重量是/); ui.get('stop-speech').click();
 });
 
 async function uploadPhotos(ui, count = 1) {

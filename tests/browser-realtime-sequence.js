@@ -1,6 +1,8 @@
 /* Real cloud, controlled synthetic video/audio. Not acoustic or phone validation. */
 async page => {
-  await page.addInitScript(() => {
+  const roundCount = new URL(page.url()).searchParams.get('qa_rounds') === '3' ? 3 : 20;
+  const delayedAsr = new URL(page.url()).searchParams.get('qa_delay_asr') === '1';
+  await page.addInitScript(delayedAsr => {
     const probe = window.sequenceProbe = { events: [], audio: [], errors: [] };
     const NativePeer = window.RTCPeerConnection;
     window.RTCPeerConnection = class extends NativePeer {
@@ -10,10 +12,15 @@ async page => {
           try {
             const event = JSON.parse(e.data);
             probe.events.push({ type: event.type, at: performance.now(), transcript: event.transcript,
+              status: event.response?.status,
               delta: event.type === 'response.audio_transcript.delta' ? event.delta : undefined,
               error: event.error?.code });
+            if (delayedAsr && event.type === 'conversation.item.input_audio_transcription.completed') {
+              e.stopImmediatePropagation();
+              setTimeout(() => channel.onmessage?.({data:e.data}), 1800);
+            }
           } catch (_) {}
-        });
+        }, true);
         this.addEventListener('datachannel', e => watch(e.channel));
         const create = this.createDataChannel.bind(this);
         this.createDataChannel = (...args) => { const channel = create(...args); watch(channel); return channel; };
@@ -51,7 +58,7 @@ async page => {
       }
       return new MediaStream(tracks);
     };
-  });
+  }, delayedAsr);
   await page.reload();
   if (new URL(page.url()).hostname.endsWith('modelscope.cn')) {
     await page.frameLocator('iframe[src*=".ms.show"]').first().locator('#realtime-toggle').waitFor({ timeout: 45000 });
@@ -71,22 +78,24 @@ async page => {
     p.say = index => { const source=p.context.createBufferSource();source.buffer=p.sounds[index];source.connect(p.destination);source.start(); };
   });
   const rounds = [];
-  for (let index = 0; index < 20; index++) {
+  for (let index = 0; index < roundCount; index++) {
     const start = await page.evaluate(i => {
       const p=window.sequenceProbe;p.paint(i);
       return {event:p.events.length,audio:p.audio.length,at:performance.now()};
     },index);
     await page.waitForTimeout(700);
     await page.evaluate(() => window.sequenceProbe.say(0));
-    const interrupted = [3,8,13].includes(index);
+    const interrupted = roundCount === 3 ? index === 1 : [3,8,13].includes(index);
+    let terminalFrom = start.event;
     try {
       await page.waitForFunction(n => window.sequenceProbe.events.slice(n).some(e=>e.type==='response.created'),start.event,{timeout:12000});
       if (interrupted) {
         await page.waitForTimeout(200);
+        terminalFrom = await page.evaluate(() => window.sequenceProbe.events.length);
         await page.evaluate(() => window.sequenceProbe.say(1));
         await page.waitForFunction(n=>window.sequenceProbe.events.slice(n).filter(e=>e.type==='response.created').length>=2,start.event,{timeout:12000});
       }
-      await page.waitForFunction(n => window.sequenceProbe.events.slice(n).some(e=>e.type==='response.done'),start.event,{timeout:12000});
+      await page.waitForFunction(n => window.sequenceProbe.events.slice(n).some(e=>e.type==='response.done' && e.status==='completed'),terminalFrom,{timeout:12000});
       await page.waitForTimeout(900);
     } catch (_) { rounds.push({index:index+1,failure:'Response deadline',interrupted}); }
     rounds.push(await page.evaluate(({start,index,interrupted})=>({index:index+1,expected:['红色杯子','蓝色盒子','绿色书本'][index%3],interrupted,
@@ -96,6 +105,6 @@ async page => {
   await page.locator('#realtime-end').click();
   const before = await page.evaluate(()=>window.sequenceProbe.audio.filter(e=>e.type==='playing').length);
   await page.waitForTimeout(1500);
-  return {environment:'Controlled synthetic camera/microphone and real WebRTC; playback timing is not acoustic timing',rounds,
+  return {environment:'Controlled synthetic camera/microphone and real WebRTC; playback timing is not acoustic timing',delayedAsr,rounds,
     stopped:await page.evaluate(n=>({panelHidden:document.querySelector('#realtime-panel').hidden,latePlaying:window.sequenceProbe.audio.filter(e=>e.type==='playing').length-n}),before)};
 }

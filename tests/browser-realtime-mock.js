@@ -9,6 +9,7 @@ async (page) => {
   await page.route('**/realtime/health', route => route.fulfill({ json: { ok: true, configured: true, model: 'qwen3.8-omni-flash-realtime' } }));
   await page.route('**/realtime/session', route => route.fulfill({ contentType: 'application/sdp', body: 'v=0\r\no=mock\r\n' }));
   await page.addInitScript(() => {
+    localStorage.setItem('secondsight_v2_preferences', JSON.stringify({ autoSpeak: false, font: 'normal', rate: 1 }));
     window.realtimeProbe = { peers: [], sent: [], replacements: [], media: [] };
     const getMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = async constraints => {
@@ -47,9 +48,11 @@ async (page) => {
     check(await page.evaluate(() => JSON.stringify(realtimeProbe.replacements) === '[null,null,"audio","video"]'), 'media gate/order failed');
     await page.evaluate(() => {
       const peer = realtimeProbe.peers.at(-1);
+      peer.emit({ type: 'input_audio_buffer.speech_started', item_id: 'one' });
+      peer.emit({ type: 'input_audio_buffer.speech_stopped', item_id: 'one' });
+      peer.emit({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'one', transcript: '请把文字朗读给我听。' });
       peer.emit({ type: 'response.created', response: { id: 'old' } });
       peer.emit({ type: 'response.audio_transcript.delta', response_id: 'old', delta: '画面里有一份商品说明。' });
-      peer.emit({ type: 'conversation.item.input_audio_transcription.completed', transcript: '这款到手就能朗读吗？' });
     });
     await page.locator('#realtime-interrupt').click();
     await page.evaluate(() => realtimeProbe.peers.at(-1).emit({ type: 'response.audio_transcript.delta', response_id: 'old', delta: '这句应被丢弃' }));
@@ -69,6 +72,20 @@ async (page) => {
     await page.locator('#close-camera').click();
     check(await page.evaluate(() => realtimeProbe.media.at(-1).getTracks().every(t => t.readyState === 'ended')), 'camera not released');
   }
+  await page.goto(entry); await start();
+  await page.evaluate(() => {
+    const peer = realtimeProbe.peers.at(-1);
+    peer.emit({ type: 'input_audio_buffer.speech_started', item_id: 'spec' });
+    peer.emit({ type: 'input_audio_buffer.speech_stopped', item_id: 'spec' });
+    peer.emit({ type: 'response.created', response: { id: 'unchecked' } });
+    peer.emit({ type: 'response.audio_transcript.delta', response_id: 'unchecked', delta: '重量是105克。' });
+  });
+  check(await page.locator('#realtime-answer').textContent() === '', 'unchecked answer escaped before ASR');
+  await page.evaluate(() => realtimeProbe.peers.at(-1).emit({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'spec', transcript: '请读屏幕尺寸和机身重量。' }));
+  check(await page.locator('#realtime-panel').isHidden(), 'precise specs did not leave realtime');
+  check((await page.locator('#question').inputValue()).includes('请读屏幕尺寸和机身重量。'), 'handoff lost the original question');
+  check(await page.locator('#photos .photo-item').count() === 1, 'handoff lost the captured frame');
+  check(await page.evaluate(() => realtimeProbe.peers.at(-1).connectionState === 'closed'), 'handoff left the old peer open');
   await page.goto(entry); await start();
   await page.evaluate(() => window.dispatchEvent(new Event('offline')));
   check(await page.locator('#realtime-panel').isHidden(), 'offline retained session');

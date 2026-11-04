@@ -66,6 +66,7 @@
     function interrupt() {
       const session = active;
       if (!session || !session.configured) return;
+      session.deferredResponse = null;
       silence(session);
       if (session.responseId) session.cancelled.add(session.responseId);
       if (session.responding) send(session, { type: 'response.cancel' });
@@ -73,8 +74,14 @@
       notify('listening', '我在听，可以继续说。');
       mark(session, 'interrupted');
     }
+    function resumeDeferred(session) {
+      const deferred = session.deferredResponse;
+      if (!current(session) || !deferred?.done || !session.transcriptReady || session.userSpeaking || deferred.itemId !== session.inputItemId) return;
+      session.deferredResponse = null;
+      send(session, { type: 'response.create' });
+    }
     async function play(session) {
-      if (!current(session) || !session.remote || !session.responseId || session.cancelled.has(session.responseId)) return;
+      if (!current(session) || !session.transcriptReady || session.userSpeaking || !session.remote || !session.responseId || session.cancelled.has(session.responseId)) return;
       session.audio.srcObject = session.remote; session.audio.muted = false;
       try {
         await session.audio.play();
@@ -132,7 +139,7 @@
       }
       if (!session.configured) return;
       if (type === 'input_audio_buffer.speech_started') {
-        session.inputItemId = event.item_id || null;
+        session.inputItemId = event.item_id || null; session.transcriptReady = false;
         session.userSpeaking = true; interrupt(); options.onSpeechStart?.({ itemId: session.inputItemId }); return;
       }
       if (type === 'input_audio_buffer.speech_stopped') {
@@ -141,21 +148,49 @@
       }
       if (type === 'conversation.item.input_audio_transcription.completed') {
         if (session.inputItemId && event.item_id !== session.inputItemId) return;
-        options.onTranscript?.('user', String(event.transcript || ''), true, { itemId: event.item_id || null }); return;
+        const text = String(event.transcript || '');
+        if (!text.trim()) { interrupt(); notify('listening', '没有听清，请再说一次，或使用文字提问。'); return; }
+        // The app may synchronously hand a precise question to the evidence flow.
+        // Do not release any remote audio or provisional answer before that decision.
+        options.onTranscript?.('user', text, true, { itemId: event.item_id || null });
+        if (!current(session)) return;
+        session.transcriptReady = true;
+        resumeDeferred(session);
+        if (session.responseId) {
+          if (session.responding) notify('speaking', '正在回答，直接开口即可打断。');
+          if (session.text) { mark(session, 'first_text'); options.onTranscript?.('assistant', session.text, Boolean(session.textComplete)); }
+          play(session);
+        }
+        return;
       }
       if (type === 'response.created') {
         const id = event.response?.id;
         if (!id || session.cancelled.has(id)) return;
-        session.responseId = id; session.responding = true; session.text = '';
+        session.responseId = id; session.responding = true; session.text = ''; session.textComplete = false;
         if (session.userSpeaking) { interrupt(); return; }
-        notify('speaking', '正在回答，直接开口即可打断。'); play(session); return;
+        if (!session.transcriptReady) {
+          // RTP cannot be replayed after a late transcript. Cancel now and request
+          // a fresh response only after both intent approval and cancellation finish.
+          silence(session); session.cancelled.add(id);
+          session.deferredResponse = { id, itemId: session.inputItemId, done: false };
+          send(session, { type: 'response.cancel' });
+          session.responding = false; session.responseId = null;
+          return;
+        }
+        if (session.transcriptReady) { notify('speaking', '正在回答，直接开口即可打断。'); play(session); }
+        return;
       }
       const responseId = event.response_id || event.response?.id;
+      if (type === 'response.done' && session.deferredResponse?.id === responseId) {
+        session.deferredResponse.done = true; resumeDeferred(session); return;
+      }
       if (!session.responseId || session.cancelled.has(responseId) || (responseId && responseId !== session.responseId)) return;
       if (['response.audio_transcript.delta', 'response.text.delta'].includes(type)) {
-        session.text += event.delta || ''; mark(session, 'first_text'); options.onTranscript?.('assistant', session.text, false);
+        session.text += event.delta || '';
+        if (session.transcriptReady) { mark(session, 'first_text'); options.onTranscript?.('assistant', session.text, false); }
       } else if (['response.audio_transcript.done', 'response.text.done'].includes(type)) {
-        session.text = event.transcript || event.text || session.text; options.onTranscript?.('assistant', session.text, true);
+        session.text = event.transcript || event.text || session.text; session.textComplete = true;
+        if (session.transcriptReady) options.onTranscript?.('assistant', session.text, true);
       } else if (type === 'response.done') {
         session.responding = false;
         notify('listening', '可以继续问，说话即可打断。');
@@ -173,7 +208,7 @@
       session.setupTimer = later(session, () => fail(session, '实时连接超时，请重试或使用点按录音。'), 25000);
       try {
         const local = await gum({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-          video: withVideo && !cameraStream ? { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } } : false });
+          video: withVideo && !cameraStream ? { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } } : false });
         if (!current(session)) { local.getTracks().forEach(track => track.stop()); return false; }
         session.local = local; session.camera = cameraStream || (local.getVideoTracks().length ? local : null);
         session.audioTrack = local.getAudioTracks()[0];

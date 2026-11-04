@@ -25,7 +25,7 @@ async page => {
     const NativeAudio = window.Audio;
     window.Audio = function(...args) {
       const audio = new NativeAudio(...args);
-      audio.addEventListener('playing', () => window.realtimeProbe.audio.push({ type: 'playing', time: performance.now() }));
+      audio.addEventListener('playing', () => window.realtimeProbe.audio.push({ type: 'playing', kind: audio.srcObject ? 'realtime' : 'speech', time: performance.now() }));
       audio.addEventListener('pause', () => window.realtimeProbe.audio.push({ type: 'pause', time: performance.now() }));
       return audio;
     };
@@ -41,17 +41,19 @@ async page => {
   try {
     await page.waitForFunction(() => (window.realtimeProbe.events.some(e => e.type === 'response.done') && window.realtimeProbe.audio.some(e => e.type === 'playing')) ||
       window.realtimeProbe.events.some(e => e.type === 'error') ||
+      (document.querySelector('#realtime-panel').hidden && document.querySelector('#question').value.includes('核对资料')) ||
       document.querySelector('#status').textContent.includes('连接超时'), null, { timeout: 45000 });
   } catch (_) { report.failures.push('No completed model response before observation deadline'); }
   report.probe = await page.evaluate(() => window.realtimeProbe);
   report.ui = await page.evaluate(() => ({ state: document.querySelector('#realtime-state').textContent,
     status: document.querySelector('#status').textContent, answer: document.querySelector('#realtime-answer').textContent,
-    user: document.querySelector('#realtime-user').textContent }));
+    user: document.querySelector('#realtime-user').textContent, draft: document.querySelector('#question').value,
+    photoCount: document.querySelectorAll('#photos img').length }));
   if (await page.locator('#realtime-end').isVisible()) await page.locator('#realtime-end').click();
-  const before = await page.evaluate(() => window.realtimeProbe.audio.filter(e => e.type === 'playing').length);
+  const before = await page.evaluate(() => window.realtimeProbe.audio.filter(e => e.type === 'playing' && e.kind === 'realtime').length);
   await page.waitForTimeout(1500);
   report.ended = await page.evaluate(() => ({ panelHidden: document.querySelector('#realtime-panel').hidden,
-    latePlaying: window.realtimeProbe.audio.filter(e => e.type === 'playing').length,
+    latePlaying: window.realtimeProbe.audio.filter(e => e.type === 'playing' && e.kind === 'realtime').length,
     cameraLive: document.querySelector('#camera-video').srcObject?.getVideoTracks().some(t => t.readyState === 'live') || false }));
   report.ended.latePlaying -= before;
   return report;
