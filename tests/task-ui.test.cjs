@@ -29,7 +29,7 @@ function fakeClock() {
 }
 
 function page(overrides = {}) {
-  const elements = new Map(); let doc; let recorder; const audios = []; const turns = []; const images = []; const offlineRenders = [];
+  const elements = new Map(); let doc; let recorder; const audios = []; const turns = []; const images = []; const offlineRenders = []; const documentEvents = new Map();
   class Element {
     constructor(id = '') { this.id = id; this.hidden = false; this.open = false; this.disabled = false; this.value = ''; this.checked = false; this.children = []; this.listeners = {}; this.attributes = {}; this.style = { setProperty() {} }; this.classList = { toggle() {} }; }
     addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
@@ -45,14 +45,18 @@ function page(overrides = {}) {
     close() { this.open = false; this.dispatch('close'); }
     click() { this.dispatch('click'); }
     play() { return Promise.resolve(); }
-    pause() {}
+    pause() { this.pauseCalls = (this.pauseCalls || 0) + 1; }
     load() {}
     getContext() { return { drawImage() {} }; }
     toDataURL() { return 'data:image/jpeg;base64,/9j/dGVzdA=='; }
   }
   const html = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8');
-  for (const match of html.matchAll(/id="([^"]+)"/g)) elements.set(match[1], new Element(match[1]));
-  doc = { getElementById: id => elements.get(id), body: new Element(), documentElement: new Element(), activeElement: new Element(), createElement: () => new Element(), querySelectorAll: () => [] };
+  for (const [, id, tail] of html.matchAll(/id="([^"]+)"([^>]*)/g)) {
+    const element = new Element(id); elements.set(id, element);
+    const pressed = /aria-pressed="([^"]+)"/.exec(tail);
+    if (pressed) element.setAttribute('aria-pressed', pressed[1]);
+  }
+  doc = { getElementById: id => elements.get(id), body: new Element(), documentElement: new Element(), activeElement: new Element(), createElement: () => new Element(), querySelectorAll: () => [], addEventListener: (type, fn) => documentEvents.set(type, fn) };
   const api = { turn: async body => { turns.push(body); return result(); }, synthesize: async () => new Blob(['audio']), transcribe: async () => '语音文本', health: async () => ({ ok: true }), ...overrides.api };
   const tracks = [{ stop() {} }];
   const saved = new Map([[TaskClient.PREFERENCES_KEY, JSON.stringify({ autoSpeak: overrides.autoSpeak || false })], ['ss_cfg', JSON.stringify({ rate: 1.2, legacy: true })]]);
@@ -68,9 +72,15 @@ function page(overrides = {}) {
     stop() { this.state = 'inactive'; this.ondataavailable?.({ data: new Blob(['audio']) }); this.onstop?.(); }
   }
   window.speechSynthesis = overrides.speechSynthesis;
-  const context = { document: doc, window, navigator: { mediaDevices: { getUserMedia: overrides.getUserMedia || (async () => ({ getTracks: () => tracks })) } }, TaskClient, TaskAPI: { createTaskAPI: () => api }, MediaRecorder: Recorder, Image: class { constructor() { images.push(this); this.naturalWidth = 100; this.naturalHeight = 100; } }, Blob, URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} }, Audio: class extends Element { constructor() { super(); audios.push(this); } }, SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } }, DOMException, AbortController, setTimeout, clearTimeout, setInterval, clearInterval, console, Float32Array, ...overrides.clock };
+  window.matchMedia = () => ({ matches: Boolean(overrides.mobile), addEventListener() {} });
+  window.confirm = overrides.confirm || (() => true);
+  const context = { document: doc, window, navigator: { mediaDevices: { getUserMedia: overrides.getUserMedia || (async () => ({ getTracks: () => tracks })) } }, TaskClient, TaskAPI: { createTaskAPI: () => api }, MediaRecorder: Recorder, Image: class { constructor() { images.push(this); this.naturalWidth = 100; this.naturalHeight = 100; } }, Blob, URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} }, Audio: class extends Element {
+    constructor() { super(); audios.push(this); }
+    play() { return overrides.playAudio ? overrides.playAudio(audios.length) : super.play(); }
+  }, SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } }, DOMException, AbortController, setTimeout, clearTimeout, setInterval, clearInterval, console, Float32Array, ...overrides.clock };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8'), context);
-  return { get: id => elements.get(id), turns, audios, images, saved, offlineRenders, active: () => doc.activeElement, recorder: () => recorder };
+  return { get: id => elements.get(id), turns, audios, images, saved, offlineRenders, active: () => doc.activeElement, recorder: () => recorder,
+    hide() { doc.visibilityState = 'hidden'; documentEvents.get('visibilitychange')?.(); } };
 }
 
 async function uploadPhotos(ui, count = 1) {
@@ -385,11 +395,24 @@ test('late task response cannot survive ending or new task in actual UI', async 
 test('evidence and next query stored context without an unnecessary new photo turn', async () => {
   const ui = page();
   ui.get('question').value = '比较助视器'; ui.get('task-form').dispatch('submit'); await tick();
+  ui.get('question').value = '暂存的另一个问题'; ui.get('question').dispatch('input');
   ui.get('query-evidence').click(); await tick();
+  assert.equal(ui.get('question').value, '暂存的另一个问题');
   ui.get('query-next').click(); await tick();
+  assert.equal(ui.get('question').value, '暂存的另一个问题');
   assert.equal(ui.turns[1].action, 'evidence'); assert.equal(ui.turns[1].text, '');
   assert.deepEqual(Array.from(ui.turns[1].images), []);
   assert.equal(ui.turns[2].action, 'next'); assert.equal(ui.turns[2].text, '');
+});
+
+test('explicitly selecting a different photo stops narration about the previous photo', async () => {
+  const ui = page({ autoSpeak: true });
+  await uploadPhotos(ui, 2);
+  ui.get('question').value = '读这张照片'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.audios.length, 1);
+  const audio = ui.audios[0];
+  ui.get('ocr-photo').value = 'photo-1'; ui.get('ocr-photo').dispatch('change');
+  assert.ok(audio.pauseCalls > 0);
 });
 
 test('server-ended task disables compose until the user starts a new task', async () => {
@@ -435,4 +458,106 @@ test('late initial health cannot overwrite an active task status', async () => {
   health.resolve({ ok: false }); await tick();
   assert.equal(checks, 1); assert.equal(ui.get('status').textContent, pending);
   turn.resolve(result()); await tick();
+});
+
+test('mobile camera waits for permission, opens inline and releases when backgrounded', async () => {
+  let opens = 0; let stops = 0;
+  const ui = page({ mobile: true, getUserMedia: async options => {
+    opens++; assert.equal(options.video.facingMode.ideal, 'environment');
+    return { getTracks: () => [{ stop() { stops++; } }] };
+  } });
+  assert.equal(opens, 0);
+  assert.equal(ui.get('scene-look').attributes['aria-pressed'], 'true');
+  ui.get('open-camera').click(); await tick();
+  assert.equal(opens, 1); assert.equal(ui.get('camera-dialog').open, false);
+  assert.match(ui.get('status').textContent, /相机已就绪/);
+  ui.hide(); assert.equal(stops, 1); assert.equal(ui.get('camera-video').srcObject, null);
+});
+
+test('second camera frame becomes the current question focus and marks the previous answer', async () => {
+  const ui = page({ mobile: true });
+  for (const label of ['正面', '背面']) {
+    ui.get('open-camera').click(); await tick();
+    if (label === '背面') assert.match(ui.get('answer-indicator').textContent, /上一次回答.*当前取景/);
+    ui.get('camera-video').videoWidth = 100; ui.get('camera-video').videoHeight = 100;
+    ui.get('capture').click();
+    if (label === '背面') assert.match(ui.get('answer-indicator').textContent, /上一次/);
+    ui.get('question').value = `请读${label}`;
+    ui.get('task-form').dispatch('submit'); await tick();
+  }
+  assert.equal(ui.turns[0].focus_image_id, 'photo-1');
+  assert.equal(ui.turns[1].focus_image_id, 'photo-2');
+  assert.equal(ui.get('history-panel').hidden, false);
+});
+
+test('switching specialties confirms before resetting material and closes the camera for travel', async () => {
+  let accept = false; let confirms = 0; let stops = 0;
+  const ui = page({ mobile: true, confirm: () => { confirms++; return accept; },
+    getUserMedia: async () => ({ getTracks: () => [{ stop() { stops++; } }] }) });
+  ui.get('scene-aid').click();
+  await uploadPhotos(ui);
+  ui.get('open-camera').click(); await tick();
+  ui.get('scene-travel').click();
+  assert.equal(ui.get('scene-aid').attributes['aria-pressed'], 'true');
+  assert.equal(ui.get('photos').children.length, 1);
+  assert.equal(stops, 0);
+  accept = true; ui.get('scene-travel').click();
+  assert.equal(confirms, 2); assert.equal(stops, 1);
+  assert.equal(ui.get('scene-travel').attributes['aria-pressed'], 'true');
+  assert.equal(ui.get('photos').children.length, 0);
+  assert.match(ui.get('input-help').textContent, /高铁.*24 小时.*重点旅客/);
+  ui.get('question').value = '高铁还有4小时出发'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns[0].state, null); assert.equal(ui.turns[0].images.length, 0);
+  assert.equal(ui.turns[0].text, '高铁还有4小时出发');
+});
+
+test('cloud-only read uses the selected image and preserves an unsent question', async () => {
+  const ui = page({ mobile: true, api: { health: async () => ({ ok: true, local_ocr: false }) } }); await tick();
+  await uploadPhotos(ui);
+  ui.get('question').value = '我下一轮想问重量'; ui.get('question').dispatch('input');
+  assert.equal(ui.get('read-local').textContent, '联网读图');
+  assert.equal(ui.get('camera-cloud-help').hidden, false);
+  assert.equal(ui.get('read-current').attributes['aria-describedby'], 'camera-cloud-help');
+  ui.get('read-local').click(); await tick();
+  assert.match(ui.turns[0].text, /文字.*原文/);
+  assert.equal(ui.turns[0].focus_image_id, 'photo-1');
+  assert.equal(ui.get('question').value, '我下一轮想问重量');
+});
+
+test('voice suggestions use known models and require an explicit choice while retaining the original', async () => {
+  const original = '我想了解这款注释器，型号是Snow12，另一款是Luna六。';
+  const ui = page({ api: { transcribe: async () => original } });
+  ui.get('mic').click(); await tick(); ui.get('mic').click(); await tick();
+  assert.equal(ui.get('question').value, original);
+  assert.equal(ui.get('voice-suggestion').hidden, false);
+  ui.get('apply-suggestion').click();
+  assert.equal(ui.get('question').value, '我想了解这款助视器，型号是Snow 12，另一款是Luna 6。');
+  assert.equal(ui.get('voice-original').textContent, original);
+  assert.equal(ui.turns.length, 0);
+  ui.get('restore-transcript').click();
+  assert.equal(ui.get('question').value, original);
+});
+
+test('a conflicting model number is flagged without inventing a correction', async () => {
+  const ui = page({ api: { localOCR: async () => ({ status: 'ok', text: '助视器 Snow 12' }), transcribe: async () => '这款Snow 21怎么样' } });
+  await uploadPhotos(ui); ui.get('read-local').click(); await tick();
+  ui.get('mic').click(); await tick(); ui.get('mic').click(); await tick();
+  assert.equal(ui.get('question').value, '这款Snow 21怎么样');
+  assert.equal(ui.get('apply-suggestion').hidden, true);
+  assert.match(ui.get('voice-suggestion-text').textContent, /型号.*核对/);
+});
+
+test('mobile answer is focused and a manual replay can play already fetched audio after autoplay fails', async () => {
+  let syntheses = 0;
+  const ui = page({ mobile: true, autoSpeak: true,
+    playAudio: count => count === 1 ? Promise.reject(new DOMException('gesture required', 'NotAllowedError')) : Promise.resolve(),
+    api: { synthesize: async () => { syntheses++; return new Blob(['speech']); } },
+  });
+  ui.get('question').value = '读这个型号'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.active(), ui.get('answer'));
+  assert.equal(ui.audios.length, 1);
+  ui.get('relisten').click();
+  assert.equal(ui.audios.length, 2);
+  assert.equal(syntheses, 1);
+  ui.get('stop').click(); await tick();
 });

@@ -20,11 +20,11 @@ models: #关联模型
 license: Apache License 2.0
 ---
 
-# 看见 SecondSight V3 赛前准备版
+# 看见 SecondSight V3 Mobile
 
 以视障用户为核心，帮助读懂辅具商品信息、查清适用的出行规定。直接输入或粘贴问题，也可以添加商品截图、拍照或说话；两条主线共用一段对话，不要求先填写用户档案。
 
-V3 赛前分支 `feat/secondsight-v3-prep` 从 `v2.0.0.1` 开始。使用步骤、赛前复测与指定 Intel 电脑的现场交接见 [V3 赛前交接](docs/v3-prep.md)。历史基线见 [V2 验证记录](docs/v2-verification.md)。
+手机打开先进入取景页，可以「帮我看」「买对辅具」或「出行准备」。语音、相册和文字可直接操作。手机预览、线上处理边界和真机验收见 [V3 Mobile 交接](docs/v3-mobile.md)。指定 Intel 电脑的环境配置和断网验收见 [V3 赛前交接](docs/v3-prep.md)。历史基线见 [V2 验证记录](docs/v2-verification.md)。
 
 ## 怎样使用
 

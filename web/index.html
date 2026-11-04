@@ -2,14 +2,14 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f5ed">
   <title>看见 SecondSight · 辅具信息与出行规定</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23ba390c'/%3E%3Cpath d='M7 24Q24 4 41 24Q24 44 7 24Z' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='24' cy='24' r='6' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=3-mobile">
   <script defer src="task-api.js?v=3"></script>
   <script defer src="task-client.js?v=3"></script>
-  <script defer src="app.js?v=3"></script>
+  <script defer src="app.js?v=3-mobile"></script>
 </head>
 <body>
   <a class="skip-link" href="#composer">跳到输入区</a>
@@ -24,25 +24,40 @@
   <main id="main">
     <section class="intro" aria-labelledby="welcome-title">
       <div><p class="intro-note">你的辅具与出行助手</p><h1 id="welcome-title">读懂辅具，<br>查清出行规定。</h1></div>
-      <p class="intro-description">拍照或上传说明页，就能本机读字。想了解更多，可以输入或说出问题。</p>
+      <p class="intro-description">拍照或上传说明页，可以识别文字，也可以说出或输入想问的问题。</p>
     </section>
+    <nav class="scene-nav" aria-label="使用场景">
+      <button id="scene-look" type="button" aria-pressed="true">帮我看</button>
+      <button id="scene-aid" type="button" aria-pressed="false">买对辅具</button>
+      <button id="scene-travel" type="button" aria-pressed="false">出行准备</button>
+    </nav>
+    <div id="camera-home" class="camera-home" hidden></div>
     <div class="workspace">
       <section id="composer" class="compose-panel" aria-labelledby="compose-title" tabindex="-1">
         <div class="section-heading"><h2 id="compose-title">有什么想了解的？</h2><span class="small-note">可随时停止</span></div>
-        <button id="mic" class="voice-button" type="button" aria-describedby="voice-help" aria-pressed="false">
-          <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="11" y="3" width="10" height="17" rx="5"/><path d="M6 15v1a10 10 0 0 0 20 0v-1M16 26v4M11 30h10"/></svg>
-          <span id="mic-label">点击说话</span><span id="record-clock" class="record-clock" aria-hidden="true" hidden></span>
-        </button>
+        <div class="media-tools" role="group" aria-label="提问与停止">
+          <button id="mic" class="voice-button" type="button" aria-describedby="voice-help" aria-pressed="false">
+            <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="11" y="3" width="10" height="17" rx="5"/><path d="M6 15v1a10 10 0 0 0 20 0v-1M16 26v4M11 30h10"/></svg>
+            <span id="mic-label">点击说话</span><span id="record-clock" class="record-clock" aria-hidden="true" hidden></span>
+          </button>
+          <button id="upload" type="button" class="outline-button" aria-label="从相册上传照片">相册</button>
+          <button id="type-question" type="button" class="outline-button" aria-label="输入文字">文字</button>
+          <button id="stop" type="button" class="outline-button" aria-label="停止录音、相机、请求或播报">停止</button>
+        </div>
         <p id="voice-help" class="help-text">请等麦克风就绪后说话，再点一次结束录音，确认文字后发送。最长录音 2 分钟（120 秒）。</p>
         <p id="status" class="activity-status" role="status" aria-live="polite" aria-atomic="true">准备好了。语音、文字、照片都可以。</p>
         <form id="task-form">
           <label for="question">输入问题或粘贴资料</label>
           <textarea id="question" rows="3" maxlength="4000" placeholder="例如：这件辅具的参数是什么意思？" aria-describedby="input-help"></textarea>
           <p id="input-help" class="help-text">可以直接问，也可以先添加照片；后续材料接着补充。</p>
+          <section id="voice-review" class="voice-review" aria-label="转写核对" hidden>
+            <details><summary>查看原始转写</summary><p id="voice-original"></p></details>
+            <div id="voice-suggestion" hidden><p id="voice-suggestion-text"></p><button id="apply-suggestion" type="button" class="outline-button">采用建议</button></div>
+            <button id="restore-transcript" type="button" class="quiet-button" hidden>恢复原始转写</button>
+          </section>
           <div id="photos" class="photos" aria-label="当前任务照片"></div>
           <div class="photo-actions">
             <button id="camera" type="button" class="outline-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>拍照</button>
-            <button id="upload" type="button" class="outline-button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 6-6 4 4 3-3 5 5"/><circle cx="16" cy="8" r="1"/></svg>上传照片</button>
             <span id="photo-count" class="small-note">最多 4 张</span>
           </div>
           <input id="photo-files" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
@@ -68,20 +83,16 @@
           </section>
           <details class="context-options"><summary>出行查询选项</summary><label class="check-row" for="reuse-aid"><input id="reuse-aid" type="checkbox"><span>出行时，使用本对话已确认的辅具信息</span></label></details>
           <p id="cloud-help" class="help-text">发送问题时，文字和当前附带的照片会提交给云端模型。</p>
-          <div class="submit-row"><button id="send" class="primary-button" type="submit" aria-describedby="cloud-help">发送到云端</button><button id="stop" class="outline-button" type="button">停止全部</button></div>
+          <div class="submit-row"><button id="send" class="primary-button" type="submit" aria-describedby="cloud-help">发送到云端</button></div>
         </form>
         <div id="error-panel" class="error-panel" hidden><p id="error-text"></p><button id="retry" type="button" class="outline-button">重试这次请求</button></div>
-        <div id="start-prompts" class="start-prompts"><p>也可以从这里开始</p>
-          <button type="button" data-prompt="帮我读懂这件辅具的商品信息，我会提供文字或图片。">读懂辅具信息</button>
-          <button type="button" data-prompt="我是视障乘客，携带盲杖坐火车，需要遵守哪些规定、提前准备什么？">查询出行规定</button>
-        </div>
         <div class="task-actions"><button id="new-task" type="button" class="quiet-button">新对话</button></div>
         <p class="help-text">对话和照片仅留在当前页面，刷新或新对话后清空。</p>
       </section>
       <section id="answer-panel" class="answer-panel" aria-labelledby="answer-title">
         <div class="section-heading"><h2 id="answer-title">回答</h2><span id="answer-indicator" class="small-note">等待你的问题</span></div>
         <div id="answer-empty" class="answer-empty"><svg viewBox="0 0 128 100" aria-hidden="true"><path d="M15 51Q64 0 113 51Q64 102 15 51Z"/><circle cx="64" cy="51" r="18"/><path d="M53 51h22M64 40v22"/></svg><h3>先问你关心的。</h3><p>回答可以看，也可以听。<br>需要时再展开依据。</p></div>
-        <article id="answer" tabindex="-1" hidden>
+        <article id="answer" aria-labelledby="answer-title" tabindex="-1" hidden>
           <p id="answer-text" class="answer-text"></p>
           <div class="answer-actions"><button id="relisten" type="button" class="outline-button">重听回答</button><button id="continue" type="button" class="outline-button">继续补充</button></div>
           <section id="warnings-section" class="restrictions" hidden><h3>适用条件与提醒</h3><ul id="warnings" class="plain-list"></ul></section>
@@ -89,7 +100,7 @@
           <details id="evidence-details" class="evidence-details"><summary id="evidence-summary">查看依据与来源</summary><div id="evidence-list"></div></details>
           <div class="query-actions" aria-label="继续核对"><button id="query-evidence" type="button" class="quiet-button">核对并朗读依据</button><button id="query-next" type="button" class="quiet-button">告诉我下一步</button></div>
         </article>
-        <details id="history-panel" class="history-panel" hidden><summary>查看本任务的对话记录</summary><div id="history"></div></details>
+        <details id="history-panel" class="history-panel" hidden><summary>查看之前的问答</summary><div id="history"></div></details>
       </section>
       <details id="task-panel" class="task-panel" hidden>
         <summary id="task-title">对话信息与待确认事项</summary>
@@ -102,9 +113,22 @@
   </main>
   <footer class="page-footer"><p>看见 SecondSight <span>陪你核对每一步</span></p><nav aria-label="演示与评测"><a href="eval-v2.html">任务评测</a><a href="eval.html">早期版本评测</a></nav></footer>
   <dialog id="camera-dialog" aria-labelledby="camera-title">
-    <div class="dialog-heading"><h2 id="camera-title">拍下要核对的信息</h2><button id="close-camera" type="button" class="quiet-button">关闭相机</button></div>
-    <p id="camera-help">将参数、型号或说明文字放在画面中，尽量拍清楚。</p><video id="camera-video" autoplay playsinline muted aria-label="相机预览"></video>
-    <div class="dialog-actions"><button id="capture" type="button" class="primary-button" disabled>拍下这张</button><button id="camera-upload" type="button" class="outline-button">改为上传照片</button></div>
+    <section id="camera-surface" aria-labelledby="camera-title">
+      <div class="dialog-heading"><h2 id="camera-title">相机取景</h2><button id="close-camera" type="button" class="quiet-button" hidden>关闭相机</button></div>
+      <div class="camera-stage">
+        <video id="camera-video" autoplay playsinline muted aria-label="相机预览" hidden></video>
+        <img id="camera-still" alt="" hidden>
+        <button id="open-camera" class="primary-button" type="button" aria-describedby="camera-help">开启相机</button>
+      </div>
+      <p id="camera-help" role="status" aria-atomic="true">开启后对准物品或文字。</p>
+      <div class="dialog-actions">
+        <button id="capture" type="button" class="primary-button" disabled hidden>定格这张</button>
+        <button id="read-current" type="button" class="outline-button" hidden>本机读字</button>
+        <button id="ask-current" type="button" class="outline-button" hidden>问这张照片</button>
+        <button id="camera-upload" type="button" class="outline-button">改为上传照片</button>
+      </div>
+      <p id="camera-cloud-help" class="help-text" hidden>联网读图会发送本任务中的所有照片到云端，优先读取当前所选的照片。</p>
+    </section>
   </dialog>
   <dialog id="settings-dialog" aria-labelledby="settings-title">
     <div class="dialog-heading"><h2 id="settings-title">阅读与语音</h2><button id="close-settings" class="quiet-button" type="button">完成</button></div>
