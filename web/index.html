@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#f7f2ea">
   <title>看见 SecondSight · 辅具信息与出行规定</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23a34e34'/%3E%3Cpath d='M7 24Q24 4 41 24Q24 44 7 24Z' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='24' cy='24' r='6' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=3.2-warm">
+  <link rel="stylesheet" href="style.css?v=3.2-compact">
   <script defer src="task-api.js?v=3.1-mobile"></script>
   <script defer src="task-client.js?v=3"></script>
   <script defer src="observe.js?v=3.1-local-lite"></script>
-  <script defer src="app.js?v=3.1-local-lite"></script>
+  <script defer src="app.js?v=3.2-compact"></script>
 </head>
 <body data-scene="look">
   <svg class="icon-definitions" aria-hidden="true"><defs>
@@ -99,7 +99,7 @@
           <div class="viewfinder-only quick-tools" role="group" aria-label="相机快捷操作">
             <button id="quick-describe" type="button" class="outline-button">看一眼</button>
             <button id="quick-read" type="button" class="outline-button">读文字</button>
-            <button id="look-observe" type="button" class="outline-button" aria-pressed="false">持续观察</button>
+            <button id="look-observe" type="button" class="outline-button" aria-pressed="false">持续看</button>
           </div>
           <div class="specialty-tools aid-tools mobile-only" role="group" aria-label="辅具快捷操作">
             <button id="aid-check-config" type="button">查配置</button><button id="aid-compare" type="button">比参数</button><button id="aid-add-photo" type="button">补图片</button>
@@ -118,7 +118,7 @@
 
           </div>
             <div class="look-activity">
-              <button id="observe-toggle" type="button" class="outline-button viewfinder-only" aria-describedby="observe-help" aria-pressed="false">持续观察</button>
+              <button id="observe-toggle" type="button" class="outline-button viewfinder-only" aria-describedby="observe-help" aria-pressed="false">持续看</button>
               <button id="observe-stop" type="button" class="outline-button viewfinder-only" hidden>停止观察</button>
               <button id="stop-speech" type="button" class="outline-button viewfinder-only">停止朗读</button>
               <button id="stop" type="button" class="outline-button" aria-label="停止录音、相机、请求或播报">停止</button>
@@ -208,7 +208,7 @@
   <dialog id="more-dialog" aria-labelledby="more-title">
     <div class="dialog-heading"><h2 id="more-title">更多操作</h2><button id="close-more" type="button" class="quiet-button">关闭</button></div>
     <div class="more-options">
-      <button id="more-observe" type="button" class="outline-button" aria-describedby="observe-help">持续观察</button>
+      <button id="more-observe" type="button" class="outline-button" aria-describedby="observe-help">持续看</button>
       <button id="more-tap" type="button" class="outline-button">点按录音</button>
       <button id="more-upload" type="button" class="outline-button">从相册选图</button>
       <button id="more-text" type="button" class="outline-button">输入文字</button>
@@ -219,7 +219,7 @@
     <p class="help-text">语音和提交的画面会联网处理。</p>
   </dialog>
   <dialog id="observe-consent" aria-labelledby="observe-title" aria-describedby="observe-description">
-    <h2 id="observe-title">开启持续观察</h2>
+    <h2 id="observe-title">开启持续看</h2>
     <p id="observe-description">请站定后再使用。应用会选取相机画面联网识别，并在画面变化时描述物品、包装或标牌。你可以随时停止。</p>
     <div class="dialog-actions">
       <button id="observe-cancel" type="button" class="outline-button" autofocus>取消</button>
