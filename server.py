@@ -38,6 +38,7 @@ from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 from local_ocr import LocalOCRError, OCR_IMAGE_TYPES, recognize_image
 from task_service import StrictModel, TaskError, TaskImage, TaskService, TaskTurnRequest
+import realtime_service as realtime
 
 # 双后端：默认 DashScope（生产）；设 MS_TOKEN 时走魔搭 api-inference（免费过渡方案，无 ASR）
 # UPSTREAM_PROVIDER=ms 时按 MODEL_OVERRIDE 重写模型名（如 Qwen/Qwen3.5-27B，原生多模态）
@@ -65,6 +66,8 @@ HOSTED_PREVIEW = os.environ.get("HOSTED_PREVIEW", "") == "1"
 HOSTED_RATE_LIMIT_PER_HOUR = int(os.environ.get("HOSTED_RATE_LIMIT_PER_HOUR", "240"))
 OBSERVE_CLIENT_LIMIT_PER_HOUR = 12
 OBSERVE_SITE_LIMIT_PER_HOUR = 60
+REALTIME_CLIENT_LIMIT_PER_HOUR = 6
+REALTIME_SITE_LIMIT_PER_HOUR = 30
 MAX_TOKENS_CAP = 4096  # v2同资料通用助手对照使用同等输出预算；v1适配器仍请求1024
 ASR_BODY_LIMIT = 8 * 1024 * 1024  # 单次转写请求上限，网页在需要时分段发送 WAV
 OCR_FILE_LIMIT = 8 * 1024 * 1024
@@ -76,7 +79,7 @@ if PROVIDER != "ms" and API_KEY:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    if not API_KEY:
+    if not API_KEY and not realtime.health()["configured"]:
         yield
         return
     async with httpx.AsyncClient(timeout=45) as client:
@@ -189,6 +192,25 @@ async def task_sources():
     return json.loads(SOURCE_PATH.read_text(encoding="utf-8"))
 
 
+@app.get("/realtime/health")
+async def realtime_health():
+    return JSONResponse(realtime.health(), headers={"Cache-Control": "no-store"})
+
+
+@app.post("/realtime/session")
+async def realtime_session(request: Request):
+    offer = await realtime.read_offer(request)
+    if not rate_ok("realtime:" + trusted_peer(request), realtime_session=True):
+        raise HTTPException(429, "本小时实时连接次数已达上限，请稍后再试或使用基础描述与阅读。")
+    client = getattr(app.state, "model_client", None)
+    if client is None:
+        async with httpx.AsyncClient() as client:
+            answer = await realtime.negotiate(offer, client, request)
+    else:
+        answer = await realtime.negotiate(offer, client, request)
+    return Response(answer, media_type="application/sdp", headers={"Cache-Control": "no-store"})
+
+
 @app.post("/task/turn")
 async def task_turn(payload: TaskTurnRequest, request: Request):
     if payload.action == "turn" and not API_KEY:
@@ -245,8 +267,13 @@ _hits: dict = collections.defaultdict(list)
 _rate_lock = threading.Lock()
 
 
-def rate_ok(key: str, *, hosted_budget: bool = False, observe: bool = False) -> bool:
+def rate_ok(key: str, *, hosted_budget: bool = False, observe: bool = False, realtime_session: bool = False) -> bool:
     limits = {key: RATE_LIMIT_PER_HOUR}
+    if realtime_session:
+        # Limits session creation attempts only. Direct peer media duration is
+        # not observable/enforceable by this SDP proxy or the frame budget.
+        limits.update({key: min(RATE_LIMIT_PER_HOUR, REALTIME_CLIENT_LIMIT_PER_HOUR),
+                       "realtime:global": REALTIME_SITE_LIMIT_PER_HOUR})
     if observe:
         limits.update({"observe:" + key: OBSERVE_CLIENT_LIMIT_PER_HOUR, "observe:global": OBSERVE_SITE_LIMIT_PER_HOUR})
     if HOSTED_PREVIEW and hosted_budget:
@@ -254,7 +281,7 @@ def rate_ok(key: str, *, hosted_budget: bool = False, observe: bool = False) -> 
     with _rate_lock:
         now = time.monotonic()
         cutoff = now - 3600
-        if HOSTED_PREVIEW or observe:
+        if HOSTED_PREVIEW or observe or realtime_session:
             for peer, history in tuple(_hits.items()):
                 if not history or history[-1] <= cutoff:
                     del _hits[peer]

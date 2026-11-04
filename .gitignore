@@ -29,3 +29,4 @@ node_modules/
 # v2本地浏览器验证产物
 .playwright-cli/
 outputs/
+output/playwright/

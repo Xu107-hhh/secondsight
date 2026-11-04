@@ -3,6 +3,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY server.py .
+COPY realtime_service.py .
 COPY task_service.py .
 COPY local_ocr.py .
 COPY data ./data

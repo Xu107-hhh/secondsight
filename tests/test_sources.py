@@ -60,6 +60,7 @@ class SourceCatalogueTests(unittest.TestCase):
         for source in self.sources:
             with self.subTest(source=source["id"]):
                 expected_date = {"aid-zoomax-snow12-ocr-version": date(2026, 11, 1),
+                                 "rail-12306-appointment-time": date(2026, 11, 4),
                                  "rail-12306-eligibility": date(2026, 11, 2)}.get(source["id"], date(2026, 10, 28))
                 self.assertEqual(date.fromisoformat(source["verified_on"]), expected_date)
                 self.assertTrue(any(version in source["location"] for version in ("未标版本", "2026年4月版", "V1.5")))

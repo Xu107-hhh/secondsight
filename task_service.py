@@ -134,6 +134,12 @@ _READING_PURCHASE_GOAL = "核对 Snow 12 所选销售配置的朗读功能"
 _SNOW_READING_SOURCE = "aid-zoomax-snow12-ocr-version"
 _SKU_LABEL = re.compile(r"(?:OCR(?:\s*[/+＋]\s*TTS)?|TTS)\s*[版款]|(?:不带朗读|无朗读|朗读|听读|标准|基础|普通)(?:功能)?[版款]", re.I)
 _ACTIVATION_LABEL = re.compile(r"出厂已启用|已开通|已激活|未开通|未激活|需激活")
+_ACTIVATED = {"出厂已启用", "已开通", "已激活"}
+_PURCHASE_CONFLICT = "材料中的配置或激活状态有冲突，需核对当前订单和实机。"
+_USER_NO_READING_CONFIGURATION = re.compile(
+    r"(?:商品选项|所选(?:版本|配置|套餐))\s*(?:标的|标注的)?(?:是|为|[：:])\s*"
+    r"(?P<configuration>不含(?:OCR(?:和|及|[/+＋])(?:文字转语音|TTS)|朗读|文字转语音)的?版本)"
+    r"(?:[，,]\s*(?P<upgrade>尚未升级|未升级))?", re.I)
 _SKU_RECHECK_REQUEST = re.compile(r"(?:核对|复查|检查|放大|看|识别).{0,12}(?:已选|所选|套餐|SKU|订单)|(?:已选|所选|套餐|SKU|订单).{0,12}(?:小字|看清)", re.I)
 _SKU_AMBIGUITY = re.compile(r"任选|可选|备选|没有.{0,4}(?:已选|所选)|尚未选择|未选择|或者|或\s*(?:标准|朗读|基础|普通|OCR|TTS)|[?？]", re.I)
 _SKU_HEADING = re.compile(r"(?:已选|所选)(?:商品选项|商品版本|套餐|配置|版本)|订单(?:型号|配置|版本|选项)")
@@ -331,6 +337,17 @@ def _travel_fact_allowed(fact: dict) -> bool:
             and (fact["origin"] != "image" or fact.get("domain") == "travel"))
 
 
+def _withdrawn_purchase_keys(text: str) -> set[str]:
+    if not (re.search(r"更正|改口|说错|撤回", text) and re.search(r"不确定|未知|待确认|未确认|看不清", text)):
+        return set()
+    keys = set()
+    if re.search(r"激活|开通", text):
+        keys.add("reading_activation")
+    if re.search(r"版本|配置|套餐|SKU", text, re.I):
+        keys.add("sale_configuration")
+    return keys
+
+
 def _valid_sku_box(box: Any) -> bool:
     if not isinstance(box, list) or len(box) != 4 or any(type(v) is not int or not 0 <= v <= 1000 for v in box):
         return False
@@ -481,7 +498,7 @@ class TaskService:
             if fact.key in ("sale_configuration", "reading_activation"):
                 valid &= (fact.subject != "user" and isinstance(fact.value, str) and fact.value in fact.quote
                           and _model_id(fact.subject) in _model_id(fact.quote)
-                          and not re.search(r"是否|能否|可否|不确定|待确认|未确认|需(?:要)?确认|请确认|如果|可能|并非|不是|不能保证|[?？]", fact.quote))
+                          and not re.search(r"是否|能否|可否|不确定|未知|待确认|未确认|看不清|模糊|需(?:要)?确认|请确认|如果|可能|并非|不是|不能保证|[?？]", fact.quote))
                 if fact.key == "sale_configuration":
                     valid &= (bool(re.search(r"所选|已选|选的是|已下单|订单(?:型号|配置|版本|选项)?[：:]", fact.quote))
                               and not _SKU_AMBIGUITY.search(fact.quote)
@@ -490,6 +507,7 @@ class TaskService:
                 else:
                     valid &= (str(fact.value) in ("已开通", "已激活", "出厂已启用", "未开通", "未激活", "需激活")
                               and bool(_READING_FEATURE.search(fact.quote))
+                              and len({label in _ACTIVATED for label in _ACTIVATION_LABEL.findall(fact.quote)}) == 1
                               and bool(re.search(r"所选|已选|订单|卖家.{0,8}(?:确认|说|回复|写|标)|实机", fact.quote)))
             if fact.key in _NUMERIC:
                 if fact.origin == "user" and fact.subject != "user":
@@ -576,20 +594,24 @@ class TaskService:
         activation = facts.get("reading_activation")
         if sku:
             from_photo = sku["origin"] == "image"
-            answer = f"{'照片中的商品选项看起来' if from_photo else '根据你提供的信息，所选版本'}是{sku['value']}。"
+            answer = f"{'照片所选配置看起来' if from_photo else '据你提供的信息，所选版本'}是{sku['value']}。"
         else:
-            answer = f"目前不能确认这台 {model} 所选的商品版本。"
+            answer = f"目前不能确认这台 {model} 所选版本。"
             if state["images"]:
-                answer += "请补拍已选套餐或订单选项，尽量让型号与所选版本同框。"
+                answer += "请补拍已选套餐或订单选项，让型号与版本同框。"
         if activation:
-            answer += f"所给材料对朗读的标注为「{activation['value']}」，实际使用请让卖家当场演示。"
+            answer += f"朗读标注为「{activation['value']}」，请用实机演示核对。"
         else:
-            answer += "这台机器的朗读激活状态仍需确认。"
+            answer += "朗读激活状态仍需确认。"
         if evidence:
-            answer += "Snow 12 系列有朗读配置，厂家手册也列出不含朗读的版本，升级需联系经销商。"
-        next_step = f"问卖家：我选的 {model} 到手能直接朗读吗？需要另购激活或升级吗？可以演示一下吗？"
+            answer += "该系列有朗读和无朗读版本，升级需问经销商。"
+        if _PURCHASE_CONFLICT in state["warnings"]:
+            answer = _PURCHASE_CONFLICT + answer
+        next_step = f"问卖家：我选的 {model} 到手能直接朗读吗？需另购激活或升级吗？请演示。"
+        if sku and "不含" in sku["value"]:
+            next_step = f"问卖家：这台 {model} 升级朗读的条件和费用是什么？请用实机演示并确认是否已开通。"
         state.update(goal=_READING_PURCHASE_GOAL, evidence=evidence, next_steps=[next_step], warnings=[], restrictions=[],
-                     missing=[] if sku and activation else ["所选版本及实机朗读激活证明"],
+                     missing=(["所选版本"] if not sku else []) + (["实机朗读激活证明"] if not activation else []),
                      selected_source_ids=[entry["source_id"] for entry in evidence])
         return answer + next_step
 
@@ -706,6 +728,10 @@ class TaskService:
         product_change = type_change or model_change or bool(re.search(r"换了|换成|另一个|另一台|另一根|新产品|换产品|replace|different product", text, re.I))
         if product_change:
             state["facts"] = [f for f in state["facts"] if f["key"] not in _AID_KEYS and f["subject"] == "user"]
+        withdrawn = set()
+        if domain == "aid" and (_SNOW_MODEL.search(text) or old["goal"] == _READING_PURCHASE_GOAL):
+            withdrawn = _withdrawn_purchase_keys(text)
+            state["facts"] = [f for f in state["facts"] if _model_id(f["subject"]) != "snow12" or f["key"] not in withdrawn]
         transport_change = domain == "travel" and category != old["category"]
         provider_candidates = _provider_candidates(text)
         provider = _provider(text) or ("" if switched or transport_change or len(provider_candidates) > 1 else state["provider"])
@@ -736,7 +762,7 @@ class TaskService:
         reading_purchase = _READING_FEATURE.search(text) and re.search(r"买|到手|卖家|所选|配置|SKU|版本|激活|开通|升级", text, re.I)
         reading_supplement = old["goal"] == _READING_PURCHASE_GOAL and not product_change and (
             images_changed and request.images and not text or
-            re.search(r"卖家|所选|配置|SKU|版本|激活|开通|升级|补(?:一张|图)", text, re.I))
+            re.search(r"卖家|商家|所选|配置|SKU|版本|激活|开通|升级|补(?:一张|图)", text, re.I))
         sku_focus = None
         if (self.enable_sku_recheck and domain != "travel" and not named_models - {"snow12"}
                 and (reading_purchase or reading_supplement)):
@@ -827,6 +853,23 @@ class TaskService:
             raise TaskError(502, "没有收到照片，无法核实模型的读图描述，请添加照片。")
         user_texts = [h["text"] for h in state["history"] if h["role"] == "user"] + [text]
         facts, fact_warnings = self._facts(result.facts, user_texts, image_ids)
+        if domain == "aid":
+            aid_texts = [h["text"] for h in state["history"] if h["role"] == "user" and h["domain"] == "aid"] + [text]
+            active_models, withdrawal_cutoffs = set(), {}
+            for index, user_text in enumerate(aid_texts):
+                mentioned = {_model_id(s["model"]) for s in self.sources.values()
+                             if s["domain"] == "aid" and s["model"] and _model_id(s["model"]) in _model_id(user_text)}
+                if mentioned:
+                    active_models = mentioned
+                elif re.search(r"换了|换成|另一个|另一台|另一根|新产品|换产品", user_text):
+                    active_models = set()
+                if active_models == {"snow12"}:
+                    for key in _withdrawn_purchase_keys(user_text):
+                        withdrawal_cutoffs[key] = index
+            # A later follow-up cannot turn a withdrawn old quote back into evidence.
+            facts = [f for f in facts if not (f["origin"] == "user" and _model_id(f["subject"]) == "snow12"
+                     and f["key"] in withdrawal_cutoffs) or any(f["quote"] in source_text
+                     for source_text in aid_texts[withdrawal_cutoffs[f["key"]] + 1:])]
         for fact in facts:
             fact["domain"] = domain
         if domain == "travel" and not reuse:
@@ -882,6 +925,34 @@ class TaskService:
                     crop_facts, attempted = await self._recheck_snow_crop(sku_focus, region, page_fallback, user_texts, missing, started)
                     calls += attempted
                     facts += [dict(item, domain=domain) for item in crop_facts]
+        if (domain == "aid" and not product_change and not named_models - {"snow12"}
+                and not identified_models - {"snow12", "zoomaxsnow12"}
+                and (explicit_snow or old["goal"] == _READING_PURCHASE_GOAL)):
+            # Bind only an explicit current-option statement to the single active model.
+            # Its verbatim user quote is not evidence of factory or live activation.
+            for statement in re.split(r"(?<=[。！？?])|\n", text):
+                selected = _USER_NO_READING_CONFIGURATION.search(statement)
+                if (selected and not _SKU_AMBIGUITY.search(statement)
+                        and not re.search(r"如果|假如|是否|不确定|未知|可能|未确认|没问清|吗|么|"
+                                          r"没(?:有)?说|未说|并非|不是|否认|撤回|说错", statement)):
+                    value = selected["configuration"] + ("，" + selected["upgrade"] if selected["upgrade"] else "")
+                    facts.append(dict(Fact(key="sale_configuration", value=value, quote=selected[0],
+                                           subject="Snow 12").model_dump(), domain="aid"))
+        if withdrawn:
+            facts = [f for f in facts if _model_id(f["subject"]) != "snow12" or f["key"] not in withdrawn]
+            crop_facts = [f for f in crop_facts if f["key"] not in withdrawn]
+        purchase_values = {}
+        for fact in state["facts"] + facts:
+            if fact["key"] in ("sale_configuration", "reading_activation"):
+                key = (_model_id(fact["subject"]), fact["key"])
+                value = fact["value"] in _ACTIVATED if fact["key"] == "reading_activation" else _model_id(fact["value"])
+                purchase_values.setdefault(key, set()).add(value)
+        conflicts = {key for key, values in purchase_values.items() if len(values) > 1}
+        if conflicts:
+            state["facts"] = [f for f in state["facts"] if (_model_id(f["subject"]), f["key"]) not in conflicts]
+            facts = [f for f in facts if (_model_id(f["subject"]), f["key"]) not in conflicts]
+            crop_facts = [f for f in crop_facts if (_model_id(f["subject"]), f["key"]) not in conflicts]
+            fact_warnings.append(_PURCHASE_CONFLICT)
         for fact in facts:
             state["facts"] = [f for f in state["facts"] if (f["subject"], f["key"]) != (fact["subject"], fact["key"])] + [fact]
         state["facts"] = state["facts"][-32:]

@@ -1,0 +1,237 @@
+/* Bidirectional WebRTC. Media stays detached until the server accepts session configuration. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.SecondSightRealtime = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  function canvasVideo(video, camera) {
+    const settings = camera.getVideoTracks()[0].getSettings();
+    const width = settings.width || 640, height = settings.height || 480;
+    const scale = Math.min(1, 640 / Math.max(width, height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(width * scale); canvas.height = Math.round(height * scale);
+    const context = canvas.getContext('2d', { alpha: false });
+    if (!context || !canvas.captureStream) throw new Error('此浏览器暂不支持实时画面，请使用拍照提问。');
+    const stream = canvas.captureStream(2), track = stream.getVideoTracks()[0];
+    track.enabled = false;
+    const draw = () => { if (video.readyState >= 2) context.drawImage(video, 0, 0, canvas.width, canvas.height); };
+    draw();
+    const timer = setInterval(draw, 500);
+    return { track, stream, stop() { clearInterval(timer); stream.getTracks().forEach(t => t.stop()); } };
+  }
+  function createRealtime(options = {}) {
+    const gum = options.getUserMedia || (constraints => navigator.mediaDevices.getUserMedia(constraints));
+    const request = options.fetch || ((...args) => fetch(...args));
+    const clock = options.clock || globalThis;
+    let generation = 0, active = null, state = 'idle';
+    const notify = (next, message = '') => { state = next; options.onState?.(next, message); };
+    const current = session => active === session && session.generation === generation;
+    const mark = (session, name) => {
+      if (!current(session) || session.marks.has(name)) return;
+      session.marks.add(name);
+      options.onTiming?.(name, Date.now() - session.started);
+    };
+    function send(session, event) {
+      if (!current(session) || session.channel?.readyState !== 'open') return false;
+      session.channel.send(JSON.stringify({ event_id: `ss_${session.generation}_${++session.events}`, ...event }));
+      return true;
+    }
+    function silence(session) {
+      session.audio.muted = true; session.audio.pause(); session.audio.srcObject = null;
+    }
+    function stop({ keepCamera = false, message = '' } = {}) {
+      const session = active; generation++; active = null;
+      if (!session) return;
+      session.controller.abort();
+      for (const timer of session.timers) clock.clearTimeout(timer);
+      session.timers.clear(); session.wake?.();
+      silence(session); session.remote = null;
+      session.videoSource?.stop();
+      session.local?.getAudioTracks().forEach(track => track.stop());
+      if (!keepCamera) session.camera?.getVideoTracks().forEach(track => track.stop());
+      session.channel?.close(); session.peer?.close();
+      options.onClose?.({ cameraStream: keepCamera ? session.camera : null });
+      notify('idle', message);
+    }
+    function fail(session, message) { if (current(session)) stop({ message }); }
+    function later(session, fn, delay) {
+      const id = clock.setTimeout(() => { session.timers.delete(id); if (current(session)) fn(); }, delay);
+      session.timers.add(id); return id;
+    }
+    const pause = (session, delay) => new Promise(resolve => {
+      session.wake = resolve;
+      later(session, () => { session.wake = null; resolve(); }, delay);
+    });
+    function interrupt() {
+      const session = active;
+      if (!session || !session.configured) return;
+      silence(session);
+      if (session.responseId) session.cancelled.add(session.responseId);
+      if (session.responding) send(session, { type: 'response.cancel' });
+      session.responding = false; session.responseId = null; session.text = '';
+      notify('listening', '我在听，可以继续说。');
+      mark(session, 'interrupted');
+    }
+    async function play(session) {
+      if (!current(session) || !session.remote || !session.responseId || session.cancelled.has(session.responseId)) return;
+      session.audio.srcObject = session.remote; session.audio.muted = false;
+      try {
+        await session.audio.play();
+        if (!current(session)) silence(session);
+        else mark(session, 'first_audio');
+      } catch (_) { if (current(session)) options.onPlaybackBlocked?.(); }
+    }
+    async function enableMedia(session) {
+      if (!current(session) || session.configured || !session.updateSent) return;
+      session.configured = true;
+      try {
+        session.audioTrack.enabled = true;
+        await session.audioSender.replaceTrack(session.audioTrack);
+        if (!current(session)) return;
+        // An attached sender is not proof of RTP transmission. Confirm audio packets first.
+        if (session.videoSource) {
+          let sentAudio = false;
+          for (let attempt = 0; attempt < 50 && current(session); attempt++) {
+            const stats = await session.audioSender.getStats();
+            if (!current(session)) return;
+            stats.forEach(report => { if (report.type === 'outbound-rtp' && (report.kind === 'audio' || report.mediaType === 'audio') && report.packetsSent > 0) sentAudio = true; });
+            if (sentAudio) break;
+            await pause(session, 40);
+          }
+          if (!current(session)) return;
+          if (!sentAudio) throw new Error('实时语音没有连通，请检查网络后重试。');
+          session.videoSource.track.enabled = true;
+          await session.videoSender.replaceTrack(session.videoSource.track);
+          if (!current(session)) return;
+        }
+        clock.clearTimeout(session.setupTimer); session.timers.delete(session.setupTimer);
+        mark(session, 'media_ready'); notify('listening', '已连接，直接说话即可。说话可以打断回答。');
+      } catch (error) { fail(session, /[\u3400-\u9fff]/.test(error.message || '') ? error.message : '连接中断，请重试或使用点按录音。'); }
+    }
+    function message(session, raw, channel) {
+      if (!current(session)) return;
+      let event; try { event = JSON.parse(raw); } catch (_) { return; }
+      const type = event.type;
+      if (type === 'session.created') {
+        if (session.updateSent) return;
+        session.channel = channel;
+        session.updateSent = send(session, { type: 'session.update', session: {
+          modalities: ['text', 'audio'], input_audio_format: 'pcm', output_audio_format: 'pcm',
+          input_audio_transcription: { model: 'qwen3-asr-flash-realtime' }, smooth_output: false,
+          instructions: session.instructions,
+          turn_detection: { type: 'server_vad', prefix_padding_ms: 500, silence_duration_ms: 800, threshold: 0.5, interrupt_response: true, create_response: true },
+        } });
+        mark(session, 'session_created'); return;
+      }
+      if (type === 'session.updated') { enableMedia(session); return; }
+      if (type === 'error') {
+        // Server VAD may have already cancelled the same response when our cancel arrives.
+        if (/cancel|no_active_response|no response/i.test(`${event.error?.code} ${event.error?.message}`) && !session.responding) return;
+        fail(session, '实时连接暂时不可用，请重试或使用点按录音。'); return;
+      }
+      if (!session.configured) return;
+      if (type === 'input_audio_buffer.speech_started') {
+        session.inputItemId = event.item_id || null;
+        session.userSpeaking = true; interrupt(); options.onSpeechStart?.({ itemId: session.inputItemId }); return;
+      }
+      if (type === 'input_audio_buffer.speech_stopped') {
+        if (session.inputItemId && event.item_id !== session.inputItemId) return;
+        session.userSpeaking = false; options.onSpeechEnd?.({ itemId: session.inputItemId }); notify('thinking', '听到了，正在回答…'); mark(session, 'speech_end'); return;
+      }
+      if (type === 'conversation.item.input_audio_transcription.completed') {
+        if (session.inputItemId && event.item_id !== session.inputItemId) return;
+        options.onTranscript?.('user', String(event.transcript || ''), true, { itemId: event.item_id || null }); return;
+      }
+      if (type === 'response.created') {
+        const id = event.response?.id;
+        if (!id || session.cancelled.has(id)) return;
+        session.responseId = id; session.responding = true; session.text = '';
+        if (session.userSpeaking) { interrupt(); return; }
+        notify('speaking', '正在回答，直接开口即可打断。'); play(session); return;
+      }
+      const responseId = event.response_id || event.response?.id;
+      if (!session.responseId || session.cancelled.has(responseId) || (responseId && responseId !== session.responseId)) return;
+      if (['response.audio_transcript.delta', 'response.text.delta'].includes(type)) {
+        session.text += event.delta || ''; mark(session, 'first_text'); options.onTranscript?.('assistant', session.text, false);
+      } else if (['response.audio_transcript.done', 'response.text.done'].includes(type)) {
+        session.text = event.transcript || event.text || session.text; options.onTranscript?.('assistant', session.text, true);
+      } else if (type === 'response.done') {
+        session.responding = false;
+        notify('listening', '可以继续问，说话即可打断。');
+      }
+    }
+    async function start({ cameraStream = null, video, withVideo = true, instructions = '' } = {}) {
+      stop({ keepCamera: true });
+      const session = { generation: ++generation, started: Date.now(), marks: new Set(), timers: new Set(), events: 0,
+        controller: new AbortController(), camera: cameraStream, cancelled: new Set(), instructions,
+        audio: options.createAudio ? options.createAudio() : new Audio() };
+      active = session; session.audio.autoplay = true; session.audio.muted = true;
+      session.audio.setAttribute?.('playsinline', '');
+      notify('connecting', '正在连接，请允许使用麦克风和相机…');
+      mark(session, 'start');
+      session.setupTimer = later(session, () => fail(session, '实时连接超时，请重试或使用点按录音。'), 25000);
+      try {
+        const local = await gum({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: withVideo && !cameraStream ? { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } } : false });
+        if (!current(session)) { local.getTracks().forEach(track => track.stop()); return false; }
+        session.local = local; session.camera = cameraStream || (local.getVideoTracks().length ? local : null);
+        session.audioTrack = local.getAudioTracks()[0];
+        if (!session.audioTrack) throw new Error('没有找到麦克风，请使用点按录音或文字提问。');
+        session.audioTrack.enabled = false;
+        for (const track of [...local.getTracks(), ...(cameraStream?.getVideoTracks() || [])]) {
+          track.addEventListener?.('ended', () => fail(session, '麦克风或相机已断开，请重新连接。'), { once: true });
+        }
+        mark(session, 'permission_ready');
+        if (session.camera) {
+          options.onPreview?.(session.camera);
+          if (video) { video.srcObject = session.camera; await video.play?.(); }
+          if (!current(session)) return false;
+        }
+        const health = await request('/realtime/health', { signal: session.controller.signal });
+        if (!current(session)) return false;
+        const info = health.ok ? await health.json() : null;
+        if (!current(session)) return false;
+        if (!info?.ok || !info?.configured) throw new Error('实时互动暂时不可用，可以继续拍照或点按录音。');
+        const peer = options.createPeer ? options.createPeer() : new RTCPeerConnection({ iceServers: [] });
+        session.peer = peer;
+        peer.onconnectionstatechange = () => { if (['failed', 'disconnected', 'closed'].includes(peer.connectionState)) fail(session, '实时连接已断开，请重试。'); };
+        peer.ontrack = event => { if (!current(session)) return; session.remote = event.streams[0] || new MediaStream([event.track]); play(session); };
+        const attach = channel => {
+          channel.onmessage = event => message(session, event.data, channel);
+          channel.onclose = () => fail(session, '实时连接已结束，可以重新连接。');
+        };
+        session.channel = peer.createDataChannel('oai-events'); attach(session.channel);
+        peer.ondatachannel = event => { if (current(session)) attach(event.channel); else event.channel.close(); };
+        session.audioSender = peer.addTrack(session.audioTrack, local);
+        await session.audioSender.replaceTrack(null);
+        if (!current(session)) return false;
+        if (session.camera && withVideo) {
+          session.videoSource = (options.createVideo || canvasVideo)(video, session.camera);
+          session.videoSource.track.enabled = false;
+          session.videoSender = peer.addTrack(session.videoSource.track, session.videoSource.stream);
+          await session.videoSender.replaceTrack(null);
+          if (!current(session)) return false;
+        }
+        const offer = await peer.createOffer(); if (!current(session)) return false;
+        await peer.setLocalDescription(offer); if (!current(session)) return false;
+        while (peer.iceGatheringState !== 'complete' && current(session)) await pause(session, 50);
+        if (!current(session)) return false;
+        const response = await request('/realtime/session', { method: 'POST', headers: { 'Content-Type': 'application/sdp' }, body: peer.localDescription.sdp, signal: session.controller.signal });
+        if (!current(session)) return false;
+        if (!response.ok) throw new Error('实时连接没有成功，请稍后重试或使用点按录音。');
+        const answer = await response.text(); if (!current(session)) return false;
+        await peer.setRemoteDescription({ type: 'answer', sdp: String(answer).trim().replace(/\r?\n/g, '\r\n') + '\r\n' });
+        mark(session, 'sdp_ready'); return current(session);
+      } catch (error) {
+        if (current(session)) fail(session, ['NotAllowedError', 'SecurityError'].includes(error.name)
+          ? '相机或麦克风权限未开启。请在网站权限中允许后重试，也可以拍照或输入文字。'
+          : ['NotFoundError', 'NotReadableError'].includes(error.name) ? '相机或麦克风无法使用，请检查设备后重试。'
+            : /[\u3400-\u9fff]/.test(error.message || '') ? error.message : '实时连接失败，请重试或使用点按录音。');
+        return false;
+      }
+    }
+    return { start, stop, interrupt, resumeAudio() { if (active) play(active); }, get state() { return state; }, get active() { return Boolean(active); } };
+  }
+  return { createRealtime };
+});

@@ -30,6 +30,8 @@ function fakeClock() {
 }
 
 function page(overrides = {}) {
+  let realtimeOptions; const realtimeCalls = [];
+  const realtime = { active: false, state: 'idle', start(value) { realtimeCalls.push(['start', value]); this.active = true; this.state = 'listening'; realtimeOptions.onState('listening', '已连接'); }, stop(value) { if (!this.active) return; realtimeCalls.push(['stop', value]); this.active = false; this.state = 'idle'; realtimeOptions.onState('idle'); }, interrupt() { realtimeCalls.push(['interrupt']); }, resumeAudio() {} };
   const elements = new Map(); let doc; let recorder; const audios = []; const turns = []; const images = []; const offlineRenders = []; const documentEvents = new Map();
   class Element {
     constructor(id = '') { this.id = id; this.hidden = false; this.open = false; this.disabled = false; this.value = ''; this.checked = false; this.children = []; this.listeners = {}; this.attributes = {}; this.style = { setProperty() {} }; this.classList = { toggle() {} }; }
@@ -76,14 +78,76 @@ function page(overrides = {}) {
   window.speechSynthesis = overrides.speechSynthesis;
   window.matchMedia = () => ({ matches: Boolean(overrides.mobile), addEventListener() {} });
   window.confirm = overrides.confirm || (() => true);
+  window.RTCPeerConnection = class {};
   const context = { document: doc, window, navigator: { mediaDevices: { getUserMedia: overrides.getUserMedia || (async () => ({ getTracks: () => tracks })) } }, TaskClient, SceneObserver, TaskAPI: { createTaskAPI: () => api }, MediaRecorder: Recorder, Image: class { constructor() { images.push(this); this.naturalWidth = 100; this.naturalHeight = 100; } }, Blob, URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} }, Audio: class extends Element {
     constructor() { super(); audios.push(this); }
     play() { return overrides.playAudio ? overrides.playAudio(audios.length) : super.play(); }
   }, SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } }, DOMException, AbortController, setTimeout, clearTimeout, setInterval, clearInterval, console, Float32Array, ...overrides.clock };
+  context.SecondSightRealtime = { createRealtime(options) { realtimeOptions = options; return realtime; } };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8'), context);
-  return { get: id => elements.get(id), turns, audios, images, saved, offlineRenders, active: () => doc.activeElement, recorder: () => recorder,
+  return { get: id => elements.get(id), turns, audios, images, saved, offlineRenders, realtime, realtimeCalls, realtimeOptions: () => realtimeOptions, active: () => doc.activeElement, recorder: () => recorder,
     hide() { doc.visibilityState = 'hidden'; documentEvents.get('visibilitychange')?.(); } };
 }
+
+test('realtime requires its own consent and ordinary recording ends realtime', async () => {
+  const ui = page({ mobile: true });
+  ui.get('realtime-toggle').click();
+  assert.equal(ui.get('realtime-consent').open, true); assert.equal(ui.realtimeCalls.length, 0);
+  ui.get('realtime-confirm').click(); await tick();
+  assert.equal(ui.realtimeCalls[0][0], 'start'); assert.equal(ui.get('realtime-panel').hidden, false);
+  ui.get('tap-mic').click(); await tick();
+  assert.equal(ui.realtimeCalls.at(-1)[0], 'stop'); assert.equal(ui.recorder().state, 'recording');
+  ui.hide();
+});
+test('realtime handoff preserves prior photos and draft and prepares an evidence question', async () => {
+  const ui = page({ mobile: true }); await uploadPhotos(ui);
+  ui.get('question').value = '之前的补充';
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  ui.realtimeOptions().onTranscript('user', '这款到手就能朗读吗？', true);
+  ui.get('realtime-handoff').click();
+  assert.match(ui.get('question').value, /之前的补充/); assert.match(ui.get('question').value, /这款到手就能朗读吗/);
+  assert.equal(ui.get('photos').children.length, 1); assert.equal(ui.realtime.active, false);
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns[0].images.length, 1); assert.match(ui.turns[0].text, /依据/);
+});
+test('background and scene switches stop realtime while compare needs two known products', async () => {
+  const ui = page({ mobile: true });
+  ui.get('scene-aid').click();
+  assert.equal(ui.get('aid-compare').hidden, true);
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  ui.hide(); assert.equal(ui.realtime.active, false);
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  ui.get('scene-travel').click(); assert.equal(ui.realtime.active, false);
+});
+test('a new spoken turn hides handoff until its matching transcript arrives', async () => {
+  const ui = page({ mobile: true });
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  const rt = ui.realtimeOptions();
+  rt.onSpeechStart({ itemId: 'one' }); rt.onTranscript('user', '这台配置呢？', true, { itemId: 'one' });
+  assert.equal(ui.get('realtime-handoff').hidden, false);
+  rt.onSpeechStart({ itemId: 'two' });
+  assert.equal(ui.get('realtime-handoff').hidden, true);
+  rt.onTranscript('user', '旧配置问题', true, { itemId: 'one' });
+  assert.equal(ui.get('realtime-handoff').hidden, true);
+  rt.onTranscript('user', '这台朗读功能呢？', true, { itemId: 'two' });
+  ui.get('realtime-handoff').click();
+  assert.match(ui.get('question').value, /这台朗读功能/); assert.doesNotMatch(ui.get('question').value, /旧配置问题/);
+});
+test('full photo collection keeps realtime question and queues its frame until a slot is freed', async () => {
+  const ui = page({ mobile: true }); await uploadPhotos(ui, 4);
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  ui.get('camera-video').videoWidth = 640; ui.get('camera-video').videoHeight = 480;
+  const rt = ui.realtimeOptions(); rt.onSpeechStart({ itemId: 'one' }); rt.onSpeechEnd({ itemId: 'one' });
+  rt.onTranscript('user', '这款套餐包含朗读吗？', true, { itemId: 'one' });
+  ui.get('realtime-handoff').click();
+  assert.match(ui.get('question').value, /这款套餐/); assert.equal(ui.get('photos').children.length, 4);
+  assert.equal(ui.get('pending-realtime-note').hidden, false);
+  ui.get('task-form').dispatch('submit'); await tick(); assert.equal(ui.turns.length, 0);
+  ui.get('photos').children[0].children.at(-1).children[1].click();
+  assert.equal(ui.get('photos').children.length, 4); assert.equal(ui.get('pending-realtime-note').hidden, true);
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns[0].images.length, 4); assert.match(ui.turns[0].text, /这款套餐/);
+});
 
 async function uploadPhotos(ui, count = 1) {
   const start = ui.images.length;

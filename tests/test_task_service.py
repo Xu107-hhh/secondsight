@@ -84,7 +84,7 @@ class TaskServiceTests(unittest.IsolatedAsyncioTestCase):
         for text, expected in (
             ("我有高铁票，还有 24 小时发车，怎么申请进站引导？", "现在可通过铁路12306线上申请"),
             ("改成只剩4小时", "现在到实际乘车站现场提出申请"),
-            ("还有6小时5分钟", "现在可通过铁路12306线上申请"),
+            ("还有6小时05分钟", "现在可通过铁路12306线上申请"),
             ("还有六小时", "现在可通过铁路12306线上申请"),
             ("还剩5小时55分钟", "现在到实际乘车站现场提出申请"),
             ("恰好还剩60分钟", "现在已到现场办理截止点"),
@@ -117,6 +117,11 @@ class TaskServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("还剩几小时几分钟", question["answer"])
         correction = await service.process_turn({"state": timed["state"], "text": "还有6小时-5分钟"})
         self.assertIn("还剩几小时几分钟", correction["answer"])
+        revised = await service.process_turn({"state": timed["state"], "text": "更正为6小时05分钟"})
+        self.assertTrue(revised["answer"].startswith("现在可通过铁路12306线上申请"))
+        missing = await service.process_turn({"state": revised["state"], "text": "改签了，发车时间还没确认"})
+        self.assertIn("还剩几小时几分钟", missing["answer"])
+        self.assertEqual(missing["meta"]["llm_calls"], 0)
 
     async def test_rail_appointment_does_not_keep_channel_when_official_timing_is_withdrawn(self):
         service = TaskService(complete=Completion())
@@ -153,6 +158,8 @@ class TaskServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Snow 12", first["next_steps"][0])
         self.assertIn("卖家", first["next_steps"][0])
         self.assertNotIn("一定能", first["answer"])
+        self.assertLessEqual(len(first["answer"]), 180)
+        self.assertLessEqual(len(first["speech"]), 180)
         self.assertEqual(first["evidence"][0]["source_id"], "aid-zoomax-snow12-ocr-version")
         second = await service.process_turn({"state": first["state"], "text": "我补一张卖家的商品选项图。",
                                              "images": [image(), image("photo-2")]})
@@ -178,6 +185,146 @@ class TaskServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("不能确认", result["answer"])
         self.assertIn("激活状态仍需确认", result["answer"])
         self.assertFalse(any(f["key"] in ("sale_configuration", "reading_activation") for f in result["state"]["facts"]))
+
+    async def test_snow12_merchant_supplement_keeps_verified_manual_when_model_quote_is_invalid(self):
+        service = TaskService(complete=Completion(reply(), reply(evidence=[
+            dict(source_id="aid-zoomax-snow12-ocr-version", quote="模型改写了原文")
+        ])))
+        first = await service.process_turn({"text": "我考虑买Snow 12，到手能朗读吗？", "images": [image()]})
+        second = await service.process_turn({"state": first["state"], "text":
+            "商家又发来这一页说明。请结合它看看，现在能确认我准备买的这一台吗，还缺什么信息？",
+            "images": [image(), image("photo-2")]})
+        self.assertNotIn("引用未通过核验", second["answer"])
+        self.assertIn("不能确认", second["answer"])
+        self.assertEqual([e["source_id"] for e in second["evidence"]], ["aid-zoomax-snow12-ocr-version"])
+        self.assertIn("不含OCR", second["evidence"][0]["quote"])
+
+    async def test_snow12_explicit_user_configuration_update_resolves_known_version_without_model_extraction(self):
+        service = TaskService(complete=Completion(reply(), reply()))
+        first = await service.process_turn({"text": "我考虑买Snow 12，到手能朗读吗？", "images": [image()]})
+        text = "我问清楚了，商品选项标的是不含OCR和文字转语音的版本，尚未升级。我还是希望看累了能听，接下来该确认什么？"
+        result = await service.process_turn({"state": first["state"], "text": text, "images": [image()]})
+        self.assertIn("不含OCR和文字转语音", result["answer"])
+        self.assertIn("尚未升级", result["answer"])
+        self.assertNotIn("请补拍已选套餐", result["answer"])
+        self.assertIn("费用", result["next_steps"][0])
+        self.assertIn("演示", result["next_steps"][0])
+        self.assertFalse(any("所选版本" in entry for entry in result["missing"]))
+        configuration = next(f for f in result["state"]["facts"] if f["key"] == "sale_configuration")
+        self.assertEqual(configuration["origin"], "user")
+        self.assertIn(configuration["quote"], text)
+        self.assertFalse(any(f["key"] == "reading_activation" for f in result["state"]["facts"]))
+
+    async def test_snow12_configuration_questions_and_conditions_do_not_become_user_confirmation(self):
+        for text in ("如果商品选项标的是不含OCR和文字转语音的版本，尚未升级，该怎么办？",
+                     "商品选项标的是不含OCR和文字转语音的版本吗？",
+                     "换成Luna 6，商品选项标的是不含OCR和文字转语音的版本，尚未升级。"):
+            with self.subTest(text=text):
+                service = TaskService(complete=Completion(reply(), reply()))
+                first = await service.process_turn({"text": "我考虑买Snow 12，到手能朗读吗？"})
+                result = await service.process_turn({"state": first["state"], "text": text})
+                self.assertFalse(any(f["key"] == "sale_configuration" for f in result["state"]["facts"]))
+
+    async def test_snow12_configuration_question_mark_without_particle_is_not_confirmation(self):
+        for ending in ("？", "?"):
+            with self.subTest(ending=ending):
+                service = TaskService(complete=Completion(reply(), reply()))
+                first = await service.process_turn({"text": "我考虑买Snow 12，到手能朗读吗？"})
+                result = await service.process_turn({"state": first["state"], "text":
+                    "商品选项标的是不含OCR和文字转语音的版本" + ending})
+                self.assertFalse(any(f["key"] == "sale_configuration" for f in result["state"]["facts"]))
+                self.assertIn("不能确认", result["answer"])
+
+    async def test_snow12_negated_or_withdrawn_configuration_statement_is_not_confirmation(self):
+        for prefix in ("我没说", "我没有说", "我撤回这句话："):
+            with self.subTest(prefix=prefix):
+                service = TaskService(complete=Completion(reply(), reply()))
+                first = await service.process_turn({"text": "我考虑买Snow 12，到手能朗读吗？"})
+                result = await service.process_turn({"state": first["state"], "text":
+                    prefix + "商品选项标的是不含OCR和文字转语音的版本。"})
+                self.assertFalse(any(f["key"] == "sale_configuration" for f in result["state"]["facts"]))
+                self.assertIn("不能确认", result["answer"])
+
+    async def test_snow12_conflicting_current_materials_leave_purchase_status_unknown(self):
+        complete = Completion(reply(facts=[
+            fact("sale_configuration", "标准版", "已选商品选项：Snow 12 标准版", origin="image",
+                 image_id="photo-1", subject="Snow 12"),
+            fact("sale_configuration", "OCR版", "已选商品选项：Snow 12 OCR版", origin="image",
+                 image_id="photo-2", subject="Snow 12"),
+            fact("reading_activation", "未激活", "已选 Snow 12 朗读未激活", origin="image",
+                 image_id="photo-1", subject="Snow 12"),
+            fact("reading_activation", "已激活", "已选 Snow 12 朗读已激活", origin="image",
+                 image_id="photo-2", subject="Snow 12"),
+        ]))
+        result = await TaskService(complete=complete).process_turn({
+            "text": "这台 Snow 12 到手能朗读吗？", "images": [image(), image("photo-2", "AAAA")]})
+        self.assertIn("冲突", result["answer"])
+        self.assertIn("不能确认", result["answer"])
+        self.assertIn("激活状态仍需确认", result["answer"])
+        self.assertFalse(any(f["key"] in ("sale_configuration", "reading_activation") for f in result["state"]["facts"]))
+        self.assertTrue(result["missing"])
+        self.assertLessEqual(len(result["answer"]), 180)
+
+    async def test_snow12_single_quote_cannot_confirm_opposing_activation_labels(self):
+        quote = "已选 Snow 12 OCR版，朗读已激活；实机朗读未激活"
+        service = TaskService(complete=Completion(reply(facts=[
+            fact("reading_activation", "已激活", quote, origin="image", image_id="photo-1", subject="Snow 12")
+        ])))
+        result = await service.process_turn({"text": "Snow 12 到手能朗读吗？", "images": [image()]})
+        self.assertIn("激活状态仍需确认", result["answer"])
+        self.assertFalse(any(f["key"] == "reading_activation" for f in result["state"]["facts"]))
+
+    async def test_snow12_blurry_selected_labels_remain_unknown(self):
+        quote = "已选 Snow 12 OCR版，朗读已激活（小字模糊看不清）"
+        service = TaskService(complete=Completion(reply(facts=[
+            fact("sale_configuration", "OCR版", quote, origin="image", image_id="photo-1", subject="Snow 12"),
+            fact("reading_activation", "已激活", quote, origin="image", image_id="photo-1", subject="Snow 12"),
+        ])))
+        result = await service.process_turn({"text": "Snow 12 到手能朗读吗？", "images": [image()]})
+        self.assertIn("不能确认", result["answer"])
+        self.assertIn("激活状态仍需确认", result["answer"])
+        self.assertFalse(any(f["key"] in ("sale_configuration", "reading_activation") for f in result["state"]["facts"]))
+
+    async def test_snow12_seller_withdrawal_clears_activation_until_new_evidence(self):
+        confirmed = "卖家确认 Snow 12 朗读已激活"
+        corrected = "卖家更正朗读激活状态不确定，之前说错了。"
+        supplemented = "卖家重新演示并确认 Snow 12 朗读未激活"
+        service = TaskService(complete=Completion(
+            reply(facts=[fact("reading_activation", "已激活", confirmed, subject="Snow 12")]),
+            reply(facts=[fact("reading_activation", "已激活", confirmed, subject="Snow 12")]),
+            reply(facts=[fact("reading_activation", "已激活", confirmed, subject="Snow 12")]),
+            reply(facts=[fact("reading_activation", "未激活", supplemented, subject="Snow 12")]),
+        ))
+        first = await service.process_turn({"text": confirmed + "，到手能朗读吗？"})
+        self.assertIn("标注为「已激活」", first["answer"])
+        second = await service.process_turn({"state": first["state"], "text": corrected})
+        self.assertIn("激活状态仍需确认", second["answer"])
+        self.assertFalse(any(f["key"] == "reading_activation" for f in second["state"]["facts"]))
+        third = await service.process_turn({"state": second["state"], "text": "那现在买这台到手能朗读吗？"})
+        self.assertIn("激活状态仍需确认", third["answer"])
+        self.assertFalse(any(f["key"] == "reading_activation" for f in third["state"]["facts"]))
+        fourth = await service.process_turn({"state": third["state"], "text": supplemented})
+        self.assertIn("标注为「未激活」", fourth["answer"])
+        self.assertNotIn("标注为「已激活」", fourth["answer"])
+
+    async def test_snow12_withdrawal_does_not_discard_new_luna_evidence(self):
+        confirmed = "卖家确认 Snow 12 朗读已激活"
+        luna = "我现在换成 Luna 6，卖家确认 Luna 6 朗读未激活"
+        service = TaskService(complete=Completion(
+            reply(facts=[fact("reading_activation", "已激活", confirmed, subject="Snow 12")]),
+            reply(),
+            reply(answer="按卖家转述，Luna 6朗读未激活，仍需实机核对。", facts=[
+                fact("product_model", "Luna 6", luna, subject="Luna 6"),
+                fact("reading_activation", "未激活", luna, subject="Luna 6"),
+                fact("reading_activation", "已激活", confirmed, subject="Snow 12"),
+            ]),
+        ))
+        first = await service.process_turn({"text": confirmed + "，到手能朗读吗？"})
+        second = await service.process_turn({"state": first["state"], "text": "卖家更正朗读激活状态不确定，之前说错了。"})
+        third = await service.process_turn({"state": second["state"], "text": luna})
+        self.assertNotIn("Snow 12", third["answer"])
+        activation = [f for f in third["state"]["facts"] if f["key"] == "reading_activation"]
+        self.assertEqual([(f["subject"], f["value"]) for f in activation], [("Luna 6", "未激活")])
 
     async def test_snow12_selected_fine_print_crop_reuses_the_focused_photo_provenance(self):
         photo = sku_photo()

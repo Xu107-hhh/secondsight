@@ -81,9 +81,9 @@ async (page) => {
     await layout('look', width, height);
     await byId('open-camera').click();
     await page.waitForFunction(() => document.querySelector('#camera-video').videoWidth > 0);
-    await byId('look-observe').click();
-    await byId('observe-consent').waitFor();
-    await byId('observe-cancel').click();
+    await byId('realtime-toggle').click();
+    await byId('realtime-consent').waitFor();
+    await byId('realtime-cancel').click();
     await byId('quick-describe').click();
     await byId('quick-result-text').filter({ hasText: '辅具说明页' }).waitFor();
     check(await byId('camera-video').evaluate(el => el.srcObject?.active), 'quick look stopped the camera');
