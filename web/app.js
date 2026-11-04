@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
+  const tapMic = $('tap-mic');
   const { createTaskClient, loadPreferences, savePreferences, splitSpeech, encodeWav, PREFERENCES_KEY } = TaskClient;
   const api = TaskAPI.createTaskAPI();
   let storage;
@@ -85,6 +86,7 @@
     }
     for (const id of ['question', 'mic', 'camera', 'upload', 'reuse-aid', 'continue', 'type-question']) $(id).disabled = ended;
     for (const id of ['mic', 'camera', 'upload']) $(id).disabled = ended || preparingPhotos;
+    if (tapMic) tapMic.disabled = ended || preparingPhotos;
     $('query-evidence').disabled = busy || ended || preparingPhotos;
     $('query-next').disabled = busy || ended || preparingPhotos;
     renderOcr(snapshot);
@@ -121,12 +123,24 @@
       $('evidence-list').append(item);
     }
   }
-  function resetMicUI() {
-    $('mic').setAttribute('aria-pressed', 'false');
-    $('mic').setAttribute('aria-busy', 'false');
-    $('mic-label').textContent = phoneLayout.matches ? '按住说话' : '点击说话';
-    $('mic').setAttribute('aria-label', phoneLayout.matches ? '按住说话，也可点按开始录音' : '点击说话');
+  function setMicUI(mode, phase) {
+    const held = mode !== 'tap';
+    const waiting = phase === 'waiting';
+    const recording = phase === 'recording';
+    const label = waiting ? '等待麦克风…' : mode === 'hold' ? '松开结束' : '结束录音';
+    const defaultLabel = phoneLayout.matches ? '按住说话' : '点击说话';
+    const mainLabel = held && phase ? label : defaultLabel;
+    $('mic-label').textContent = mainLabel;
+    $('mic').setAttribute('aria-label', mainLabel);
+    $('mic').setAttribute('aria-pressed', String(held && recording));
+    $('mic').setAttribute('aria-busy', String(held && waiting));
+    if (tapMic) {
+      tapMic.textContent = !held && phase ? label : '点按录音';
+      tapMic.setAttribute('aria-pressed', String(!held && recording));
+      tapMic.setAttribute('aria-busy', String(!held && waiting));
+    }
   }
+  function resetMicUI() { setMicUI(); }
   function stopRecording() {
     recordingTurn = null; micPending = false;
     const current = recorder; recorder = null;
@@ -181,15 +195,17 @@
     if (!result) { if (voiceOriginal && client.snapshot().canRetry) showEditor(true); return; }
     if (!preserveDraft) { $('question').value = ''; clearVoiceDraft(); showEditor(false); renderVoiceReview(); }
     if (result.state.status === 'ended') { photos = []; renderPhotos(); $('reuse-aid').checked = false; }
+    if (frame) $('answer-indicator').textContent = '刚才画面的回答';
     status(action === 'end' ? '任务已结束。可以新建任务。' : frame ? '已回答刚才定格的画面。可以继续提问或重听。' : '回答已更新。可以重听、补充信息或查看依据。');
     if (action === 'evidence') $('evidence-details').open = true;
     presentAnswer(result, prefs.autoSpeak || action === 'evidence' || action === 'next');
   }
   function presentAnswer(result, shouldSpeak) {
-    if (phoneLayout.matches || !shouldSpeak) $('answer').focus({ preventScroll: false });
+    $('relisten').textContent = '重听回答';
+    if (phoneLayout.matches || !shouldSpeak) $('answer').focus({ preventScroll: phoneLayout.matches && Boolean(cameraStream) });
     if (shouldSpeak) speak(result.speech);
   }
-  function audioPlayback(blob, signal) {
+  function audioPlayback(blob, signal, onPlaying) {
     return new Promise((resolve, reject) => {
       const audio = new Audio(); playingAudio = audio;
       const url = URL.createObjectURL(blob); audioUrl = url;
@@ -205,7 +221,7 @@
       signal.addEventListener('abort', abort, { once: true });
       audio.onended = () => finish();
       audio.onerror = () => finish(new Error('无法播放语音，请点击重听。'));
-      audio.src = url; audio.play().catch(finish);
+      audio.src = url; audio.play().then(onPlaying, finish);
     });
   }
   function browserSpeech(text, signal, voice) {
@@ -334,11 +350,20 @@
           if (!current()) return;
           if (!fallback) {
             cache.set(part, blob);
-            status('正在朗读。点击“停止”可以打断。');
-            try { await audioPlayback(blob, controller.signal); }
+            try { await audioPlayback(blob, controller.signal, () => {
+              if (!current()) return;
+              $('relisten').textContent = '重听回答';
+              status('正在朗读。点击“停止”可以打断。');
+            }); }
             catch (error) {
               if (!current() || error.name === 'AbortError') return;
-              if (error.name === 'NotAllowedError') { speechController = null; status('浏览器暂停了自动播放。点击“重听回答”即可播放。'); return; }
+              if (error.name === 'NotAllowedError') {
+                speechController = null;
+                $('relisten').textContent = '播放回答';
+                if (phoneLayout.matches && document.activeElement === $('answer')) $('relisten').focus({ preventScroll: Boolean(cameraStream) });
+                status('回答已就绪。点“播放回答”收听。');
+                return;
+              }
               fallback = true;
             }
           }
@@ -363,8 +388,8 @@
     const token = client.token();
     const turn = { mode, finished: false, frame: null, expectedFrame: false };
     recordingTurn = turn; micPending = true;
-    $('mic-label').textContent = '等待麦克风…'; $('mic').setAttribute('aria-busy', 'true');
-    status(mode === 'hold' ? '等待麦克风。如果浏览器请求权限，请允许后重新按住。' : '请允许使用麦克风，也可以点“停止”取消。');
+    setMicUI(mode, 'waiting');
+    status(mode === 'hold' ? '等待麦克风。若出现授权提示，请允许，再试“点按录音”。' : '请允许使用麦克风，等“正在录音”后再说。');
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -379,12 +404,13 @@
         if (!client.isCurrent(token)) return;
         recorder = null; recorderStream = null; resetMicUI();
         if (!turn.finished) { recordingTurn = null; status('录音中断，请重录或输入文字。', true); return; }
-        status('正在转写录音…');
+        status('正在处理录音…');
         let context; let controller;
         try {
           const AudioContextClass = window.AudioContext || window.webkitAudioContext;
           const OfflineAudioContextClass = window.OfflineAudioContext || window.webkitOfflineAudioContext;
           if (!AudioContextClass || !OfflineAudioContextClass) throw new Error('此浏览器无法处理录音，请直接输入文字。');
+          if (!chunks.length) throw new DOMException('No audio captured', 'EncodingError');
           const audioBytes = await new Blob(chunks, { type: current.mimeType || 'audio/webm' }).arrayBuffer();
           context = new AudioContextClass();
           const decoded = await context.decodeAudioData(audioBytes);
@@ -400,6 +426,7 @@
           const wav = new Blob([encodeWav(rendered.getChannelData(0), rate)], { type: 'audio/wav' });
           controller = new AbortController();
           asrController = controller;
+          status('正在转写录音…');
           const text = await api.transcribe(wav, { signal: controller.signal });
           if (!client.isCurrent(token)) return;
           const draft = $('question').value.trimEnd();
@@ -409,7 +436,7 @@
           const review = reviewTranscript(text, turn.frame ? '' : ocrText);
           const overLength = $('question').value.length > 4000;
           const frameUnavailable = turn.expectedFrame && !turn.frame;
-          if (turn.mode === 'hold' && !review.conflict && !review.suggestion && !review.needsReview && !voicePrefix && !overLength && !frameUnavailable) {
+          if (turn.mode !== 'toggle' && !review.conflict && !review.suggestion && !review.needsReview && !voicePrefix && !overLength && !frameUnavailable) {
             await send();
             return;
           }
@@ -418,7 +445,10 @@
           else if (frameUnavailable) status('已转写，但未取到当前画面。请重新按住说话，或确认文字后发送。', true);
           else status(`${review.conflict ? '型号需要核对。' : review.suggestion ? '有转写建议，请核对。' : review.needsReview ? '可能有词听错。' : '已转写。'}请确认后发送，也可以修改。`);
         } catch (error) {
-          if (client.isCurrent(token) && error.name !== 'AbortError') status(error.message || '没有听清，请重录或输入文字。', true);
+          if (client.isCurrent(token) && error.name !== 'AbortError') {
+            const retry = phoneLayout.matches ? '请试“点按录音”，也可以输入文字。' : '请重新录音或输入文字。';
+            status(error.name === 'EncodingError' ? `录音无法读取。${retry}` : error.message || `没有听清。${retry}`, true);
+          }
         } finally {
           if (recordingTurn === turn) recordingTurn = null;
           if (asrController === controller) asrController = null;
@@ -426,10 +456,9 @@
         }
       };
       current.start(); micPending = false;
-      $('mic').setAttribute('aria-pressed', 'true'); $('mic').setAttribute('aria-busy', 'false');
+      setMicUI(mode, 'recording');
       const release = mode === 'hold' ? '松开结束' : '结束录音';
-      $('mic-label').textContent = release; $('mic').setAttribute('aria-label', release);
-      status(`麦克风已就绪，正在录音。${release}。`);
+      status(`麦克风已就绪，正在录音。${mode === 'tap' ? '说完点“结束录音”' : release}。`);
     } catch (error) {
       stream?.getTracks().forEach(track => track.stop());
       if (client.isCurrent(token)) { stopRecording(); status(permissionMessage(error, '麦克风'), true); }
@@ -441,7 +470,7 @@
     recordingTurn.expectedFrame = phoneLayout.matches && Boolean(cameraStream || cameraPending);
     if (phoneLayout.matches && cameraStream) {
       const data_url = cameraFrame();
-      if (data_url) recordingTurn.frame = { id: 'voice-frame', label: '松开时的相机画面', data_url };
+      if (data_url) recordingTurn.frame = { id: 'voice-frame', label: recordingTurn.mode === 'hold' ? '松开时的相机画面' : '结束录音时的相机画面', data_url };
     }
     recorder.stop(); resetMicUI();
   }
@@ -499,7 +528,7 @@
     $(inline ? 'camera-home' : 'camera-dialog').append($('camera-surface'));
     $('camera-help').setAttribute('aria-live', inline ? 'off' : 'polite');
     $('camera-help').textContent = sceneHints[scene];
-    $('voice-help').textContent = inline ? '按住说，松开问。录音联网转写，取景时只上传松手那一帧，未取景时会附上本轮照片。键盘或读屏可点按录音。' : '点按开始和结束录音，联网转写后可修改再发送。';
+    $('voice-help').textContent = inline ? '可按住说话，也可点按录音。录音会联网转写，取景时只上传结束时的一帧，未取景时会附上本轮照片。' : '点按开始和结束录音，联网转写后可修改再发送。';
     showEditor(editorOpen);
     if (!recorder && !micPending) resetMicUI();
     renderCamera();
@@ -710,33 +739,43 @@
   mic.addEventListener('pointerdown', event => {
     if (!phoneLayout.matches || event.isPrimary === false || event.button !== 0 || heldPointer !== null || recorder || micPending) return;
     heldPointer = event.pointerId; ignorePointerClick = true;
-    mic.setPointerCapture?.(event.pointerId);
+    try { mic.setPointerCapture?.(event.pointerId); } catch (_) { /* The document listener can still receive release. */ }
     startRecording('hold');
   });
   function endHold(event, cancelled) {
     if (heldPointer !== event.pointerId) return;
     heldPointer = null;
     const bounds = mic.getBoundingClientRect?.();
-    const outside = bounds && (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom);
+    const tolerance = 24;
+    const outside = bounds && (event.clientX < bounds.left - tolerance || event.clientX > bounds.right + tolerance ||
+      event.clientY < bounds.top - tolerance || event.clientY > bounds.bottom + tolerance);
     if (cancelled || outside || micPending) {
       if (!recordingTurn) return;
+      const waiting = micPending;
       cancelAll({ keepPhotos: true, keepCamera: true });
-      status(cancelled || outside ? '已取消这次录音。' : '麦克风还没就绪。请允许后重新按住说话。');
+      status(waiting ? '麦克风还没就绪。允许后请试“点按录音”。' : '已取消这次录音。也可试“点按录音”。');
     } else finishRecording();
   }
   mic.addEventListener('pointerup', event => endHold(event, false));
   mic.addEventListener('pointercancel', event => endHold(event, true));
   mic.addEventListener('lostpointercapture', event => endHold(event, true));
+  document.addEventListener('pointerup', event => endHold(event, false));
+  document.addEventListener('pointercancel', event => endHold(event, true));
   mic.addEventListener('contextmenu', event => { if (phoneLayout.matches) event.preventDefault(); });
   mic.addEventListener('click', event => {
     if (ignorePointerClick) {
       ignorePointerClick = false;
       if (event.detail > 0 || event.pointerType) return;
     }
+    toggleRecording();
+  });
+  function toggleRecording(mode) {
+    if (heldPointer !== null) return;
     if (recorder?.state === 'recording') finishRecording();
     else if (micPending) { cancelAll({ keepPhotos: true, keepCamera: phoneLayout.matches }); status('已取消麦克风请求。'); }
-    else startRecording();
-  });
+    else startRecording(mode);
+  }
+  tapMic?.addEventListener('click', () => toggleRecording('tap'));
   $('new-task').addEventListener('click', () => { resetTask(); status('新对话已准备好。请告诉我你想了解什么。'); if (phoneLayout.matches) mic.focus(); else focusQuestion(); });
   $('end-task').addEventListener('click', () => send('end', '结束当前任务'));
   $('retry').addEventListener('click', async () => {

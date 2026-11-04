@@ -41,6 +41,7 @@ function page(overrides = {}) {
     focus(options) { doc.activeElement = this; this.focusOptions = options; }
     querySelectorAll() { return this.children; }
     getClientRects() { return [1]; }
+    getBoundingClientRect() { return overrides.micBounds; }
     showModal() { this.open = true; }
     close() { this.open = false; this.dispatch('close'); }
     click() { this.dispatch('click'); }
@@ -60,7 +61,7 @@ function page(overrides = {}) {
   const api = { turn: async body => { turns.push(body); return result(); }, synthesize: async () => new Blob(['audio']), transcribe: async () => '语音文本', health: async () => ({ ok: true }), ...overrides.api };
   const tracks = [{ stop() {} }];
   const saved = new Map([[TaskClient.PREFERENCES_KEY, JSON.stringify({ autoSpeak: overrides.autoSpeak || false })], ['ss_cfg', JSON.stringify({ rate: 1.2, legacy: true })]]);
-  const window = { localStorage: { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key) }, addEventListener() {}, AudioContext: class { async decodeAudioData() { return overrides.decodedAudio || { length: 1600, duration: 0.1, sampleRate: 16000, numberOfChannels: 1, getChannelData: () => new Float32Array(1600) }; } close() { return Promise.resolve(); } }, OfflineAudioContext: class {
+  const window = { localStorage: { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key) }, addEventListener() {}, AudioContext: class { async decodeAudioData() { if (overrides.decodeError) throw overrides.decodeError; return overrides.decodedAudio || { length: 1600, duration: 0.1, sampleRate: 16000, numberOfChannels: 1, getChannelData: () => new Float32Array(1600) }; } close() { return Promise.resolve(); } }, OfflineAudioContext: class {
     constructor(channels, length, rate) { this.channels = channels; this.length = length; this.rate = rate; this.destination = {}; offlineRenders.push(this); }
     createBufferSource() { this.source = { connect: target => { this.connectedTo = target; }, start: () => { this.started = true; } }; return this.source; }
     startRendering() { return overrides.renderAudio ? overrides.renderAudio(this) : Promise.resolve({ getChannelData: () => new Float32Array(this.length).fill(0.25) }); }
@@ -347,6 +348,8 @@ test('mobile press and release keep the viewfinder open and send the release fra
   assert.equal(ui.turns.length, 1); assert.equal(ui.turns[0].text, '请读这一行文字');
   assert.equal(ui.turns[0].images.length, 1); assert.equal(ui.turns[0].focus_image_id, ui.turns[0].images[0].id);
   assert.equal(ui.get('photos').children.length, 0);
+  assert.equal(ui.active(), ui.get('answer'));
+  assert.equal(ui.active().focusOptions.preventScroll, true);
 });
 
 test('releasing a hold before permission resolves stops late microphone tracks without sending', async () => {
@@ -357,6 +360,49 @@ test('releasing a hold before permission resolves stops late microphone tracks w
   ui.get('mic').dispatch('click', { detail: 1 });
   gum.resolve({ getTracks: () => [{ stop() { stops++; } }] }); await tick();
   assert.equal(stops, 1); assert.equal(ui.recorder(), undefined); assert.equal(ui.turns.length, 0);
+  assert.match(ui.get('status').textContent, /点按录音/);
+});
+
+test('mobile hold accepts small finger drift but a deliberate drag away still cancels', async () => {
+  const ui = page({ mobile: true, micBounds: { left: 100, top: 200, right: 260, bottom: 260 } });
+  const mic = ui.get('mic');
+  mic.dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true }); await tick();
+  mic.dispatch('pointerup', { pointerId: 1, clientX: 263, clientY: 263 }); await tick();
+  assert.equal(ui.turns.length, 1);
+  mic.dispatch('pointerdown', { pointerId: 2, button: 0, isPrimary: true }); await tick();
+  mic.dispatch('pointerup', { pointerId: 2, clientX: 260, clientY: 155 }); await tick();
+  assert.equal(ui.turns.length, 1);
+  assert.match(ui.get('status').textContent, /取消/);
+});
+
+test('mobile tap recording keeps permission pending until granted and sends one question on the second tap', async () => {
+  const gum = deferred(); let calls = 0;
+  const ui = page({ mobile: true, getUserMedia: () => { calls++; return gum.promise; } });
+  const tap = ui.get('tap-mic');
+  assert.ok(tap, 'mobile voice must expose a real tap target');
+  tap.click();
+  assert.match(ui.get('status').textContent, /允许.*麦克风/);
+  gum.resolve({ getTracks: () => [{ stop() {} }] }); await tick();
+  assert.equal(tap.attributes['aria-pressed'], 'true');
+  assert.equal(tap.textContent, '结束录音');
+  tap.click(); await tick();
+  assert.equal(calls, 1);
+  assert.equal(tap.attributes['aria-pressed'], 'false');
+  assert.equal(ui.turns.length, 1);
+});
+
+test('mobile decode failure leaves camera and draft ready for a retry', async () => {
+  const ui = page({ mobile: true, decodeError: new DOMException('Unable to decode audio data', 'EncodingError') });
+  ui.get('open-camera').click(); await tick();
+  const stream = ui.get('camera-video').srcObject;
+  ui.get('question').value = '已有问题';
+  const mic = ui.get('mic');
+  mic.dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true }); await tick();
+  mic.dispatch('pointerup', { pointerId: 1 }); await tick();
+  assert.equal(ui.get('question').value, '已有问题');
+  assert.equal(ui.get('camera-video').srcObject, stream);
+  assert.equal(ui.turns.length, 0);
+  assert.match(ui.get('status').textContent, /录音无法读取.*点按录音/);
 });
 
 test('a mobile hold with a possible model error opens confirmation instead of submitting', async () => {
@@ -650,7 +696,8 @@ test('mobile answer is focused and a manual replay can play already fetched audi
     api: { synthesize: async () => { syntheses++; return new Blob(['speech']); } },
   });
   ui.get('question').value = '读这个型号'; ui.get('task-form').dispatch('submit'); await tick();
-  assert.equal(ui.active(), ui.get('answer'));
+  assert.equal(ui.active(), ui.get('relisten'));
+  assert.equal(ui.get('relisten').textContent, '播放回答');
   assert.equal(ui.audios.length, 1);
   ui.get('relisten').click();
   assert.equal(ui.audios.length, 2);

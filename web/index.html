@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#f7f5ed">
   <title>看见 SecondSight · 辅具信息与出行规定</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23ba390c'/%3E%3Cpath d='M7 24Q24 4 41 24Q24 44 7 24Z' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='24' cy='24' r='6' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=3-press">
-  <script defer src="task-api.js?v=3-press"></script>
+  <link rel="stylesheet" href="style.css?v=3-viewfinder">
+  <script defer src="task-api.js?v=3-viewfinder"></script>
   <script defer src="task-client.js?v=3"></script>
-  <script defer src="app.js?v=3-press"></script>
+  <script defer src="app.js?v=3-viewfinder"></script>
 </head>
 <body>
   <a class="skip-link" href="#composer">跳到输入区</a>
@@ -33,19 +33,36 @@
     </nav>
     <div id="camera-home" class="camera-home" hidden></div>
     <div class="workspace">
+      <section id="answer-panel" class="answer-panel" aria-labelledby="answer-title">
+        <div class="section-heading"><h2 id="answer-title">回答</h2><span id="answer-indicator" class="small-note">等待你的问题</span></div>
+        <div id="answer-empty" class="answer-empty"><svg viewBox="0 0 128 100" aria-hidden="true"><path d="M15 51Q64 0 113 51Q64 102 15 51Z"/><circle cx="64" cy="51" r="18"/><path d="M53 51h22M64 40v22"/></svg><h3>先问你关心的。</h3><p>回答可以看，也可以听。<br>需要时再展开依据。</p></div>
+        <article id="answer" aria-labelledby="answer-title" tabindex="-1" hidden>
+          <p id="answer-text" class="answer-text"></p>
+          <div class="answer-actions"><button id="relisten" type="button" class="outline-button">重听回答</button><button id="continue" type="button" class="outline-button">继续补充</button></div>
+          <section id="warnings-section" class="restrictions" hidden><h3>适用条件与提醒</h3><ul id="warnings" class="plain-list"></ul></section>
+          <section id="changes-section" class="changes-section" hidden><h3>这次更新了什么</h3><ul id="changes" class="plain-list"></ul></section>
+          <details id="evidence-details" class="evidence-details"><summary id="evidence-summary">查看依据与来源</summary><div id="evidence-list"></div></details>
+          <div class="query-actions" aria-label="继续核对"><button id="query-evidence" type="button" class="quiet-button">核对并朗读依据</button><button id="query-next" type="button" class="quiet-button">告诉我下一步</button></div>
+        </article>
+        <details id="history-panel" class="history-panel" hidden><summary>查看之前的问答</summary><div id="history"></div></details>
+      </section>
       <section id="composer" class="compose-panel" aria-labelledby="compose-title" tabindex="-1">
         <div class="section-heading"><h2 id="compose-title">有什么想了解的？</h2><span class="small-note">可随时停止</span></div>
-        <div class="media-tools" role="group" aria-label="提问与停止">
-          <button id="mic" class="voice-button" type="button" aria-describedby="voice-help" aria-pressed="false">
-            <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="11" y="3" width="10" height="17" rx="5"/><path d="M6 15v1a10 10 0 0 0 20 0v-1M16 26v4M11 30h10"/></svg>
-            <span id="mic-label">点击说话</span>
-          </button>
-          <button id="upload" type="button" class="outline-button" aria-label="从相册上传照片">相册</button>
-          <button id="type-question" type="button" class="outline-button" aria-label="输入文字" aria-controls="message-editor">文字</button>
-          <button id="stop" type="button" class="outline-button" aria-label="停止录音、相机、请求或播报">停止</button>
+        <div class="interaction-dock">
+          <div class="media-tools" role="group" aria-label="提问与停止">
+            <button id="upload" type="button" class="outline-button" aria-label="从相册上传照片">相册</button>
+            <button id="mic" class="voice-button" type="button" aria-describedby="voice-help" aria-pressed="false">
+              <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="11" y="3" width="10" height="17" rx="5"/><path d="M6 15v1a10 10 0 0 0 20 0v-1M16 26v4M11 30h10"/></svg>
+              <span id="mic-label">点击说话</span>
+            </button>
+            <button id="type-question" type="button" class="outline-button" aria-label="输入文字" aria-controls="message-editor">文字</button>
+            <button id="tap-mic" type="button" class="outline-button" aria-describedby="voice-help" aria-pressed="false">点按录音</button>
+            <button id="stop" type="button" class="outline-button" aria-label="停止录音、相机、请求或播报">停止</button>
+          </div>
+          <p id="voice-help" class="help-text">点按开始和结束录音，联网转写后可修改再发送。</p>
+          <p id="status" class="activity-status" role="status" aria-live="polite" aria-atomic="true">准备好了。语音、文字、照片都可以。</p>
+          <p class="dock-disclosure">语音和提交的画面会联网处理</p>
         </div>
-        <p id="voice-help" class="help-text">点按开始和结束录音，联网转写后可修改再发送。</p>
-        <p id="status" class="activity-status" role="status" aria-live="polite" aria-atomic="true">准备好了。语音、文字、照片都可以。</p>
         <form id="task-form">
           <div id="message-editor">
             <label for="question">输入问题或粘贴资料</label>
@@ -90,19 +107,6 @@
         <div id="error-panel" class="error-panel" hidden><p id="error-text"></p><button id="retry" type="button" class="outline-button">重试这次请求</button></div>
         <div class="task-actions"><button id="new-task" type="button" class="quiet-button">新对话</button></div>
         <p class="help-text">对话和照片仅留在当前页面，刷新或新对话后清空。</p>
-      </section>
-      <section id="answer-panel" class="answer-panel" aria-labelledby="answer-title">
-        <div class="section-heading"><h2 id="answer-title">回答</h2><span id="answer-indicator" class="small-note">等待你的问题</span></div>
-        <div id="answer-empty" class="answer-empty"><svg viewBox="0 0 128 100" aria-hidden="true"><path d="M15 51Q64 0 113 51Q64 102 15 51Z"/><circle cx="64" cy="51" r="18"/><path d="M53 51h22M64 40v22"/></svg><h3>先问你关心的。</h3><p>回答可以看，也可以听。<br>需要时再展开依据。</p></div>
-        <article id="answer" aria-labelledby="answer-title" tabindex="-1" hidden>
-          <p id="answer-text" class="answer-text"></p>
-          <div class="answer-actions"><button id="relisten" type="button" class="outline-button">重听回答</button><button id="continue" type="button" class="outline-button">继续补充</button></div>
-          <section id="warnings-section" class="restrictions" hidden><h3>适用条件与提醒</h3><ul id="warnings" class="plain-list"></ul></section>
-          <section id="changes-section" class="changes-section" hidden><h3>这次更新了什么</h3><ul id="changes" class="plain-list"></ul></section>
-          <details id="evidence-details" class="evidence-details"><summary id="evidence-summary">查看依据与来源</summary><div id="evidence-list"></div></details>
-          <div class="query-actions" aria-label="继续核对"><button id="query-evidence" type="button" class="quiet-button">核对并朗读依据</button><button id="query-next" type="button" class="quiet-button">告诉我下一步</button></div>
-        </article>
-        <details id="history-panel" class="history-panel" hidden><summary>查看之前的问答</summary><div id="history"></div></details>
       </section>
       <details id="task-panel" class="task-panel" hidden>
         <summary id="task-title">对话信息与待确认事项</summary>
