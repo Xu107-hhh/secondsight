@@ -30,10 +30,13 @@ async (page) => {
     check(pattern.test(await byId('question').inputValue()), `${id}: wrong draft`);
     check(await byId('photos').locator('.photo-item').count() === images, `${id}: incorrect images`);
     check(submissions.length === previous, `${id}: must not auto-submit or use canned answers`);
-    check(await byId('answer').isHidden(), `${id}: must not show a prerecorded answer`);
-    if (images) check(await byId('materials-panel').getAttribute('open') !== null, `${id}: desktop materials inaccessible`);
+    check(await page.locator('#desktop-chat .chat-turn').count() === 0, `${id}: must not show a prerecorded answer`);
+    if (images) {
+      await byId('attachment-summary').click();
+      check(await byId('materials-panel').isVisible(), `${id}: desktop materials inaccessible`);
+    }
     await byId('send').click();
-    await byId('answer').waitFor({ state: 'visible' });
+    await page.locator('#desktop-chat .chat-answer .chat-message-text').waitFor({ state: 'visible' });
     check(submissions.length === previous + 1, `${id}: one actual model request expected`);
     check(submissions.at(-1).images.length === images, `${id}: wrong submitted image count`);
   }

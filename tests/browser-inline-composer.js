@@ -131,7 +131,7 @@ async (page) => {
   check((await byId('question').inputValue()).includes('\n'), 'Shift+Enter did not insert a newline');
   check(submissions.length === beforeDesktopSend, 'Shift+Enter sent the message');
   await byId('question').fill('电脑键盘发送'); await byId('question').press('Enter');
-  await byId('answer-text').filter({ hasText: '测试回答' }).waitFor();
+  await page.locator('#desktop-chat .chat-answer').filter({ hasText: '测试回答' }).waitFor();
   check(submissions.length === beforeDesktopSend + 1 && submissions.at(-1).text === '电脑键盘发送', 'desktop Enter did not send exactly once');
   await byId('question').fill(''); await visibleAction(false, 'desktop cleared'); await noOverflow('desktop');
   check(!errors.length, errors.join('\n'));

@@ -7,12 +7,13 @@
   <title>看见 SecondSight · 辅具信息与出行规定</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23a34e34'/%3E%3Cpath d='M7 24Q24 4 41 24Q24 44 7 24Z' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='24' cy='24' r='6' fill='white'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css?v=3.2-composer.1">
-  <link rel="stylesheet" href="desktop.css?v=3.2-composer.1">
+  <link rel="stylesheet" href="desktop.css?v=3.2-chat.1">
   <script defer src="task-api.js?v=3.1-mobile"></script>
   <script defer src="task-client.js?v=3"></script>
   <script defer src="observe.js?v=3.1-local-lite"></script>
   <script defer src="realtime.js?v=3.2-realtime.1"></script>
-  <script defer src="app.js?v=3.2-composer.1"></script>
+  <script defer src="desktop-chat.js?v=3.2-chat.1"></script>
+  <script defer src="app.js?v=3.2-chat.1"></script>
 </head>
 <body data-scene="look">
   <svg class="icon-definitions" aria-hidden="true"><defs>
@@ -31,7 +32,7 @@
   <header class="app-header">
     <a class="brand" href="./" aria-label="看见 SecondSight 首页">
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M6 24Q24 3 42 24Q24 45 6 24Z"/><circle cx="24" cy="24" r="6"/></svg></span>
-      <span><strong>看见</strong><span class="brand-tagline">看清信息，安心出行</span></span>
+      <span><strong>看见 <span class="brand-english">SecondSight</span></strong><span class="brand-tagline">你说话，我看见，事情就办完</span></span>
     </a>
     <div class="header-tools">
       <button id="open-settings" class="quiet-button icon-button" type="button" aria-haspopup="dialog" aria-label="阅读与语音设置"><svg aria-hidden="true"><use href="#i-settings"/></svg><span class="control-caption">设置</span></button>
@@ -127,6 +128,7 @@
             <p class="example-note">选择后可编辑问题，再发送。</p>
           </section>
         </div>
+        <section id="desktop-chat" class="desktop-chat-only" aria-label="对话记录" aria-live="off"></section>
         <p id="question-echo" class="question-echo" aria-label="你刚才的问题" hidden></p>
         <section id="quick-result" class="viewfinder-only viewfinder-result" aria-label="识别结果" hidden>
           <p id="quick-source" class="quick-source"></p>
@@ -152,6 +154,11 @@
       <section id="composer" class="compose-panel" aria-labelledby="compose-title" tabindex="-1">
         <div class="section-heading"><h2 id="compose-title">有什么想了解的？</h2><span class="small-note">可随时停止</span></div>
         <div class="interaction-dock">
+          <div class="desktop-compose-tools desktop-chat-only" role="group" aria-label="对话操作">
+            <button id="desktop-camera" type="button" class="quiet-button"><svg aria-hidden="true"><use href="#i-camera"/></svg>拍照</button>
+            <button id="desktop-upload" type="button" class="quiet-button"><svg aria-hidden="true"><use href="#i-photo"/></svg>选图片</button>
+            <button id="desktop-new-task" type="button" class="quiet-button">新对话</button>
+          </div>
           <section id="realtime-panel" class="realtime-panel" aria-label="实时对话" hidden>
             <p id="realtime-state" role="status" aria-live="polite"></p>
             <div class="realtime-transcripts" aria-label="实时字幕">
@@ -177,6 +184,10 @@
           <div class="specialty-tools travel-tools mobile-only" role="group" aria-label="出行快捷操作">
             <button id="travel-apply-window" type="button">申请时限</button><button id="travel-follow-up" type="button" hidden>补充行程</button>
           </div>
+          </div>
+          <div id="desktop-query-actions" class="desktop-chat-only" role="group" aria-label="继续核对当前对话" hidden>
+            <button id="desktop-query-evidence" type="button" class="quiet-button">核对依据</button>
+            <button id="desktop-query-next" type="button" class="quiet-button">下一步怎么做</button>
           </div>
           <div class="media-tools" role="group" aria-label="提问与停止">
             <button id="upload" type="button" class="outline-button" aria-label="从相册上传照片"><svg aria-hidden="true"><use href="#i-photo"/></svg><span class="control-caption">相册</span></button>
@@ -229,6 +240,10 @@
     </div>
   </main>
   <footer class="page-footer"><p>看见 SecondSight <span>陪你核对每一步</span></p><nav aria-label="演示与评测"><a href="eval-v2.html">任务评测</a><a href="eval.html">早期版本评测</a></nav></footer>
+  <dialog id="chat-image-dialog" aria-labelledby="chat-image-title">
+    <div class="dialog-heading"><h2 id="chat-image-title">消息图片</h2><button id="chat-image-close" type="button" class="quiet-button">关闭</button></div>
+    <img id="chat-image-full" alt="">
+  </dialog>
   <dialog id="camera-dialog" aria-labelledby="camera-title">
     <section id="camera-surface" aria-labelledby="camera-title">
       <div class="dialog-heading"><h2 id="camera-title">相机取景</h2><button id="close-camera" type="button" class="quiet-button" hidden>关闭相机</button></div>

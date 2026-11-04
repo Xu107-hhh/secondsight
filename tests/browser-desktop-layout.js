@@ -2,12 +2,12 @@
    and microphone media. API/RTC replies are fixtures: no live model calls. */
 async (page) => {
   page.setDefaultTimeout(15000);
+  await page.unrouteAll({ behavior: 'wait' });
   const entry = page.url(), errors = [], measurements = [], submissions = [];
   const byId = id => page.locator(`#${id}`);
   const check = (ok, message) => { if (!ok) throw new Error(message); };
   let releaseWaiting, waitingReceived;
   page.on('pageerror', error => errors.push(error.message));
-  page.on('dialog', dialog => dialog.accept());
   await page.route('**/task/health', route => route.fulfill({ json: { ok: true, local_ocr: false } }));
   await page.route('**/realtime/health', route => route.fulfill({ json: { ok: true, configured: true } }));
   await page.route('**/realtime/session', route => route.fulfill({ contentType: 'application/sdp', body: 'v=0\r\no=mock\r\n' }));
@@ -28,6 +28,7 @@ async (page) => {
     } catch (error) { if (body.text !== '等待取消测试') throw error; }
   });
   await page.addInitScript(() => {
+    window.confirm = () => true;
     localStorage.setItem('secondsight_v2_preferences', JSON.stringify({ autoSpeak: false, font: 'normal', rate: 1 }));
     window.desktopPeer = null;
     window.RTCPeerConnection = class {
@@ -61,47 +62,46 @@ async (page) => {
       return box.width >= 48 && box.height >= 48 && node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
     }), `${id}: too small or covered`);
   };
-  const desktopColumns = async scene => {
-    check(await byId('desktop-materials').isVisible(), `${scene}: materials area hidden`);
+  const desktopConversation = async scene => {
     check(await byId('question').isVisible(), `${scene}: desktop input needs an extra click`);
     const result = await page.evaluate(() => {
-      const left = document.getElementById('answer-panel').getBoundingClientRect();
+      const conversation = document.getElementById('answer-panel').getBoundingClientRect();
       const composer = document.getElementById('composer').getBoundingClientRect();
-      const right = document.getElementById('desktop-materials').getBoundingClientRect();
-      return { width: innerWidth, height: innerHeight, conversation: { x: left.x, right: left.right, width: left.width },
-        composer: { x: composer.x, width: composer.width }, materials: { x: right.x, width: right.width }, scene: document.body.dataset.scene };
+      return { width: innerWidth, height: innerHeight, conversation: { x: conversation.x, right: conversation.right, width: conversation.width },
+        composer: { x: composer.x, width: composer.width }, scene: document.body.dataset.scene };
     });
-    check(result.conversation.width > result.materials.width && result.materials.width > 200 && result.materials.x >= result.conversation.right,
-      `${scene} at ${result.width}: conversation should be the wider left column`);
+    check(Math.abs(result.conversation.x - (result.width - result.conversation.right)) < 3 && result.conversation.width >= Math.min(650, result.width - 80),
+      `${scene} at ${result.width}: conversation should occupy a centered single column`);
     check(Math.abs(result.conversation.x - result.composer.x) < 1 && Math.abs(result.conversation.width - result.composer.width) < 1,
       `${scene}: input is not aligned with its conversation`);
+    check(await byId('desktop-materials').isHidden(), `${scene}: idle materials must not form a second column`);
     measurements.push(result); await noOverflow(scene);
   };
 
   for (const [width, height] of [[1440, 900], [1280, 720], [900, 700]]) {
     await page.setViewportSize({ width, height }); await ready();
     check(!await page.evaluate(() => matchMedia('(hover: none) and (pointer: coarse)').matches), 'Use a desktop-pointer browser config for this fixture');
-    check(await page.locator('.brand').isVisible() && await page.locator('.brand-tagline').isVisible(), 'desktop identity is missing');
+    check(await page.locator('.brand').isVisible() && await page.locator('.brand').innerText().then(text => text.includes('SecondSight')), 'desktop title must retain SecondSight');
+    check(await page.locator('.brand-tagline').innerText() === '你说话，我看见，事情就办完', 'original slogan missing');
     for (const scene of ['look', 'aid', 'travel']) {
-      await byId(`scene-${scene}`).click(); await desktopColumns(scene);
+      await byId(`scene-${scene}`).click(); await desktopConversation(scene);
       for (const id of ['scene-look', 'scene-aid', 'scene-travel', 'composer-mic']) await reachable(id);
       check(await byId('send').isHidden(), `${scene}: empty input should show microphone instead of send`);
       check(await byId('question').getAttribute('placeholder') === '请输入消息…', `${scene}: inconsistent input placeholder`);
       check(await page.locator('#desktop-examples .desktop-example:visible').count() === 2, `${scene}: examples should match the selected scene`);
-      if (scene === 'aid') { await reachable('aid-start-camera'); await reachable('aid-start-upload'); }
-      if (scene === 'travel') await reachable('travel-start');
+      await reachable('desktop-upload');
+      if (scene !== 'travel') await reachable('desktop-camera');
     }
-    await byId('scene-look').click(); await byId('open-camera').click();
+    await byId('scene-look').click(); await byId('desktop-camera').click();
     await page.waitForFunction(() => document.getElementById('camera-video').videoWidth > 0);
     check(await byId('camera-surface').evaluate(el => el.parentElement.id === 'camera-home'), 'desktop camera opened outside the inline stage');
     for (const [button, expected] of [['quick-describe', '测试描述'], ['quick-read', '测试原文']]) {
       await byId(button).click();
-      await byId('quick-result-text').filter({ hasText: expected }).waitFor();
-      check(await byId('quick-result').isVisible(), `${button}: desktop result hidden`);
-      await reachable('quick-follow-up'); await reachable('quick-replay');
+      await page.locator('#desktop-chat .chat-answer').filter({ hasText: expected }).last().waitFor();
+      check(await page.locator('#desktop-chat .chat-answer').last().isVisible(), `${button}: desktop result hidden`);
       check(await byId('camera-video').evaluate(el => el.srcObject?.getVideoTracks()[0]?.readyState === 'live'), `${button}: camera stopped`);
     }
-    await byId('quick-follow-up').click();
+    await page.locator('#desktop-chat .chat-turn').last().getByRole('button', { name: /继续问|问这张图/ }).click();
     const draft = `请保留这张图的追问 ${width}`;
     await byId('question').fill(draft);
     check(await byId('composer-mic').isHidden() && await byId('send').isVisible(), 'text did not replace microphone with send');
@@ -110,15 +110,15 @@ async (page) => {
       check(await byId('question').inputValue() === draft, `draft lost at ${nextWidth}px`);
       await noOverflow(`draft ${nextWidth}px`);
     }
-    await byId('send').click(); await byId('answer-text').filter({ hasText: '测试回答' }).waitFor();
+    await byId('send').click(); await page.locator('#desktop-chat .chat-answer').filter({ hasText: '测试回答' }).waitFor();
     check(submissions.at(-1).images.length > 0, 'follow-up lost its captured frame during resize');
-    check(await byId('answer').isVisible(), 'desktop answer hidden');
-    if (await byId('answer-expand').isVisible() && await byId('answer-expand').getAttribute('aria-expanded') === 'false') await byId('answer-expand').click();
-    await byId('evidence-summary').click();
-    const source = byId('evidence-list').locator('a');
+    check(await byId('desktop-chat').isVisible(), 'desktop chat hidden');
+    const latest = page.locator('#desktop-chat .chat-turn').last();
+    await latest.locator('.chat-evidence summary').click();
+    const source = latest.locator('.chat-evidence a');
     await source.scrollIntoViewIfNeeded();
     check(await source.isVisible(), 'source hidden after expanding evidence');
-    await reachable('relisten');
+    check(await latest.getByRole('button', { name: /重听/ }).isVisible(), 'chat replay missing');
 
     await byId('open-settings').click(); await byId('font-size').selectOption('largest'); await byId('close-settings').click();
     await noOverflow(`largest ${width}`); await reachable('composer-mic');
@@ -159,10 +159,11 @@ async (page) => {
   await byId('scene-aid').click();
   const callsBeforeExample = submissions.length;
   await byId('example-aid-device').click();
-  await page.locator('#photos .photo-item').waitFor();
+  await page.locator('#photos .photo-item').waitFor({ state: 'attached' });
   check((await byId('question').inputValue()).includes('Snow 12'), 'example did not populate its editable question');
   check(submissions.length === callsBeforeExample, 'example submitted a model request without confirmation');
-  check(await byId('materials-panel').evaluate(el => el.open), 'desktop materials are collapsed after loading an example');
+  await byId('attachment-summary').click();
+  check(await byId('materials-panel').evaluate(el => el.open), 'desktop attachment details cannot be opened');
   await reachable('read-local'); await reachable('send');
   await byId('question').fill('');
   check(await byId('composer-mic').isVisible() && await byId('send').isHidden(), 'clearing the draft did not restore the microphone');

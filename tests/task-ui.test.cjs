@@ -5,6 +5,7 @@ const vm = require('node:vm');
 const path = require('node:path');
 const TaskClient = require('../web/task-client.js');
 const SceneObserver = require('../web/observe.js');
+const SecondSightChat = require('../web/desktop-chat.js');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { resolve, promise }; };
 const result = () => ({ state: { id: 'a', revision: 1, status: 'active', domain: 'aid', goal: '助视器比较' }, answer: '先确认使用距离', speech: '先确认使用距离', evidence: [], changes: [], warnings: [], missing: [], next_steps: [] });
@@ -34,6 +35,7 @@ function page(overrides = {}) {
   const realtime = { active: false, state: 'idle', start(value) { realtimeCalls.push(['start', value]); this.active = true; this.state = 'listening'; realtimeOptions.onState('listening', '已连接'); }, stop(value) { if (!this.active) return; realtimeCalls.push(['stop', value]); this.active = false; this.state = 'idle'; realtimeOptions.onState('idle'); }, interrupt() { realtimeCalls.push(['interrupt']); }, resumeAudio() {} };
   const elements = new Map(); let doc; let recorder; const audios = []; const turns = []; const images = []; const offlineRenders = []; const documentEvents = new Map();
   class Element {
+    get ownerDocument() { return doc; }
     constructor(id = '') { this.id = id; this.hidden = false; this.open = false; this.disabled = false; this.value = ''; this.checked = false; this.children = []; this.listeners = {}; this.attributes = {}; this.style = { setProperty() {} }; this.classList = { toggle() {} }; }
     addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
     dispatch(type, properties = {}) { const event = { preventDefault() {}, target: this, ...properties }; for (const fn of this.listeners[type] || []) fn(event); }
@@ -84,6 +86,7 @@ function page(overrides = {}) {
     play() { return overrides.playAudio ? overrides.playAudio(audios.length) : super.play(); }
   }, SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } }, DOMException, AbortController, setTimeout, clearTimeout, setInterval, clearInterval, console, Float32Array, ...overrides.clock };
   context.SecondSightRealtime = { createRealtime(options) { realtimeOptions = options; return realtime; } };
+  context.SecondSightChat = SecondSightChat;
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8'), context);
   return { get: id => elements.get(id), turns, audios, images, saved, offlineRenders, realtime, realtimeCalls, realtimeOptions: () => realtimeOptions, active: () => doc.activeElement, recorder: () => recorder,
     hide() { doc.visibilityState = 'hidden'; documentEvents.get('visibilitychange')?.(); } };
@@ -248,14 +251,14 @@ test('attachments are available on demand without losing the inline draft', asyn
   assert.equal(ui.get('photos').children.length, 1);
 });
 
-test('closing the aid camera returns focus to the visible inline input', async () => {
+test('closing the aid camera returns focus to a visible control', async () => {
   for (const mobile of [false, true]) {
     const ui = page({ mobile }); ui.get('scene-aid').click();
     await uploadPhotos(ui);
     ui.get('type-question').click();
     ui.get('open-camera').click(); await tick();
     ui.get('close-camera').click();
-    assert.equal(ui.active(), ui.get('question'));
+    assert.equal(ui.active(), ui.get(mobile ? 'question' : 'desktop-camera'));
     assert.equal(ui.get('photos').children.length, 1);
   }
 });
@@ -725,7 +728,7 @@ test('desktop tap recording exposes its active main button and keeps inline came
 test('desktop aid camera rejection returns focus to the visible photo entry', async () => {
   const ui = page({ getUserMedia: async () => { throw new DOMException('Denied', 'NotAllowedError'); } });
   ui.get('scene-aid').click(); ui.get('aid-start-camera').click(); await tick();
-  assert.equal(ui.active(), ui.get('aid-start-camera'));
+  assert.equal(ui.active(), ui.get('desktop-camera'));
   assert.match(ui.get('status').textContent, /权限未开启/);
 });
 
@@ -788,17 +791,16 @@ test('server-ended task disables compose until the user starts a new task', asyn
   ui.get('new-task').click(); assert.equal(ui.get('send').disabled, false); assert.equal(ui.get('mic').disabled, false);
 });
 
-test('non-speaking send and retry move focus to the updated answer', async () => {
+test('desktop reply preserves input focus and successful retry returns to input', async () => {
   const ui = page();
   ui.get('question').focus(); ui.get('question').value = '比较助视器'; ui.get('task-form').dispatch('submit'); await tick();
-  assert.equal(ui.active(), ui.get('answer'));
-  assert.equal(ui.active().focusOptions.preventScroll, false);
+  assert.equal(ui.active(), ui.get('question'));
   let calls = 0;
   const retry = page({ api: { turn: async () => { if (!calls++) throw new Error('网络失败'); return result(); } } });
   retry.get('task-form').dispatch('submit'); await tick();
   retry.get('question').value = '比较助视器'; retry.get('task-form').dispatch('submit'); await tick();
   retry.get('retry').focus(); retry.get('retry').click(); await tick();
-  assert.equal(retry.active(), retry.get('answer'));
+  assert.equal(retry.active(), retry.get('question'));
 });
 
 test('clear preferences preserves the v1 configuration on the same origin', () => {

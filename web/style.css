@@ -54,6 +54,7 @@ h3 { font-size: .93rem; font-weight: 750; margin-block: 19px 8px; }
 .interaction-dock { display: contents; }
 #desktop-materials { display: contents; }
 .desktop-material-heading, #desktop-examples { display: none; }
+.desktop-chat-only { display: none; }
 .message-input-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: end; gap: 4px; padding: 5px; border: 1px solid var(--line); border-radius: 28px; background: var(--surface); }
 .message-input-row:focus-within { border-color: var(--orange); box-shadow: 0 0 0 1px var(--orange); }
 .message-input-row #question:focus-visible { outline: none; }
