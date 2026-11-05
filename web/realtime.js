@@ -214,10 +214,10 @@
         session.text = event.transcript || event.text || session.text; session.textComplete = true;
         if (session.transcriptReady) options.onTranscript?.('assistant', session.text, true);
       } else if (type === 'response.done') {
+        session.responding = false;
         if (['failed', 'incomplete'].includes(event.response?.status)) {
           interrupt(); notify('listening', '这次未能完成回答，请再说一次，或使用文字提问。'); return;
         }
-        session.responding = false;
         notify('listening', '可以继续问，说话即可打断。');
       }
     }

@@ -290,6 +290,22 @@ test('failed response silences playback and invites retry within the same sessio
   s.realtime.stop();
 });
 
+for (const status of ['failed', 'incomplete']) test(`terminal ${status} response cannot send a cancel error into the next turn`, async () => {
+  const s = fixture(); await s.ready();
+  s.event({ type: 'conversation.item.input_audio_transcription.completed', transcript: '这是什么？' });
+  s.event({ type: 'response.created', response: { id: 'r1' } });
+  s.event({ type: 'response.done', response: { id: 'r1', status } });
+  const terminalCancel = s.sent.find(event => event.type === 'response.cancel');
+  s.event({ type: 'input_audio_buffer.speech_started', item_id: 'two' });
+  s.event({ type: 'input_audio_buffer.speech_stopped', item_id: 'two' });
+  s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'two', transcript: '它是什么颜色？' });
+  s.event({ type: 'response.created', response: { id: 'r2' } });
+  if (terminalCancel) s.event({ type: 'error', error: { event_id: terminalCancel.event_id, code: 'response_cancel_not_active' } });
+  assert.equal(s.realtime.active, true); assert.equal(s.realtime.state, 'speaking');
+  assert.equal(terminalCancel, undefined);
+  s.realtime.stop();
+});
+
 for (const [status, expected] of [[429, /繁忙|次数|上限/], [503, /管理员|配置|暂不可用/], [504, /超时/]]) test(`SDP status ${status} gives a safe actionable error`, async () => {
   const s = fixture({ fetch: async url => url.endsWith('health')
     ? { ok: true, json: async () => ({ ok: true, configured: true }) }
