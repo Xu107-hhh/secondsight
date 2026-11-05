@@ -13,9 +13,22 @@ FIELDS = {
     "id", "title", "url", "domain", "category", "provider", "region", "model",
     "location", "verified_on", "effective_on", "text",
 }
+SCOPE_FIELDS = {"service_type", "route_scope"}
+TIMING_FIELDS = {"deadline_hours", "deadline_event"}
+REQUIRED_IDS = {
+    "aid-zoomax-snow12", "aid-zoomax-snow12-ocr-version",
+    "aid-zoomax-snow12-manual-specs", "aid-zoomax-snow12-ocr-use",
+    "aid-zoomax-luna6", "aid-zoomax-luna6-sound-and-view",
+    "aid-ambutech-tip-attachment", "aid-ambutech-storage",
+    "rail-12306-eligibility", "rail-12306-appointment-time", "rail-12306-transfer",
+    "rail-12306-application-prep", "rail-12306-guide-dog-boarding",
+    "air-ceair-visual-assistance", "air-ceair-domestic-guide-dog",
+    "air-airchina-visual-assistance", "air-airchina-guide-dog",
+    "air-airchina-cabin-aids",
+}
 OFFICIAL_HOSTS = {
     "zoomax.com", "ambutech.com", "kyfw.12306.cn", "global.ceair.com",
-    "m.airchina.com.cn",
+    "m.airchina.com.cn", "webresource.airchina.com.cn",
 }
 
 
@@ -26,18 +39,18 @@ class SourceCatalogueTests(unittest.TestCase):
 
     def test_schema_and_unique_ids(self):
         self.assertIsInstance(self.sources, list)
-        self.assertGreaterEqual(len(self.sources), 8)
-        self.assertLessEqual(len(self.sources), 13)
         ids = []
         for source in self.sources:
             with self.subTest(source=source.get("id")):
-                self.assertEqual(set(source), FIELDS)
-                self.assertTrue(all(isinstance(value, str) for value in source.values()))
+                self.assertTrue(FIELDS | SCOPE_FIELDS <= set(source))
+                self.assertTrue(set(source) <= FIELDS | SCOPE_FIELDS | TIMING_FIELDS)
+                self.assertTrue(all(isinstance(source[field], str) for field in FIELDS | SCOPE_FIELDS))
                 self.assertRegex(source["id"], r"^[a-z][a-z0-9_-]+$")
                 for field in FIELDS - {"model", "effective_on"}:
                     self.assertTrue(source[field].strip(), field)
                 ids.append(source["id"])
         self.assertEqual(len(ids), len(set(ids)))
+        self.assertTrue(REQUIRED_IDS <= set(ids), REQUIRED_IDS - set(ids))
 
     def test_every_category_has_an_official_source_with_specific_scope(self):
         self.assertEqual({source["category"] for source in self.sources},
@@ -59,18 +72,20 @@ class SourceCatalogueTests(unittest.TestCase):
     def test_verification_and_version_metadata_are_explicit(self):
         for source in self.sources:
             with self.subTest(source=source["id"]):
-                expected_date = {"aid-zoomax-snow12-ocr-version": date(2026, 11, 1),
-                                 "rail-12306-appointment-time": date(2026, 11, 4),
-                                 "rail-12306-eligibility": date(2026, 11, 2)}.get(source["id"], date(2026, 10, 28))
-                self.assertEqual(date.fromisoformat(source["verified_on"]), expected_date)
-                self.assertTrue(any(version in source["location"] for version in ("未标版本", "2026年4月版", "V1.5")))
+                verified = date.fromisoformat(source["verified_on"])
+                self.assertGreaterEqual(verified, date(2026, 10, 28))
+                self.assertLessEqual(verified, date.today())
+                if source["id"] == "rail-12306-appointment-time":
+                    self.assertEqual(verified, date(2026, 11, 4))
+                self.assertTrue(any(version in source["location"] + source["title"]
+                                    for version in ("未标版本", "2026年4月版", "V1.5", "V1.4")))
                 if source["effective_on"]:
                     date.fromisoformat(source["effective_on"])
                     self.assertIn("生效日期", source["location"])
                 if source["provider"] in {"Zoomax", "Ambutech"}:
                     self.assertIn("中文转述", source["location"])
                 else:
-                    self.assertIn("原文节选", source["location"])
+                    self.assertTrue(any(label in source["location"] for label in ("原文节选", "中文转述")))
 
     def test_source_text_is_plain_bounded_evidence(self):
         for source in self.sources:
@@ -116,7 +131,90 @@ class SourceCatalogueTests(unittest.TestCase):
         self.assertIn("不含OCR", manual["text"])
         self.assertIn("30次", manual["text"])
         self.assertIn("第18", manual["location"])
-        self.assertIn("第21", manual["location"])
+        self.assertIn("21", manual["location"])
+        self.assertIn("经销商", manual["text"])
+        self.assertIn("扫码", manual["text"])
+        self.assertIn("具体销售", manual["text"])
+
+    def test_migrated_manual_facts_do_not_mix_model_or_weight_scope(self):
+        by_id = {source["id"]: source for source in self.sources}
+        self.assertTrue(REQUIRED_IDS <= set(by_id), REQUIRED_IDS - set(by_id))
+        snow = by_id["aid-zoomax-snow12-manual-specs"]
+        for fact in ("1050克", "1230克", "2280克", "未计", "实际销售套装"):
+            self.assertIn(fact, snow["text"])
+        ocr = by_id["aid-zoomax-snow12-ocr-use"]["text"]
+        for fact in ("单栏", "复杂排版", "中文读物"):
+            self.assertIn(fact, ocr)
+        luna = by_id["aid-zoomax-luna6"]["text"]
+        for fact in ("92克", "160×80×11", "超过4小时"):
+            self.assertIn(fact, luna)
+        sound = by_id["aid-zoomax-luna6-sound-and-view"]["text"]
+        self.assertIn("系统声音", sound)
+        self.assertIn("无法据此确认", sound)
+        self.assertNotIn("30次", sound)
+
+    def test_service_scope_and_deadline_metadata_do_not_turn_checkin_into_application(self):
+        expected_deadlines = {
+            "rail-12306-appointment-time": (6, "train_departure"),
+            "air-ceair-domestic-guide-dog": (24, "flight_departure"),
+            "air-airchina-guide-dog": (48, "flight_departure"),
+            "air-airchina-visual-assistance": (2, "flight_departure"),
+        }
+        for source in self.sources:
+            with self.subTest(source=source["id"]):
+                self.assertIn("service_type", source)
+                self.assertIn("route_scope", source)
+                if source["domain"] == "aid":
+                    self.assertEqual(source["service_type"], "product_information")
+                    self.assertEqual(source["route_scope"], "global_product")
+                else:
+                    self.assertIn(source["service_type"], {"visual_assistance", "guide_dog", "cabin_aids"})
+                    self.assertEqual(source["route_scope"], "mainland_rail" if source["category"] == "rail" else "domestic_air")
+                if source["id"] in expected_deadlines:
+                    hours, event = expected_deadlines[source["id"]]
+                    self.assertEqual(source.get("deadline_hours"), hours)
+                    self.assertEqual(source.get("deadline_event"), event)
+                    self.assertIsInstance(source["deadline_hours"], (int, float))
+                else:
+                    self.assertFalse(TIMING_FIELDS & set(source))
+
+    def test_air_sources_include_carrier_scope_channels_and_material_boundaries(self):
+        by_id = {source["id"]: source for source in self.sources}
+        for source_id in ("air-ceair-visual-assistance", "air-ceair-domestic-guide-dog"):
+            source = by_id[source_id]
+            self.assertIn("实际承运", source["text"])
+            self.assertIn("航班号", source["text"])
+            self.assertIn("95530", source["text"])
+            self.assertIn("机场", source["text"])
+        ce_visual = by_id["air-ceair-visual-assistance"]["text"]
+        self.assertIn("特殊旅客乘机申请书", ce_visual)
+        self.assertIn("一式两份", ce_visual)
+        self.assertNotIn("24小时", ce_visual)
+        ce_dog = by_id["air-ceair-domestic-guide-dog"]["text"]
+        for fact in ("服务性动物运输申请书", "工作证明", "动物检疫合格证明", "不视为服务申请成功"):
+            self.assertIn(fact, ce_dog)
+        ca_visual = by_id["air-airchina-visual-assistance"]
+        self.assertIn("/blnd/", ca_visual["url"])
+        for fact in ("实际承运", "航班号", "2小时", "120分钟", "国航热线", "材料"):
+            self.assertIn(fact, ca_visual["text"])
+        ca_dog = by_id["air-airchina-guide-dog"]["text"]
+        for fact in ("国航热线", "身份证明", "检疫证明", "120分钟"):
+            self.assertIn(fact, ca_dog)
+
+    def test_rail_dog_boarding_is_separate_from_assistance_booking(self):
+        by_id = {source["id"]: source for source in self.sources}
+        self.assertIn("rail-12306-guide-dog-boarding", by_id)
+        boarding = by_id["rail-12306-guide-dog-boarding"]
+        self.assertEqual(boarding["service_type"], "guide_dog")
+        self.assertIn("第二十七条", boarding["location"])
+        for fact in ("残疾人证", "导盲犬工作证", "动物健康免疫证明", "IGDF", "安全检查"):
+            self.assertIn(fact, boarding["text"])
+        self.assertNotIn("6小时", boarding["text"])
+        self.assertNotIn("24小时", boarding["text"])
+        self.assertIn("rail-12306-application-prep", by_id)
+        prep = by_id["rail-12306-application-prep"]
+        for fact in ("有效车票", "实际乘车站", "车次", "官方入口"):
+            self.assertIn(fact, prep["text"])
 
 
 if __name__ == "__main__":

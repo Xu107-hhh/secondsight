@@ -11,35 +11,89 @@
     "location": "Snow 12 FAQs 第1、2问及 Efficient OCR/TTS for Long Reads；英文官方产品页中文转述（页面未标版本；参数另与 User Guide V1.5 第32页核对）",
     "verified_on": "2026-10-28",
     "effective_on": "",
-    "text": "Snow 12 配备12英寸触摸屏；近距离放大倍率为2.7至19倍，在折叠支架上为2.5至19倍。提供全彩和10种高对比度配色，以及可调横向、纵向阅读线和遮罩。支持将印刷文字转为语音的OCR/TTS功能。厂家标称连续使用约2.5至3小时，充电约2小时；包装含折叠支架。"
+    "text": "Snow 12 配备12英寸触摸屏；近距离放大倍率为2.7至19倍，在折叠支架上为2.5至19倍。提供全彩和10种高对比度配色，以及可调横向、纵向阅读线和遮罩。支持将印刷文字转为语音的OCR/TTS功能。厂家标称连续使用约2.5至3小时，充电约2小时；包装含折叠支架。",
+    "service_type": "product_information",
+    "route_scope": "global_product"
   },
   {
     "id": "aid-zoomax-snow12-ocr-version",
-    "title": "Zoomax Snow 12 User Guide V1.5 — OCR与文字转语音版本说明",
+    "title": "Zoomax Snow 12 User Guide V1.5 · 朗读配置、试用与升级",
     "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
     "domain": "aid",
     "category": "magnifier",
     "provider": "Zoomax",
-    "region": "全球（厂家产品资料；具体销售配置另核）",
+    "region": "全球厂家手册，所售配置及试用状态另核",
     "model": "Snow 12",
-    "location": "User Guide V1.5 印刷第18页 Activate OCR and Text-to-speech Function、印刷第21页 OCR and Text-to-speech Function；英文官方手册中文转述（PDF物理第22、25页）",
-    "verified_on": "2026-11-01",
+    "location": "User Guide V1.5 印刷第18、21页（PDF第22、25页），经销商备注和第6节，英文手册中文转述",
+    "verified_on": "2026-11-05",
     "effective_on": "",
-    "text": "手册第18页说明：若购买的是不含OCR和文字转语音功能的Snow 12版本，希望升级为OCR版本，应联系经销商或Zoomax。第21页说明：不含文字转语音功能的版本有30次免费试用机会，希望升级时联系Zoomax经销商。"
+    "text": "第18页说明，购买不含OCR和文字转语音功能的版本，若希望升级，应联系经销商或Zoomax。扫码激活写在给经销商的升级备注中，不代表所有在售版本到手都需要用户扫码。第21页说明不含文字转语音的版本有30次免费试用机会。手册不能确认具体销售选项是否已开通、是否还有试用次数或升级费用。",
+    "service_type": "product_information",
+    "route_scope": "global_product"
   },
   {
-    "id": "aid-zoomax-luna6",
-    "title": "Zoomax Luna 6 - Ultra-Light handheld electronic video magnifier & Low Vision Aid for All Users",
-    "url": "https://zoomax.com/low-vision-aids/handheld-electronic-video-magnifier-luna-6/",
+    "id": "aid-zoomax-snow12-manual-specs",
+    "title": "Zoomax Snow 12 User Guide V1.5 · 机身与折叠支架参数",
+    "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
     "domain": "aid",
     "category": "magnifier",
     "provider": "Zoomax",
-    "region": "全球（厂家产品资料）",
-    "model": "Luna 6",
-    "location": "Luna 6 FAQs 第1、3、4问；英文官方产品页中文转述（页面未标版本；屏幕与倍率另与 User Guide V1.4 第22页核对）",
-    "verified_on": "2026-10-28",
+    "region": "全球厂家手册，具体套装与二手机状态另核",
+    "model": "Snow 12",
+    "location": "印刷第2–3、32页（PDF第6–7、36页），第3.1、9节，英文手册中文转述",
+    "verified_on": "2026-11-05",
     "effective_on": "",
-    "text": "Luna 6 的放大倍率为2.5至19倍，屏幕为5.5英寸，分辨率1280×720；设备重228克。提供全彩和10种高对比度配色。厂家标称连续使用4小时，有线充电少于3小时，无线充电约4小时；标准包装同时含电源适配器和无线充电器。"
+    "text": "Snow 12 机身1050克、29×22×2.4厘米，折叠支架1230克，折叠后35×23×4厘米。只计机身和支架按标称相加约2280克，未计电源、线材、包及其他物品。12英寸触摸屏，标称连续使用约2.5至3小时，充电约2小时。手册的标准包装列有折叠支架，实际销售套装另向卖家确认。",
+    "service_type": "product_information",
+    "route_scope": "global_product"
+  },
+  {
+    "id": "aid-zoomax-snow12-ocr-use",
+    "title": "Zoomax Snow 12 User Guide V1.5 · 朗读操作、语言与材料边界",
+    "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+    "domain": "aid",
+    "category": "magnifier",
+    "provider": "Zoomax",
+    "region": "全球厂家手册，实际功能与语言由所售设备核验",
+    "model": "Snow 12",
+    "location": "印刷第15–16、21–22、26页（PDF第19–20、25–26、30页），语言设置及第6节，英文手册中文转述",
+    "verified_on": "2026-11-05",
+    "effective_on": "",
+    "text": "手册称默认语言为英语（美国），可在设置中选择语言。进入文字转语音模式后可放平页面并按冻结键扫描；使用折叠支架可做整页OCR。常规大小单栏印刷体更适合识别，极小字、复杂排版和表格可能效果不佳。购买前可请卖家用所售配置演示用户自己的中文读物。",
+    "service_type": "product_information",
+    "route_scope": "global_product"
+  },
+  {
+    "id": "aid-zoomax-luna6",
+    "title": "Zoomax Luna 6 User Guide V1.4 · 机身、无线充电座与续航",
+    "url": "https://zoomax.com/wp-content/uploads/2026/01/Luna-6-User-Guide-V1.4.pdf",
+    "domain": "aid",
+    "category": "magnifier",
+    "provider": "Zoomax",
+    "region": "全球厂家手册，实际套装与电池状态另核",
+    "model": "Luna 6",
+    "location": "印刷第2、6–7、22–23页（PDF第7、11–12、27–28页），第3.1、3.3、8节，英文手册中文转述",
+    "verified_on": "2026-11-05",
+    "effective_on": "",
+    "text": "Luna 6 为5.5英寸屏、1280×720，标称放大倍率2.5至19倍。机身约228克，无线充电座92克，机身尺寸160×80×11毫米。全彩和10种高对比度配色。手册标称满电连续使用超过4小时，有线充电少于3小时，无线充电约4小时。手册列出的标准包装含电源适配器和无线充电座。",
+    "service_type": "product_information",
+    "route_scope": "global_product"
+  },
+  {
+    "id": "aid-zoomax-luna6-sound-and-view",
+    "title": "Zoomax Luna 6 User Guide V1.4 · 放大阅读与系统声音",
+    "url": "https://zoomax.com/wp-content/uploads/2026/01/Luna-6-User-Guide-V1.4.pdf",
+    "domain": "aid",
+    "category": "magnifier",
+    "provider": "Zoomax",
+    "region": "全球厂家手册，销售方对实际设备功能另行核实",
+    "model": "Luna 6",
+    "location": "印刷第9–10、13–14、22–23页（PDF第14–15、18–19、27–28页），第4.3–4.5、5.1.3、8节，英文手册中文转述",
+    "verified_on": "2026-11-05",
+    "effective_on": "",
+    "text": "Luna 6 通过开合手柄切换近看和远看，手册介绍放大、对比度模式与系统声音设置。手册所述声音开关控制系统声音，无法据此确认可把纸质文字识别并朗读。当前核对的手册和厂家产品页未给出本型号的OCR/TTS开通或试用依据。",
+    "service_type": "product_information",
+    "route_scope": "global_product"
   },
   {
     "id": "aid-ambutech-tip-attachment",
@@ -53,7 +107,9 @@
     "location": "Product Questions：What is the difference between the Hook-on style, Slip-on style, and Thread-on style tips? / Can I put any tip on any cane?；英文官方FAQ中文转述（未标版本）",
     "verified_on": "2026-10-28",
     "effective_on": "",
-    "text": "Ambutech 的Hook-on杖尖挂接在盲杖内部弹力绳上；Slip-on杖尖套在杖身外部；8毫米Thread-on杖尖通过螺纹连接SlimLine和伸缩杖。厂家建议替换杖尖沿用原订购的连接类型，例如Hook-on盲杖选Hook-on杖尖。"
+    "text": "Ambutech 的Hook-on杖尖挂接在盲杖内部弹力绳上；Slip-on杖尖套在杖身外部；8毫米Thread-on杖尖通过螺纹连接SlimLine和伸缩杖。厂家建议替换杖尖沿用原订购的连接类型，例如Hook-on盲杖选Hook-on杖尖。",
+    "service_type": "product_information",
+    "route_scope": "global_product"
   },
   {
     "id": "aid-ambutech-storage",
@@ -67,7 +123,9 @@
     "location": "Canes 页面 Please note 段；英文官方产品分类页中文转述（未标版本）",
     "verified_on": "2026-10-28",
     "effective_on": "",
-    "text": "Ambutech 提示，盲杖实物长度可能存在正负1.5厘米差异；将折叠盲杖展开、保持直杆状态存放，有助于延长使用寿命。"
+    "text": "Ambutech 提示，盲杖实物长度可能存在正负1.5厘米差异；将折叠盲杖展开、保持直杆状态存放，有助于延长使用寿命。",
+    "service_type": "product_information",
+    "route_scope": "global_product"
   },
   {
     "id": "rail-12306-eligibility",
@@ -81,7 +139,9 @@
     "location": "当前可见说明第2、3条原文节选，第5条审核要求中文要点（非连续片段，换行分隔；页面未标版本）",
     "verified_on": "2026-11-02",
     "effective_on": "",
-    "text": "特殊重点旅客是指因年龄、行为、身体状况等原因，在旅行中依靠辅助器具才能行动等需特殊照顾的重点旅客。\n便利进出站、优先安检、优先验证、优先检票、引导帮扶、协助乘降\n第5条审核要求要点：铁路会核对证明文件及乘车信息；能否受理取决于是否符合服务条件，不符合条件的申请可能被拒绝。"
+    "text": "特殊重点旅客是指因年龄、行为、身体状况等原因，在旅行中依靠辅助器具才能行动等需特殊照顾的重点旅客。\n便利进出站、优先安检、优先验证、优先检票、引导帮扶、协助乘降\n第5条审核要求要点：铁路会核对证明文件及乘车信息；能否受理取决于是否符合服务条件，不符合条件的申请可能被拒绝。",
+    "service_type": "visual_assistance",
+    "route_scope": "mainland_rail"
   },
   {
     "id": "rail-12306-appointment-time",
@@ -95,7 +155,11 @@
     "location": "当前可见说明第4条；原文节选（省去填写材料段，换行分隔；页面未标版本）",
     "verified_on": "2026-11-04",
     "effective_on": "",
-    "text": "特殊重点旅客预约须在乘车前6小时线上提交申请\n不足6小时的应到乘车站现场提出申请，办理时限应不晚于乘车站列车开车前60分钟。"
+    "text": "特殊重点旅客预约须在乘车前6小时线上提交申请\n不足6小时的应到乘车站现场提出申请，办理时限应不晚于乘车站列车开车前60分钟。",
+    "service_type": "visual_assistance",
+    "route_scope": "mainland_rail",
+    "deadline_hours": 6,
+    "deadline_event": "train_departure"
   },
   {
     "id": "rail-12306-transfer",
@@ -109,7 +173,41 @@
     "location": "当前可见说明第6条；原文节选（页面未标版本）",
     "verified_on": "2026-10-28",
     "effective_on": "",
-    "text": "重点旅客预约中如涉及中转换乘列车，请分别为每一段行程提交重点旅客预约。"
+    "text": "重点旅客预约中如涉及中转换乘列车，请分别为每一段行程提交重点旅客预约。",
+    "service_type": "visual_assistance",
+    "route_scope": "mainland_rail"
+  },
+  {
+    "id": "rail-12306-application-prep",
+    "title": "铁路12306 · 重点旅客预约入口及准备信息",
+    "url": "https://kyfw.12306.cn/otn/view/icentre_qxyy.html",
+    "domain": "travel",
+    "category": "rail",
+    "provider": "中国铁路12306",
+    "region": "中国大陆铁路12306重点旅客预约",
+    "model": "",
+    "location": "预约表单旅客类型、服务需求、申请材料区与温馨提示；页面未标版本；官方中文转述",
+    "verified_on": "2026-11-05",
+    "effective_on": "",
+    "text": "铁路12306的重点旅客预约入口区分视觉障碍、听觉障碍、轮椅行动障碍及携带导盲犬等旅客类型。准备有效车票信息、实际乘车站及到站、车次、服务需求和对应证明材料，按官方表单所选类型核对。审核和保障由铁路方确认。证件材料通过官方入口提交即可。",
+    "service_type": "visual_assistance",
+    "route_scope": "mainland_rail"
+  },
+  {
+    "id": "rail-12306-guide-dog-boarding",
+    "title": "中国国家铁路集团有限公司铁路旅客运输规程 · 导盲犬进站",
+    "url": "https://kyfw.12306.cn/otn/gonggao/saleTicketMeans.html",
+    "domain": "travel",
+    "category": "rail",
+    "provider": "中国铁路12306",
+    "region": "中国大陆国铁集团铁路旅客运输",
+    "model": "",
+    "location": "国铁集团《铁路旅客运输规程》第六节第二十七条；页面未标版本；官方中文转述",
+    "verified_on": "2026-11-05",
+    "effective_on": "",
+    "text": "视力残疾旅客可携带符合要求的导盲犬进站乘车。进站、乘车时应主动出示残疾人证、导盲犬工作证、动物健康免疫证明。工作证须载有使用者信息，并盖有公安部门或残疾人联合会公章，或带有国际导盲犬联盟IGDF标识。犬只须接受安全检查。上述是携犬进站要求，与另行申请重点旅客协助分开核对。",
+    "service_type": "guide_dog",
+    "route_scope": "mainland_rail"
   },
   {
     "id": "air-ceair-visual-assistance",
@@ -118,12 +216,14 @@
     "domain": "travel",
     "category": "air",
     "provider": "中国东方航空",
-    "region": "东上航实际承运且挂东上航航班号的航班",
+    "region": "中国大陆国内航线（东上航实际承运且挂东上航航班号；两端机场保障另核）",
     "model": "",
-    "location": "二、适用航线；三、申请渠道；五、乘机需携带材料；六、办理乘机登记手续；原文节选（非连续片段，换行分隔；页面未标版本）",
-    "verified_on": "2026-10-28",
+    "location": "二、适用航线；三、申请渠道；四至六、申请与乘机材料及登记；页面未标版本；官方中文转述",
+    "verified_on": "2026-11-05",
     "effective_on": "",
-    "text": "仅受理东、上航实际承运，且挂东、上航航班号的航班。\n1、东航直属售票处\n2、拨打95530\n3、访问官网/APP/M网站\n《特殊旅客乘机申请书》（一式两份）\n建议您在航班预计起飞前120分钟，到始发机场办理乘机登记手续。"
+    "text": "本条覆盖国内普通视障协助。仅受理东、上航实际承运且挂东、上航航班号的航班，须确认始发、到达机场均开通此项服务。可向东航直属售票处、95530或官网/APP/M网站申请；提交《特殊旅客乘机申请书》，乘机时打印携带一式两份。页面建议预计起飞前120分钟办理乘机登记；该时间是到场登记建议，本页未列普通视障协助的统一提前申请小时数。",
+    "service_type": "visual_assistance",
+    "route_scope": "domestic_air"
   },
   {
     "id": "air-ceair-domestic-guide-dog",
@@ -132,26 +232,34 @@
     "domain": "travel",
     "category": "air",
     "provider": "中国东方航空",
-    "region": "中国大陆国内航线（东上航实际承运且挂东上航航班号）",
+    "region": "中国大陆国内航线（东上航实际承运且挂东上航航班号；两端机场保障另核）",
     "model": "",
-    "location": "四、服务申请时限要求的国内项；八、其他要求第4条；九、温馨提示第5条；原文节选（仅国内，非连续片段，换行分隔；页面未标版本）",
-    "verified_on": "2026-10-28",
+    "location": "二至七、范围渠道国内时限与材料；八第4条；九第5条；页面未标版本；仅国内条款中文转述",
+    "verified_on": "2026-11-05",
     "effective_on": "",
-    "text": "国内：始发地时间航班起飞前24小时 （含）之前\n旅客需在订座时提出，并经过东航事先同意后方可运输，并该服务须先申请“视觉/听觉障碍旅客服务须知”。\n订单生成仅代表我们已收到申请，不视为服务申请成功。"
+    "text": "国内导盲犬服务适用东、上航实际承运且挂东、上航航班号的航班，须核对两端机场保障。按始发地时间，起飞前24小时（含）之前通过直属售票处、95530或官网/APP/M网站申请。提交《服务性动物运输申请书》、有效工作证明（训练合格证明书、工作证或身份证）和《动物检疫合格证明》；乘机时带申请书一式两份及证明原件。需先申请视觉/听觉障碍旅客服务，订座时提出并获事先同意。建议提前120分钟登记。订单生成不视为服务申请成功，数量及机场保障等仍可能限制受理。",
+    "service_type": "guide_dog",
+    "route_scope": "domestic_air",
+    "deadline_hours": 24,
+    "deadline_event": "flight_departure"
   },
   {
     "id": "air-airchina-visual-assistance",
-    "title": "中国国际航空股份有限公司残疾人及行动不便旅客运输规定（2026年4月版）",
-    "url": "https://m.airchina.com.cn/c/invoke/ystjnextpage/disability@pgzhcn",
+    "title": "视觉障碍（BLND）办理须知 — 中国国际航空",
+    "url": "https://webresource.airchina.com.cn/zh-CN/content/service/special_traveller/blnd/",
     "domain": "travel",
     "category": "air",
     "provider": "中国国际航空",
-    "region": "国航实际承运航班（具体航线另核）",
+    "region": "中国大陆国内航线（本库覆盖国航实际承运且挂国航航班号的单段直达或经停航班）",
     "model": "",
-    "location": "二、视觉残疾旅客：符合条件单独出行旅客的申请与机型载运限额段末；原文节选；2026年4月版（版本月份非具体生效日）",
-    "verified_on": "2026-10-28",
+    "location": "一、服务说明；二第1条适用航线；三、申请时限；四、限制；五、变更；六、登记；页面未标版本；官网content-data正文中文转述",
+    "verified_on": "2026-11-05",
     "effective_on": "",
-    "text": "我们免费提供必要的引导和协助服务。请您最迟于航班预计起飞时间前120分钟到达乘机登记柜台办理乘机登记手续。"
+    "text": "国航普通视障协助适用于国航实际承运且挂国航航班号的直达或经停航班；本条只覆盖中国大陆国内单段。通过国航网站、APP、国航热线、售票处或授权代理申请，申请时限为预计起飞2小时（含）前。已办妥服务者还须最迟提前120分钟到柜台登记，两者分别核对。未满16周岁须由年满18周岁且有完全民事行为能力的成人陪同；服务受数量限制，以实际申请情况为准。该页未单列证明材料清单，按官方渠道核对，不套用服务犬材料。变更航班及服务须取消后重新办理。",
+    "service_type": "visual_assistance",
+    "route_scope": "domestic_air",
+    "deadline_hours": 2,
+    "deadline_event": "flight_departure"
   },
   {
     "id": "air-airchina-guide-dog",
@@ -160,12 +268,32 @@
     "domain": "travel",
     "category": "air",
     "provider": "中国国际航空",
-    "region": "国航实际承运航班（美国及出入境要求另核）",
+    "region": "中国大陆国内航线（本库仅覆盖国航实际承运且挂CA航班号；代码共享及国际地区另核）",
     "model": "",
-    "location": "三、携带服务犬进入客舱的旅客：申请时间和证明段；原文节选；2026年4月版（版本月份非具体生效日）",
-    "verified_on": "2026-10-28",
+    "location": "2026年4月版第三节、服务犬申请渠道时限及证明、登记和数量限制；官方中文转述；版本月份非具体生效日；航班号限制是本库覆盖边界",
+    "verified_on": "2026-11-05",
     "effective_on": "",
-    "text": "如需携带服务犬旅行，请您最迟于航班起飞48（含）小时之前，通过国航热线、国航售票处或我们授权的航空销售代理人提出申请。请您在购票及乘机时向我们出示服务犬的身份证明和检疫证明"
+    "text": "携带导盲犬进入客舱，应最迟在起飞48（含）小时之前向国航热线、售票处或授权航空销售代理申请。购票及乘机时出示服务犬身份证明和检疫证明；携犬最迟提前120分钟到柜台登记。机型载运数量有限，提出申请不能替代承运方确认。单独携犬的视障旅客应年满16周岁；乘机全程为犬穿工作衫并系牵引索，不占座、不任意跑动。该条不把普通视障协助改成48小时。",
+    "service_type": "guide_dog",
+    "route_scope": "domestic_air",
+    "deadline_hours": 48,
+    "deadline_event": "flight_departure"
+  },
+  {
+    "id": "air-airchina-guide-dog-scope",
+    "title": "携带客舱运输服务犬服务 — 国航适用航班范围",
+    "url": "https://m.airchina.com.cn/c/invoke/specialService/transportationDogInstruction@pg",
+    "domain": "travel",
+    "category": "air",
+    "provider": "中国国际航空",
+    "region": "中国大陆国内航线（本库仅覆盖国航实际承运且挂CA航班号的单段；非官方航班号限制）",
+    "model": "",
+    "location": "页面首个国航区块二第1条、四、八；页面未标版本；官方中文转述；后续深航和山航区块不纳入",
+    "verified_on": "2026-11-05",
+    "effective_on": "",
+    "text": "国航服务犬办理页的首个国航区块说明，适用于国航实际承运的点到点直达航班（含经停）。该区块没有写必须挂CA航班号；本库仅核对CA航班号且国航实际承运的国内单段，其他代码共享须另核，不能把本库边界说成官方禁令。服务有数量限制，以实际申请情况为准；符合页面列出的健康、安全、秩序或法规情形时，国航可拒绝运输。",
+    "service_type": "guide_dog",
+    "route_scope": "domestic_air"
   },
   {
     "id": "air-airchina-cabin-aids",
@@ -179,6 +307,8 @@
     "location": "6.3.1 非托运行李的重量、尺寸及件数限制末段；原文节选（移动分章页未标版本；与官网2026年4月版同款核对）",
     "verified_on": "2026-10-28",
     "effective_on": "",
-    "text": "除安全原因外，航班上残疾、伤、病等行动不便的旅客所持的拐杖、假肢、电子耳蜗、助听器、盲杖、盲镜、助视器、折叠手动轮椅等小型的在旅途中随时要用到的辅助设备，可带入客舱。客舱内没有存放设施或空间的，可免费托运。"
+    "text": "除安全原因外，航班上残疾、伤、病等行动不便的旅客所持的拐杖、假肢、电子耳蜗、助听器、盲杖、盲镜、助视器、折叠手动轮椅等小型的在旅途中随时要用到的辅助设备，可带入客舱。客舱内没有存放设施或空间的，可免费托运。",
+    "service_type": "cabin_aids",
+    "route_scope": "domestic_air"
   }
 ]
