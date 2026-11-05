@@ -1,5 +1,8 @@
-/* Opt-in shared-entry acceptance: actual hosted UI, two model calls, synthetic itinerary. */
+/* Opt-in shared-entry acceptance: actual hosted UI, two model calls, synthetic itinerary.
+   Add qa_source=<expected 40-character source commit> to the shared-entry URL. */
 async (page) => {
+  const expectedSource=new URL(page.url()).searchParams.get('qa_source');
+  if(!/^[a-f0-9]{40}$/.test(expectedSource||''))throw new Error('Set qa_source to the expected deployed source commit');
   page.setDefaultTimeout(65000);
   await page.unrouteAll({ behavior: 'wait' });
   await page.addInitScript(() => {
@@ -16,7 +19,7 @@ async (page) => {
   };
   await ready();
   const release=await app.evaluate(async()=>(await fetch('/release.json')).json());
-  if(release.source_commit!=='5c882aacc05ec23b8ad8cb093c962f0f5810a4d2')throw new Error('Unexpected hosted source');
+  if(release.source_commit!==expectedSource)throw new Error('Unexpected hosted source');
   const records=[], byId=id=>app.locator('#'+id);
   const request = async (label, click) => {
     const pending=page.waitForResponse(r=>new URL(r.url()).pathname==='/task/turn' && r.request().method()==='POST');
