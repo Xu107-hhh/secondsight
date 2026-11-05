@@ -20,17 +20,17 @@ models: #关联模型
 license: Apache License 2.0
 ---
 
-# 看见 SecondSight V3.2 rc.3
+# 看见 SecondSight V3.2 rc.4
 
 以视障用户为核心，帮助读懂辅具商品信息、查清适用的出行规定。直接输入或粘贴问题，也可以添加商品截图、拍照或说话，不要求先填写用户档案。各场景共用输入方式；手动切换场景会先确认，再开始新任务并清空本次照片、草稿和回答。
 
-手机打开先进入取景页，可以「帮我看」「买对辅具」或「出行准备」。语音、相册和文字可直接操作。本轮分支为 `feat/secondsight-v3.2-finals`，版本为 `3.2.0-rc.3`；四人分工、赛前一天与现场48小时安排、当前验证和待验收项统一见 [V3.2 决赛交接](docs/v3.2-finals.md)。指定 Intel 电脑的安装步骤见 [V3 赛前交接](docs/v3-prep.md)。
+手机打开先进入取景页，可以「帮我看」「买对辅具」或「出行准备」。语音、相册和文字可直接操作。本轮分支为 `feat/secondsight-v3.2-finals`，版本为 `3.2.0-rc.4`；四人分工、赛前一天与现场48小时安排、当前验证和待验收项统一见 [V3.2 决赛交接](docs/v3.2-finals.md)。指定 Intel 电脑的安装步骤见 [V3 赛前交接](docs/v3-prep.md)。
 
-源码版本与魔搭部署版本独立记录。[候选体验空间](https://www.modelscope.cn/studios/XuYi137/secondsight-v31-mobile?mode=full)已运行 `v3.2.0-rc.3`（源码 `b576a34`），从分享入口完成实时及专项复核。具体边界见 [验证与发布记录](docs/v3.2-verification.md)。[V3 原体验链接](https://www.modelscope.cn/studios/XuYi137/secondsight-v3-mobile?mode=full)保持不变。
+源码版本与魔搭部署版本独立记录。[候选体验空间](https://www.modelscope.cn/studios/XuYi137/secondsight-v31-mobile?mode=full)提供决赛候选预览。部署对应的版本与源码提交见运行页面的 `release.json`。具体边界见 [验证与发布记录](docs/v3.2-verification.md)。[V3 原体验链接](https://www.modelscope.cn/studios/XuYi137/secondsight-v3-mobile?mode=full)保持不变。
 
 ## 怎样使用
 
-本地电脑端已改为单列连续对话：标题「看见 SecondSight」，标语「你说话，我看见，事情就办完」。每轮问题、当时的图片、回答与依据保留在消息流中，图片可放大、回答可重听；相机与资料按需打开，没有常驻侧栏。示例只填入素材与问题，确认后真实提交。手机保留相机主屏和原位输入，空白显示麦克风、有文字切换发送。可打开 `http://127.0.0.1:7890/` 预览；窗口较窄时自动使用手机布局。尚未部署该增量，线上候选仍为上述 rc.3 发布版本。验证范围见[验证记录](docs/v3.2-verification.md)。
+本地电脑端已改为单列连续对话：标题「看见 SecondSight」，标语「你说话，我看见，事情就办完」。每轮问题、当时的图片、回答与依据保留在消息流中，图片可放大、回答可重听；相机与资料按需打开，没有常驻侧栏。示例只填入素材与问题，确认后真实提交。手机保留相机主屏和原位输入，空白显示麦克风、有文字切换发送。可打开 `http://127.0.0.1:7890/` 预览；窗口较窄时自动使用手机布局。验证范围见[验证记录](docs/v3.2-verification.md)。
 
 电脑底栏已收为工具与输入两行；有办理步骤才显示“下一步”，失败在对应消息内重试，编辑草稿或开始新请求后旧重试失效。后端重启后请刷新开始新对话。人工运行 `tests/browser-desktop-live-flow.js` 会调用两次真实模型，其余布局和失败回归使用固定测试返回。
 
