@@ -698,7 +698,17 @@ class TaskService:
                 calls = 1
                 if not isinstance(raw, str) or len(raw) > 20_000:
                     raise ValueError("draft size")
-                extracted = TravelExtraction.model_validate(json.loads(raw))
+                parsed = json.loads(raw)
+                if isinstance(parsed, dict) and isinstance(parsed.get("upserts"), list):
+                    for proposed in parsed["upserts"]:
+                        if not isinstance(proposed, dict):
+                            continue
+                        flight = proposed.get("marketing_carrier")
+                        match = re.fullmatch(r"(MU|FM|CA)\d{1,4}", flight, re.I) if isinstance(flight, str) else None
+                        if match:
+                            mentioned = re.search(r"(?<![A-Za-z0-9])" + re.escape(flight) + r"(?![A-Za-z0-9])", text, re.I)
+                            proposed["marketing_carrier"] = match[1].upper() if mentioned else None
+                extracted = TravelExtraction.model_validate(parsed)
                 extracted.missing = []
             except (TimeoutError, asyncio.TimeoutError):
                 raise TaskError(504, "行程提取超时，请重试或手动填写卡片。") from None
@@ -708,38 +718,47 @@ class TaskService:
                 raise TaskError(502, "行程提取暂时不可用，可手动填写卡片。") from None
             # Extraction proposals are unconfirmed. Guard high-impact inferences even
             # if the model ignores the extraction instructions.
-            for entry in extracted.upserts:
-                old_leg = next((leg for leg in state["journey"]["legs"] if leg["id"] == entry.id), {})
+            old_legs = state["journey"]["legs"]
+            for index, entry in enumerate(extracted.upserts):
+                old_leg = next((leg for leg in old_legs if leg["id"] == entry.id), {})
+                # The same segment grounds services, actual carrier and departure time.
+                position = next((i for i, leg in enumerate(old_legs) if leg["id"] == entry.id), index)
+                ordinal = re.search(rf"第[{'一1' if position == 0 else '二2'}]段(.*?)(?=第[一二12]段|$)", text, re.S)
+                segment = ordinal[1] if ordinal else text
+                if len(extracted.upserts) > 1 and not ordinal:
+                    mode_pattern = r"高铁|火车|铁路|动车" if (entry.mode or old_leg.get("mode")) == "rail" else r"飞机|航班|起飞"
+                    segments = [part for part in re.split(r"[；;\n]", text) if re.search(mode_pattern, part)]
+                    segment = segments[0] if len(segments) == 1 and len(re.split(r"[；;\n]", text)) > 1 else ""
                 carrier = {"MU": r"MU|东航|中国东方航空", "FM": r"FM|上航|上海航空", "CA": r"CA|国航|中国国际航空"}.get(entry.operator)
                 if (entry.operator in ("MU", "FM", "CA") and entry.operator != old_leg.get("operator")
-                        and not re.search(rf"实际承运(?:方)?(?:是|为|[：:])?\s*(?:{carrier})|"
+                        and not re.search(rf"实际承运(?:方|人)?(?:改为|是|为|[：:])?\s*(?:{carrier})|"
                                           rf"(?:{carrier}).{{0,4}}(?:实际承运|执飞)|"
-                                          rf"(?:由|承运方[是为：:]?)\s*(?:{carrier})(?:执飞|承运)", text, re.I)):
+                                          rf"(?:由|承运方[是为：:]?)\s*(?:{carrier})(?:执飞|承运)", segment, re.I)):
                     entry.operator = None
                     extracted.missing.append("请确认实际承运方，不能仅凭售票平台或航班号判断")
                 if not old_leg:
                     if entry.scope == "mainland_domestic" and not re.search(r"国内|大陆|境内", text):
                         entry.scope = None
-                    requested_services = []
-                    if re.search(r"视障|视觉障碍|引导|协助|帮扶", text):
-                        requested_services.append("visual_assistance")
-                    if re.search(r"导盲犬|服务犬", text):
-                        requested_services.append("guide_dog")
-                    entry.services = [service for service in (entry.services or []) if service in requested_services]
-            old_legs = state["journey"]["legs"]
-            for index, entry in enumerate(extracted.upserts):
-                # Explicit ordinals bind each relative date to the same stable leg.
-                position = next((i for i, leg in enumerate(old_legs) if leg["id"] == entry.id), index)
-                ordinal = re.search(rf"第[{'一1' if position == 0 else '二2'}]段(.*?)(?=第[一二12]段|$)", text, re.S)
-                segment = ordinal[1] if ordinal else text
-                if len(extracted.upserts) > 1 and not ordinal:
-                    mode_pattern = r"高铁|火车|铁路|动车" if (entry.mode or next((leg["mode"] for leg in old_legs if leg["id"] == entry.id), "")) == "rail" else r"飞机|航班|起飞"
-                    segments = [part for part in re.split(r"[；;\n]", text) if re.search(mode_pattern, part)]
-                    segment = segments[0] if len(segments) == 1 and len(re.split(r"[；;\n]", text)) > 1 else ""
-                relative = re.search(r"今天|明天|后天|还有|还剩|只剩|仅剩", segment or text)
+                requested = []
+                no_dog = bool(re.search(r"(?:不|没有|无需|不用)(?:再|会|需要)?(?:携带|带|携)?(?:导盲犬|服务犬)", segment))
+                no_visual = bool(re.search(r"(?:不|无需|不用)(?:需要)?(?:进站)?(?:引导|协助|帮扶)", segment))
+                visual = bool(re.search(r"引导|协助|帮扶|视障服务|视觉障碍服务", segment))
+                dog = bool(re.search(r"导盲犬|服务犬", segment))
+                if old_leg and (visual or dog) and "只要" not in segment and "仅需" not in segment:
+                    requested = list(old_leg.get("services") or [])
+                for service, mentioned, negated in (("visual_assistance", visual, no_visual), ("guide_dog", dog, no_dog)):
+                    if negated and service in requested:
+                        requested.remove(service)
+                    elif mentioned and not negated and service not in requested:
+                        requested.append(service)
+                if not old_leg or visual or dog:
+                    entry.services = requested
+                else:
+                    entry.model_fields_set.discard("services")
+                relative = re.search(r"今天|明天|后天|还有|还剩|只剩|仅剩|(?:小时|分钟)\s*后", segment or text)
                 if relative:
                     anchored = None
-                    uncertain = re.search(r"不确定|大概|大约|左右|或者|也许|可能|[~～至]", segment)
+                    uncertain = re.search(rf"不确定|大概|大约|左右|或者|也许|可能|[~～至]|{_NUMBER}\s*(?:到|或|-)\s*{_NUMBER}\s*(?:小时|分钟)", segment)
                     day_matches = re.findall(r"今天|明天|后天", segment)
                     if not uncertain and len(day_matches) == 1:
                         clock = re.search(r"(今天|明天|后天)\s*(凌晨|早上|上午|中午|下午|晚上)?\s*([\d一二两三四五六七八九十]+)(?:点|时|:|：)(半|[\d一二两三四五六七八九十]+)?(?:分)?", segment)
@@ -758,6 +777,10 @@ class TaskService:
                                 pass
                     elif not uncertain and not day_matches:
                         minutes = _remaining_minutes(segment.replace("起飞", "发车"))
+                        durations = [match for match in _DURATION.finditer(segment)
+                                     if re.match(r"\s*后(?:从|发车|开车|起飞|出发|的?(?:高铁|航班|飞机)|[，。；;]|$)", segment[match.end():])]
+                        if minutes is None and len(durations) == 1:
+                            minutes = _remaining_minutes(durations[0][0])
                         if minutes is not None:
                             anchored = now + timedelta(minutes=minutes)
                     entry.departure_at = anchored.isoformat() if anchored else None
@@ -1029,6 +1052,8 @@ class TaskService:
         comparing_previous = product_change and bool(re.search(r"比较|相比|比.*(?:轻|重|大|小)|差多少|差值|上一款|前一款", text))
         explicit_snow = _SNOW_MODEL.search(text)
         reading_purchase = _READING_FEATURE.search(text) and re.search(r"买|到手|卖家|所选|配置|SKU|版本|激活|开通|升级", text, re.I)
+        reading_need = _READING_FEATURE.search(text) and re.search(
+            r"读累|看累|听读需求|朗读功能|希望.{0,12}听|想听朗读|是否支持朗读", text)
         reading_supplement = old["goal"] == _READING_PURCHASE_GOAL and not product_change and (
             images_changed and request.images and not text or
             re.search(r"卖家|商家|所选|配置|SKU|版本|激活|开通|升级|补(?:一张|图)", text, re.I))
@@ -1282,6 +1307,23 @@ class TaskService:
             if crop_facts:
                 quotes = dict.fromkeys(item["quote"] for item in crop_facts)
                 answer = "所给照片局部可见「" + "」「".join(quotes) + "」。" + answer
+        elif domain == "aid" and identified_models == {"snow12"} and reading_need:
+            # The first photo can identify a model after an empty source selection.
+            # Recheck its registered configuration without replacing requested parameters
+            # or broadening the model's original citation allowlist.
+            parameters = [part.strip() for part in re.split(r"[，。；\n]", answer)
+                          if re.search(r"Snow\s*12|型号|屏幕|英寸|机身|重量|续航", part, re.I)
+                          and not re.search(r"朗读|听读|语音|\b(?:OCR|TTS)\b", part, re.I)]
+            previous_evidence = state["evidence"]
+            parameter_missing = [item for item in state["missing"] if not _READING_FEATURE.search(item)]
+            answer = self._snow_reading_purchase(state)
+            if parameters:
+                answer = "，".join(parameters) + "。" + answer
+                if any(f["origin"] == "image" for f in facts):
+                    answer = "照片参数为模型观察，仍需核实。" + answer
+                state["evidence"] = list({entry["source_id"]: entry for entry in previous_evidence + state["evidence"]}.values())
+                state["selected_source_ids"] = [entry["source_id"] for entry in state["evidence"]]
+            state["missing"] = list(dict.fromkeys(parameter_missing + state["missing"]))[:12]
         state["comparisons"] = _comparisons(state["facts"]) if domain != "travel" or reuse else []
         for comparison in state["comparisons"]:
             key_label = {"weight": "重量", "height": "高度", "length": "长度", "width": "宽度", "depth": "深度", "battery_wh": "电池能量"}.get(comparison["key"], comparison["key"])

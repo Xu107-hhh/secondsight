@@ -243,6 +243,52 @@ class TravelJourneyTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("保证登机", field)
         self.assertNotIn("已预约成功", "".join(response["travel_draft"]["missing"]))
 
+    async def test_live_two_leg_extraction_normalizes_flight_and_grounds_services_per_leg(self):
+        self.replies.append(dict(upserts=[
+            leg("leg_1", "rail", operator=None, services=["guide_dog"], departure_at="2025-01-01T10:00:00+08:00"),
+            leg("leg_2", "air", marketing_carrier="MU5101", services=["guide_dog"], departure_at="2025-01-01T16:00:00+08:00")],
+            remove_ids=[], missing=[], summary="两段都带犬"))
+        response = await self.service.process_turn({"action": "travel_draft", "text":
+            "我要核对两段中国大陆国内行程。第一段是24小时后从杭州东到上海虹桥的高铁，需要进站引导；"
+            "第二段是30小时后从上海虹桥到北京首都的国内航班，东航实际承运，航班号MU5101，我要带导盲犬。"})
+        first, second = response["travel_draft"]["upserts"]
+        self.assertEqual(first["services"], ["visual_assistance"])
+        self.assertEqual(second["services"], ["guide_dog"])
+        self.assertIsNone(first["operator"])
+        self.assertEqual(second["operator"], "MU")
+        self.assertEqual(second["marketing_carrier"], "MU")
+        self.assertEqual(first["departure_at"], (NOW + timedelta(hours=24)).isoformat())
+        self.assertEqual(second["departure_at"], (NOW + timedelta(hours=30)).isoformat())
+        self.assertEqual(response["state"]["journey"]["legs"], [])
+        self.assertEqual(len(self.calls), 1)
+
+    async def test_negated_dog_service_does_not_override_visual_request(self):
+        first = await self.create(leg(), leg("air-1", "air", services=["guide_dog"]))
+        self.replies.append(dict(upserts=[dict(id="air-1", services=["guide_dog"])], remove_ids=[], missing=[], summary="带犬"))
+        response = await self.service.process_turn({"state": first["state"], "action": "travel_draft", "text": "第二段不带导盲犬，只要引导。"})
+        self.assertEqual(response["travel_draft"]["upserts"][0]["services"], ["visual_assistance"])
+
+    async def test_unknown_full_flight_number_does_not_infer_carrier(self):
+        self.replies.append(dict(upserts=[leg("air-1", "air", marketing_carrier="MU9999")], remove_ids=[], missing=[], summary="东航"))
+        response = await self.service.process_turn({"action": "travel_draft", "text": "平台买了国内票，航班号和承运方不确定"})
+        self.assertIsNone(response["travel_draft"]["upserts"][0]["marketing_carrier"])
+        self.assertIsNone(response["travel_draft"]["upserts"][0]["operator"])
+
+    async def test_carrier_change_phrase_and_full_flight_number_are_grounded(self):
+        first = await self.create(leg(), leg("air-1", "air", services=["guide_dog"]))
+        self.replies.append(dict(upserts=[dict(id="air-1", operator="CA", marketing_carrier="CA1801")], remove_ids=[], missing=[], summary="改国航"))
+        response = await self.service.process_turn({"state": first["state"], "action": "travel_draft", "text":
+            "只把第二段航空的实际承运人改为国航，航班号改为CA1801，起飞时间和第一段铁路都不变。"})
+        entry = response["travel_draft"]["upserts"][0]
+        self.assertEqual(entry["operator"], "CA")
+        self.assertEqual(entry["marketing_carrier"], "CA")
+        self.assertNotIn("services", entry)
+
+    async def test_countdown_range_is_not_anchored_to_one_endpoint(self):
+        self.replies.append(dict(upserts=[leg()], remove_ids=[], missing=[], summary="30小时后"))
+        response = await self.service.process_turn({"action": "travel_draft", "text": "大陆高铁24到30小时后发车，需要引导"})
+        self.assertIsNone(response["travel_draft"]["upserts"][0]["departure_at"])
+
 
 if __name__ == "__main__":
     unittest.main()
