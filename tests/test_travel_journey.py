@@ -331,6 +331,69 @@ class TravelJourneyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(entry["marketing_carrier"], "CA")
         self.assertNotIn("services", entry)
 
+    async def test_captured_valid_single_air_shape_is_accepted_without_confirming(self):
+        self.replies.append({
+            "upserts": [{"id": "leg_1", "mode": "air", "marketing_carrier": "CA", "operator": "CA",
+                         "departure_at": "2026-11-06T19:25:42+08:00", "origin": None, "destination": None,
+                         "services": ["guide_dog"], "scope": "mainland_domestic"}],
+            "remove_ids": [], "missing": ["出发地", "目的地"],
+            "summary": "新增一段国航实际承运的国内航班行程，需带导盲犬，起飞时间推算为30小时后，但缺少具体出发地和目的地。"})
+        response = await self.service.process_turn({"action": "travel_draft", "text":
+            "我要搭乘中国大陆国内航班，国航实际承运，航班号CA1801，30小时后起飞，我需要带导盲犬。"})
+        self.assertEqual(response["state"]["journey"]["legs"], [])
+        self.assertEqual(response["travel_draft"]["upserts"][0]["services"], ["guide_dog"])
+        self.assertEqual(response["travel_draft"]["upserts"][0]["departure_at"], (NOW + timedelta(hours=30)).isoformat())
+
+    async def test_extraction_prompt_defines_json_field_types_and_forbids_extra_fields(self):
+        self.replies.append(dict(upserts=[], remove_ids=[], missing=[], summary=""))
+        await self.service.process_turn({"action": "travel_draft", "text": "新增一段飞机"})
+        prompt = self.calls[0][0]["content"]
+        self.assertIn('"type":"array"', prompt)
+        self.assertIn('"additionalProperties":false', prompt)
+        self.assertIn('"properties"', prompt)
+
+    async def test_captured_extra_flight_number_is_ignored_before_strict_extraction_validation(self):
+        self.replies.append({
+            "upserts": [{"id": "leg_1", "mode": "air", "marketing_carrier": "CA", "operator": "CA",
+                         "flight_number": "CA1801", "departure_at": "2026-11-07T19:28:25+08:00",
+                         "services": ["guide_dog"], "scope": "mainland_domestic"}],
+            "remove_ids": [], "missing": ["origin", "destination"],
+            "summary": "新增一段国航实际承运的国内航班行程，需确认出发地和目的地。"})
+        response = await self.service.process_turn({"action": "travel_draft", "text":
+            "我要搭乘中国大陆国内航班，国航实际承运，航班号CA1801，30小时后起飞，我需要带导盲犬。"})
+        self.assertEqual(response["state"]["journey"]["legs"], [])
+        entry = response["travel_draft"]["upserts"][0]
+        self.assertNotIn("flight_number", entry)
+        self.assertEqual(entry["operator"], "CA")
+        self.assertEqual(entry["marketing_carrier"], "CA")
+        self.assertEqual(entry["services"], ["guide_dog"])
+        self.assertEqual(entry["departure_at"], (NOW + timedelta(hours=30)).isoformat())
+
+    async def test_ignored_flight_number_never_supplies_carriers_or_mutates_confirmed_state(self):
+        initial = await self.empty()
+        self.replies.append(dict(upserts=[dict(id="air-1", mode="air", flight_number="CA1801")],
+                                 remove_ids=[], missing=[], summary="国航"))
+        response = await self.service.process_turn({"state": initial["state"], "action": "travel_draft", "text":
+            "我有一张国内航空票，但航班号和实际承运方还未确认。"})
+        self.assertEqual(response["state"], initial["state"])
+        entry = response["travel_draft"]["upserts"][0]
+        self.assertNotIn("flight_number", entry)
+        self.assertIsNone(entry.get("operator"))
+        self.assertIsNone(entry.get("marketing_carrier"))
+        self.assertIn("实际承运方", "".join(response["missing"]))
+        self.assertIn("航班号所属航司", "".join(response["missing"]))
+
+    async def test_unknown_extraction_field_types_fail_without_mutating_confirmed_state(self):
+        first = await self.create(leg("air-1", "air", services=["guide_dog"]))
+        before = copy.deepcopy(first["state"])
+        for bad in (dict(services=7), dict(services={"guide_dog": True}), dict(services=["wheelchair"]),
+                    dict(operator=["CA"]), dict(mode="metro"), dict(unrecognized_policy="approved")):
+            self.replies.append(dict(upserts=[dict(id="air-1", flight_number="CA1801", **bad)], remove_ids=[], missing=[], summary=""))
+            with self.subTest(bad=bad), self.assertRaises(TaskError) as caught:
+                await self.service.process_turn({"state": before, "action": "travel_draft", "text": "这段需要带导盲犬"})
+            self.assertEqual(caught.exception.status_code, 502)
+            self.assertEqual(first["state"], before)
+
 
 if __name__ == "__main__":
     unittest.main()
