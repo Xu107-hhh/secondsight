@@ -7,16 +7,20 @@
   'use strict';
   function canvasVideo(video, camera) {
     const settings = camera.getVideoTracks()[0].getSettings();
-    const width = settings.width || 640, height = settings.height || 480;
-    const scale = Math.min(1, 640 / Math.max(width, height));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round(width * scale); canvas.height = Math.round(height * scale);
     const context = canvas.getContext('2d', { alpha: false });
     if (!context || !canvas.captureStream) throw new Error('此浏览器暂不支持实时画面，请使用拍照提问。');
+    const draw = () => {
+      const width = video.videoWidth || settings.width || 640, height = video.videoHeight || settings.height || 480;
+      const scale = Math.min(1, 640 / Math.max(width, height));
+      const targetWidth = Math.round(width * scale), targetHeight = Math.round(height * scale);
+      if (canvas.width !== targetWidth) canvas.width = targetWidth;
+      if (canvas.height !== targetHeight) canvas.height = targetHeight;
+      if (video.readyState >= 2) context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    };
+    draw();
     const stream = canvas.captureStream(2), track = stream.getVideoTracks()[0];
     track.enabled = false;
-    const draw = () => { if (video.readyState >= 2) context.drawImage(video, 0, 0, canvas.width, canvas.height); };
-    draw();
     const timer = setInterval(draw, 500);
     return { track, stream, stop() { clearInterval(timer); stream.getTracks().forEach(t => t.stop()); } };
   }
@@ -56,8 +60,11 @@
     }
     function fail(session, message) { if (current(session)) stop({ message }); }
     function later(session, fn, delay) {
-      const id = clock.setTimeout(() => { session.timers.delete(id); if (current(session)) fn(); }, delay);
+      const id = clock.setTimeout(() => { if (session.timers.delete(id) && current(session)) fn(); }, delay);
       session.timers.add(id); return id;
+    }
+    function clearTimer(session, name) {
+      clock.clearTimeout(session[name]); session.timers.delete(session[name]); session[name] = null;
     }
     const pause = (session, delay) => new Promise(resolve => {
       session.wake = resolve;
@@ -79,6 +86,12 @@
       if (!current(session) || !deferred?.done || !session.transcriptReady || session.userSpeaking || deferred.itemId !== session.inputItemId) return;
       session.deferredResponse = null;
       send(session, { type: 'response.create' });
+    }
+    function rejectInput(session) {
+      clearTimer(session, 'transcriptTimer');
+      session.inputRejected = true; session.transcriptReady = false;
+      interrupt();
+      notify('listening', '没有听清，请再说一次，或使用文字提问。');
     }
     async function play(session) {
       if (!current(session) || !session.transcriptReady || session.userSpeaking || !session.remote || !session.responseId || session.cancelled.has(session.responseId)) return;
@@ -139,17 +152,26 @@
       }
       if (!session.configured) return;
       if (type === 'input_audio_buffer.speech_started') {
+        clearTimer(session, 'transcriptTimer'); session.inputRejected = false;
         session.inputItemId = event.item_id || null; session.transcriptReady = false;
         session.userSpeaking = true; interrupt(); options.onSpeechStart?.({ itemId: session.inputItemId }); return;
       }
       if (type === 'input_audio_buffer.speech_stopped') {
         if (session.inputItemId && event.item_id !== session.inputItemId) return;
-        session.userSpeaking = false; options.onSpeechEnd?.({ itemId: session.inputItemId }); notify('thinking', '听到了，正在回答…'); mark(session, 'speech_end'); return;
+        session.userSpeaking = false; options.onSpeechEnd?.({ itemId: session.inputItemId });
+        if (session.inputRejected) return;
+        if (!session.transcriptReady && !session.transcriptTimer) session.transcriptTimer = later(session, () => rejectInput(session), 10000);
+        notify('thinking', '听到了，正在回答…'); mark(session, 'speech_end'); return;
+      }
+      if (type === 'conversation.item.input_audio_transcription.failed') {
+        if (session.inputItemId && event.item_id !== session.inputItemId) return;
+        rejectInput(session); return;
       }
       if (type === 'conversation.item.input_audio_transcription.completed') {
-        if (session.inputItemId && event.item_id !== session.inputItemId) return;
+        if ((session.inputItemId && event.item_id !== session.inputItemId) || session.inputRejected) return;
+        clearTimer(session, 'transcriptTimer');
         const text = String(event.transcript || '');
-        if (!text.trim()) { interrupt(); notify('listening', '没有听清，请再说一次，或使用文字提问。'); return; }
+        if (!text.trim()) { rejectInput(session); return; }
         // The app may synchronously hand a precise question to the evidence flow.
         // Do not release any remote audio or provisional answer before that decision.
         options.onTranscript?.('user', text, true, { itemId: event.item_id || null });
@@ -167,7 +189,7 @@
         const id = event.response?.id;
         if (!id || session.cancelled.has(id)) return;
         session.responseId = id; session.responding = true; session.text = ''; session.textComplete = false;
-        if (session.userSpeaking) { interrupt(); return; }
+        if (session.userSpeaking || session.inputRejected) { interrupt(); return; }
         if (!session.transcriptReady) {
           // RTP cannot be replayed after a late transcript. Cancel now and request
           // a fresh response only after both intent approval and cancellation finish.
@@ -192,6 +214,9 @@
         session.text = event.transcript || event.text || session.text; session.textComplete = true;
         if (session.transcriptReady) options.onTranscript?.('assistant', session.text, true);
       } else if (type === 'response.done') {
+        if (['failed', 'incomplete'].includes(event.response?.status)) {
+          interrupt(); notify('listening', '这次未能完成回答，请再说一次，或使用文字提问。'); return;
+        }
         session.responding = false;
         notify('listening', '可以继续问，说话即可打断。');
       }
@@ -230,7 +255,19 @@
         if (!info?.ok || !info?.configured) throw new Error('实时互动暂时不可用，可以继续拍照或点按录音。');
         const peer = options.createPeer ? options.createPeer() : new RTCPeerConnection({ iceServers: [] });
         session.peer = peer;
-        peer.onconnectionstatechange = () => { if (['failed', 'disconnected', 'closed'].includes(peer.connectionState)) fail(session, '实时连接已断开，请重试。'); };
+        peer.onconnectionstatechange = () => {
+          if (!current(session)) return;
+          if (peer.connectionState === 'disconnected') {
+            if (session.disconnectTimer) return;
+            session.beforeDisconnect = state;
+            notify('reconnecting', '网络暂时中断，正在恢复连接…');
+            session.disconnectTimer = later(session, () => fail(session, '网络未能恢复，请重新连接或使用点按录音。'), 6000);
+          } else if (peer.connectionState === 'connected') {
+            const recovering = Boolean(session.disconnectTimer);
+            clearTimer(session, 'disconnectTimer');
+            if (recovering && state === 'reconnecting') notify(session.beforeDisconnect, '连接已恢复，可以继续互动。');
+          } else if (['failed', 'closed'].includes(peer.connectionState)) fail(session, '实时连接已断开，请检查网络后重试。');
+        };
         peer.ontrack = event => { if (!current(session)) return; session.remote = event.streams[0] || new MediaStream([event.track]); play(session); };
         const attach = channel => {
           channel.onmessage = event => message(session, event.data, channel);
@@ -254,7 +291,11 @@
         if (!current(session)) return false;
         const response = await request('/realtime/session', { method: 'POST', headers: { 'Content-Type': 'application/sdp' }, body: peer.localDescription.sdp, signal: session.controller.signal });
         if (!current(session)) return false;
-        if (!response.ok) throw new Error('实时连接没有成功，请稍后重试或使用点按录音。');
+        if (!response.ok) throw new Error(response.status === 429
+          ? '实时连接次数已达上限或服务繁忙，请稍后再试，也可以继续拍照和点按录音。'
+          : response.status === 503 ? '实时服务暂不可用，请联系管理员检查配置；可以继续拍照和点按录音。'
+            : response.status === 504 ? '实时连接超时，请检查网络后重试或使用点按录音。'
+              : '实时连接没有成功，请稍后重试或使用点按录音。');
         const answer = await response.text(); if (!current(session)) return false;
         await peer.setRemoteDescription({ type: 'answer', sdp: String(answer).trim().replace(/\r?\n/g, '\r\n') + '\r\n' });
         mark(session, 'sdp_ready'); return current(session);
