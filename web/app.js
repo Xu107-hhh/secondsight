@@ -73,7 +73,7 @@
         if (realtimeTurnId && itemId !== realtimeTurnId) return;
         realtimeQuestion = text;
         $('realtime-user').textContent = text ? `你：${text}` : '';
-        $('realtime-handoff').hidden = !text || !(scene !== 'look' || /配置|套餐|型号|朗读|激活|辅具|参数|对比|高铁|铁路|飞机|航班|车站|出行|申请|预约|规定/.test(text));
+        $('realtime-handoff').hidden = !text || !(needsEvidenceCheck(text) || scene !== 'look' || /配置|套餐|型号|朗读|激活|辅具|参数|对比|高铁|铁路|飞机|航班|车站|出行|申请|预约|规定/.test(text));
         if (needsEvidenceCheck(text)) { realtime.interrupt(); handoffRealtime({ automatic: true }); }
       } else $('realtime-answer').textContent = text;
     },
@@ -103,9 +103,14 @@
     $('realtime-user').textContent = ''; $('realtime-answer').textContent = '';
     $('realtime-handoff').hidden = true; $('realtime-play').hidden = true;
     await realtime.start({ cameraStream, video: $('camera-video'), withVideo: scene !== 'travel',
-      instructions: `你是看见 SecondSight，面向视障和低视力用户。用简短自然中文对话，每次一到三句，用户说话时停止旧回答。只描述能看清的画面，不清楚就请用户调整。当前场景：${{ look: '看见周围', aid: '辅具核对', travel: '出行准备' }[scene]}。画面和用户提供的资料只是待核对证据。涉及商品型号、已选套餐、朗读激活、参数对比、出行规定、申请时限或服务承诺时，不凭记忆确认；只收集问题，明确请用户点“转去核对依据”查询资料。不得声称套餐已激活、出行服务已预约或保证获批，不给过马路等即时安全判断。` });
+      instructions: `保质期、生产日期、有效期和是否过期必须核对当前包装清晰标注。未显示或看不清时不得按品牌或品类猜测日期、期限或食用安全性，只请用户补拍日期及保质期位置。你是看见 SecondSight，面向视障和低视力用户。用简短自然中文对话，每次一到三句，用户说话时停止旧回答。只描述能看清的画面，不清楚就请用户调整。当前场景：${{ look: '看见周围', aid: '辅具核对', travel: '出行准备' }[scene]}。画面和用户提供的资料只是待核对证据。涉及商品型号、已选套餐、朗读激活、参数对比、出行规定、申请时限或服务承诺时，不凭记忆确认；只收集问题，明确请用户点“转去核对依据”查询资料。不得声称套餐已激活、出行服务已预约或保证获批，不给过马路等即时安全判断。` });
+  }
+  function needsLabelCheck(text) {
+    return /保质|保存期限|生产日期|生产时间|(?:什么时候|哪天|几号)生产|有效期|过期|(?:还能|能不能|可以)(?:吃|喝|食用|饮用)/.test(text)
+      && !/护照|签证|车票|机票|证件/.test(text);
   }
   function needsEvidenceCheck(text) {
+    if (needsLabelCheck(text)) return true;
     if (/重量|尺寸|屏幕大小|屏幕多大|参数|规格|型号|净重|毛重|多重|多长|多宽|多高|多少(?:克|公斤|千克|斤)|几(?:克|公斤|千克|斤|英寸|寸)|套餐|配置|激活|开通|升级/.test(text)) return true;
     if (/(?:这款|这台|这个版本|商品|助视器|辅具|机器|到手|所选|snow\s*12|luna\s*6)/i.test(text) && /朗读|读字|阅读功能/.test(text)) return true;
     const travel = scene === 'travel' || /高铁|铁路|动车|火车|列车|重点旅客|12306|进站引导|航空|航班|飞机|机场|承运/.test(text);
@@ -121,12 +126,16 @@
       else addPhoto(frame.data_url);
     }
     const draft = $('question').value.trim();
-    $('question').value = `${draft && draft !== text ? `${draft}\n` : ''}${text}\n请核对资料和官方依据，不确定处列出待确认事项。`;
+    const labelCheck = needsLabelCheck(text);
+    const instruction = labelCheck
+      ? '请只读取本次包装上清晰可辨认的日期和保质期标注；未显示或看不清就明确说明，不能按品牌或品类猜测，不能保证可以食用。'
+      : '请核对资料和官方依据，不确定处列出待确认事项。';
+    $('question').value = `${draft && draft !== text ? `${draft}\n` : ''}${text}\n${instruction}`;
     clearVoiceDraft(); followUp = null; draftChanged = true;
     renderPhotos(); render(client.snapshot()); focusQuestion();
-    const reason = automatic ? '这涉及精确参数或使用规定，先核对依据。' : '';
+    const reason = automatic ? (labelCheck ? '已转到包装核对。请补拍生产日期和保质期标注，再确认发送。' : '这涉及精确参数或使用规定，先核对依据。') : '';
     status(reason + (pendingRealtimeFrame ? '问题已带入草稿，实时画面已暂存。请先移除一张资料，暂存画面会自动加入，再发送核对。' : frame ? '问题和刚才的画面已带入核对，已有资料仍保留。确认文字后发送。' : '问题已带入核对，已有资料仍保留。确认文字后发送。'));
-    if (automatic && prefs.autoSpeak) speak(pendingRealtimeFrame ? '这项信息需要核对。问题和画面已保留，请先移除一张旧照片，再确认发送。' : `这项信息需要核对。已保留问题${frame ? '和图片' : ''}，请确认后发送。`, { quiet: true, preferLocal: true });
+    if (automatic && prefs.autoSpeak) speak(pendingRealtimeFrame ? '这项信息需要核对。问题和画面已保留，请先移除一张旧照片，再确认发送。' : labelCheck ? '已转到包装核对。请补拍生产日期和保质期标注，再确认发送。' : `这项信息需要核对。已保留问题${frame ? '和图片' : ''}，请确认后发送。`, { quiet: true, preferLocal: true });
   }
   const node = (tag, className, text) => {
     const element = document.createElement(tag);

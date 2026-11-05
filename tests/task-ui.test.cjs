@@ -300,6 +300,23 @@ test('ordinary object, color and general reading questions stay in realtime', as
     ui.hide();
   }
 });
+
+test('package shelf-life questions leave realtime before an invented date can be spoken', async () => {
+  for (const question of ['看一下这个产品的保质期', '这个什么时候生产的？', '看看有效期到哪天', '这瓶过期了吗？', '还能喝吗？']) {
+    const ui = page({ mobile: true });
+    ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+    ui.get('camera-video').videoWidth = 1280; ui.get('camera-video').videoHeight = 720;
+    const rt = ui.realtimeOptions(); rt.onSpeechStart({ itemId: 'expiry' }); rt.onSpeechEnd({ itemId: 'expiry' });
+    rt.onTranscript('user', question, true, { itemId: 'expiry' });
+    assert.equal(ui.realtime.active, false, question);
+    assert.equal(ui.turns.length, 0, 'a frame must be reviewed before submitting');
+    assert.ok(ui.get('question').value.includes(question));
+    assert.match(ui.get('question').value, /包装|标注/);
+    assert.match(ui.get('question').value, /未显示|看不清/);
+    assert.doesNotMatch(ui.get('question').value, /官方依据/);
+    assert.equal(ui.get('photos').children.length, 1);
+  }
+});
 test('automatic handoff narrates only a safe transition when automatic reading is enabled', async () => {
   const spoken = [];
   const ui = page({ mobile: true, autoSpeak: true, api: { synthesize: async text => { spoken.push(text); return new Blob(['safe transition']); } } });
