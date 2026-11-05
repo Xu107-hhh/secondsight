@@ -1,0 +1,513 @@
+{
+  "environment": "Controlled synthetic camera/microphone and real WebRTC; playback timing is not acoustic timing",
+  "delayedAsr": false,
+  "rounds": [
+    {
+      "index": 1,
+      "expected": "红色杯子",
+      "interrupted": false,
+      "events": [
+        {
+          "type": "input_audio_buffer.speech_started",
+          "at": 11344.5
+        },
+        {
+          "type": "conversation.item.created",
+          "at": 11551.5
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 11551.599999999627
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 11558.300000000745
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 11660.800000000745
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 11664.900000000373
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 12315.099999999627
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 12322.800000000745
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 13116.099999999627
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 13116.099999999627
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 13116.099999999627
+        },
+        {
+          "type": "input_audio_buffer.speech_stopped",
+          "at": 14688.599999999627
+        },
+        {
+          "type": "input_audio_buffer.committed",
+          "at": 14695.5
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 14865.900000000373
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 14868
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 14874.900000000373
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 14878.400000000373
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.completed",
+          "at": 14886.5,
+          "transcript": "眼前是什么？只说物品和颜色。"
+        },
+        {
+          "type": "response.created",
+          "at": 14974.900000000373,
+          "status": "in_progress"
+        },
+        {
+          "type": "response.output_item.added",
+          "at": 14976
+        },
+        {
+          "type": "conversation.item.created",
+          "at": 14976.200000001118
+        },
+        {
+          "type": "response.content_part.added",
+          "at": 14976.200000001118
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 14976.200000001118,
+          "delta": "眼前"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 15079.300000000745,
+          "delta": "有一个"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 15079.300000000745,
+          "delta": "红色的杯子。"
+        },
+        {
+          "type": "response.audio_transcript.done",
+          "at": 17340.200000001118,
+          "transcript": "眼前有一个红色的杯子。"
+        },
+        {
+          "type": "response.audio.done",
+          "at": 17340.300000000745
+        },
+        {
+          "type": "response.content_part.done",
+          "at": 17340.300000000745
+        },
+        {
+          "type": "response.output_item.done",
+          "at": 17340.400000000373
+        },
+        {
+          "type": "response.done",
+          "at": 17340.5,
+          "status": "completed"
+        }
+      ],
+      "audio": [
+        {
+          "type": "playing",
+          "at": 15079.400000000373
+        }
+      ],
+      "user": "你：眼前是什么？只说物品和颜色。",
+      "answer": "眼前有一个红色的杯子。"
+    },
+    {
+      "index": 2,
+      "expected": "蓝色盒子",
+      "interrupted": true,
+      "events": [
+        {
+          "type": "input_audio_buffer.speech_started",
+          "at": 19560.900000000373
+        },
+        {
+          "type": "conversation.item.created",
+          "at": 19694.700000001118
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 19694.800000000745
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 19697.400000000373
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 19936.5
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 19936.599999999627
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 20600.900000000373
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 20600.900000000373
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 21321
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 21326.599999999627
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 21332.400000000373
+        },
+        {
+          "type": "input_audio_buffer.speech_stopped",
+          "at": 22942.200000001118
+        },
+        {
+          "type": "input_audio_buffer.committed",
+          "at": 22948.700000001118
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 23116.599999999627
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 23122.099999999627
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 23143.099999999627
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 23143.200000001118
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.completed",
+          "at": 23143.200000001118,
+          "transcript": "眼前是什么？只说物品和颜色。"
+        },
+        {
+          "type": "response.created",
+          "at": 23257.099999999627,
+          "status": "in_progress"
+        },
+        {
+          "type": "response.output_item.added",
+          "at": 23258
+        },
+        {
+          "type": "conversation.item.created",
+          "at": 23258.099999999627
+        },
+        {
+          "type": "response.content_part.added",
+          "at": 23258.099999999627
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 23258.099999999627,
+          "delta": "眼前"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 23364.599999999627,
+          "delta": "是一个蓝色的盒子。"
+        },
+        {
+          "type": "conversation.item.created",
+          "at": 24344.200000001118
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 24344.300000000745
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 24358.099999999627
+        },
+        {
+          "type": "response.done",
+          "at": 24435.200000001118,
+          "status": "completed"
+        },
+        {
+          "type": "input_audio_buffer.speech_started",
+          "at": 24435.800000000745
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 24578.5
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 24578.5
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 25207.5
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 25212.300000000745
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 25217.700000001118
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 25958
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 25959.700000001118
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 25966.300000000745
+        },
+        {
+          "type": "input_audio_buffer.speech_stopped",
+          "at": 26688.599999999627
+        },
+        {
+          "type": "input_audio_buffer.committed",
+          "at": 26694.5
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.completed",
+          "at": 26870.200000001118,
+          "transcript": "等一下，现在是什么颜色？"
+        },
+        {
+          "type": "response.created",
+          "at": 27164.700000001118,
+          "status": "in_progress"
+        },
+        {
+          "type": "response.output_item.added",
+          "at": 27165.400000000373
+        },
+        {
+          "type": "conversation.item.created",
+          "at": 27165.400000000373
+        },
+        {
+          "type": "response.content_part.added",
+          "at": 27165.400000000373
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 27165.5,
+          "delta": "现在是"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 27292.300000000745,
+          "delta": "蓝色"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 27292.300000000745,
+          "delta": "。"
+        }
+      ],
+      "audio": [
+        {
+          "type": "playing",
+          "at": 23364.5
+        },
+        {
+          "type": "playing",
+          "at": 27292.400000000373
+        }
+      ],
+      "user": "你：等一下，现在是什么颜色？",
+      "answer": "现在是蓝色。"
+    },
+    {
+      "index": 3,
+      "expected": "绿色书本",
+      "interrupted": false,
+      "events": [
+        {
+          "type": "response.audio_transcript.done",
+          "at": 28633,
+          "transcript": "现在是蓝色。"
+        },
+        {
+          "type": "response.audio.done",
+          "at": 28633.099999999627
+        },
+        {
+          "type": "response.content_part.done",
+          "at": 28633.200000001118
+        },
+        {
+          "type": "response.output_item.done",
+          "at": 28633.200000001118
+        },
+        {
+          "type": "response.done",
+          "at": 28633.300000000745,
+          "status": "completed"
+        },
+        {
+          "type": "input_audio_buffer.speech_started",
+          "at": 29571.5
+        },
+        {
+          "type": "conversation.item.created",
+          "at": 29703.300000000745
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 29709.5
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 29709.5
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 29914.700000001118
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 29918.599999999627
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 30577.800000000745
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 30577.900000000373
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 31338.200000001118
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 31338.200000001118
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 31338.5
+        },
+        {
+          "type": "input_audio_buffer.speech_stopped",
+          "at": 32844.800000000745
+        },
+        {
+          "type": "input_audio_buffer.committed",
+          "at": 32854.59999999963
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 33020.70000000112
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 33033.40000000037
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 33033.40000000037
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 33043.800000000745
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.completed",
+          "at": 33048.59999999963,
+          "transcript": "眼前是什么？只说物品和颜色。"
+        },
+        {
+          "type": "response.created",
+          "at": 33167.300000000745,
+          "status": "in_progress"
+        },
+        {
+          "type": "response.output_item.added",
+          "at": 33168
+        },
+        {
+          "type": "conversation.item.created",
+          "at": 33168
+        },
+        {
+          "type": "response.content_part.added",
+          "at": 33168
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 33168.09999999963,
+          "delta": "眼前"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 33283.40000000037,
+          "delta": "是一本"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 33283.5,
+          "delta": "绿色的书。"
+        }
+      ],
+      "audio": [
+        {
+          "type": "playing",
+          "at": 33283.5
+        }
+      ],
+      "user": "你：眼前是什么？只说物品和颜色。",
+      "answer": "眼前是一本绿色的书。"
+    }
+  ],
+  "stopped": {
+    "panelHidden": true,
+    "latePlaying": 0
+  },
+  "deployed_source_commit": "5c882aacc05ec23b8ad8cb093c962f0f5810a4d2",
+  "deployment_commit": "107180a942e56199377c9383497a7d15cff92a21"
+}
