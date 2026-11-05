@@ -5,6 +5,24 @@
   else root.SecondSightRealtime = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
+  const connectionErrors = {
+    upstream_auth: '实时服务未通过权限验证，请检查连接配置；可以先使用拍照或点按录音。',
+    upstream_busy: '实时服务暂时繁忙，请稍后重试或使用拍照、点按录音。',
+    upstream_rejected: '实时服务未能建立会话，请稍后重试或使用拍照、点按录音。',
+    invalid_answer: '实时服务返回的连接信息无效，请重新连接。',
+    upstream_connect_timeout: '暂时无法连到实时服务，请检查网络后重试；可以先使用拍照或点按录音。',
+    upstream_timeout: '实时服务响应超时，请稍后重试或使用拍照、点按录音。',
+    upstream_network: '实时服务网络连接失败，请检查网络后重试；可以先使用拍照或点按录音。',
+  };
+  function connectionFailure(response) {
+    const code = response.headers?.get?.('X-Realtime-Error');
+    if (Object.hasOwn(connectionErrors, code)) return connectionErrors[code];
+    if (response.status === 429) return '本小时实时连接次数已达上限，请稍后再试；可以继续拍照或点按录音。';
+    if (response.status === 503) return '实时服务尚未就绪，请检查连接配置；可以先使用拍照或点按录音。';
+    if (response.status === 504) return connectionErrors.upstream_timeout;
+    if (response.status === 403) return '请刷新当前页面后重新连接。';
+    return '实时连接没有成功，请稍后重试或使用点按录音。';
+  }
   function canvasVideo(video, camera) {
     const settings = camera.getVideoTracks()[0].getSettings();
     const canvas = document.createElement('canvas');
@@ -237,7 +255,6 @@
       session.audio.setAttribute?.('playsinline', '');
       notify('connecting', '正在连接，请允许使用麦克风和相机…');
       mark(session, 'start');
-      session.setupTimer = later(session, () => fail(session, '实时连接超时，请重试或使用点按录音。'), 25000);
       try {
         const local = await gum({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
           video: withVideo && !cameraStream ? { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } } : false });
@@ -250,6 +267,11 @@
           track.addEventListener?.('ended', () => fail(session, '麦克风或相机已断开，请重新连接。'), { once: true });
         }
         mark(session, 'permission_ready');
+        // A person reading the permission prompt is not a network timeout.
+        session.setupTimer = later(session, () => fail(session, session.marks.has('sdp_ready')
+          ? '服务已响应，但实时音视频通道未连通。请检查网络后重试，也可以继续拍照或点按录音。'
+          : '实时连接超时，请检查网络后重试，也可以继续拍照或点按录音。'), 25000);
+        notify('connecting', '权限已开启，正在连接实时服务…');
         if (session.camera) {
           options.onPreview?.(session.camera);
           if (video) { video.srcObject = session.camera; await video.play?.(); }
@@ -259,7 +281,7 @@
         if (!current(session)) return false;
         const info = health.ok ? await health.json() : null;
         if (!current(session)) return false;
-        if (!info?.ok || !info?.configured) throw new Error('实时互动暂时不可用，可以继续拍照或点按录音。');
+        if (!info?.ok || !info?.configured) throw new Error('实时服务尚未配置就绪，可以继续拍照或点按录音。');
         const peer = options.createPeer ? options.createPeer() : new RTCPeerConnection({ iceServers: [] });
         session.peer = peer;
         peer.onconnectionstatechange = () => {
@@ -298,14 +320,12 @@
         if (!current(session)) return false;
         const response = await request('/realtime/session', { method: 'POST', headers: { 'Content-Type': 'application/sdp' }, body: peer.localDescription.sdp, signal: session.controller.signal });
         if (!current(session)) return false;
-        if (!response.ok) throw new Error(response.status === 429
-          ? '实时连接次数已达上限或服务繁忙，请稍后再试，也可以继续拍照和点按录音。'
-          : response.status === 503 ? '实时服务暂不可用，请联系管理员检查配置；可以继续拍照和点按录音。'
-            : response.status === 504 ? '实时连接超时，请检查网络后重试或使用点按录音。'
-              : '实时连接没有成功，请稍后重试或使用点按录音。');
+        if (!response.ok) throw new Error(connectionFailure(response));
         const answer = await response.text(); if (!current(session)) return false;
         await peer.setRemoteDescription({ type: 'answer', sdp: String(answer).trim().replace(/\r?\n/g, '\r\n') + '\r\n' });
-        mark(session, 'sdp_ready'); return current(session);
+        mark(session, 'sdp_ready');
+        if (current(session) && !session.configured) notify('connecting', '正在建立实时音视频通道…');
+        return current(session);
       } catch (error) {
         if (current(session)) fail(session, ['NotAllowedError', 'SecurityError'].includes(error.name)
           ? '相机或麦克风权限未开启。请在网站权限中允许后重试，也可以拍照或输入文字。'

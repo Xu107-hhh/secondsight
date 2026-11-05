@@ -36,6 +36,34 @@
     }
     return parts;
   }
+  function splitSpeechForPlayback(text) {
+    const value = String(text || '');
+    const first = /^[\s\S]{1,69}?[。！？!?；;\n]/.exec(value)?.[0] || splitSpeech(value, 70)[0];
+    return first ? [first, ...splitSpeech(value.slice(first.length))] : [];
+  }
+  function createSpeechQueue({ parts, synthesize, signal, cache = new Map() }) {
+    const pending = new Map();
+    function get(index) {
+      if (signal.aborted) return Promise.reject(new DOMException('停止朗读', 'AbortError'));
+      const text = parts[index];
+      if (text === undefined) return Promise.resolve(null);
+      if (cache.has(text)) return Promise.resolve(cache.get(text));
+      if (!pending.has(index)) {
+        const promise = Promise.resolve().then(() => {
+          if (signal.aborted) throw new DOMException('停止朗读', 'AbortError');
+          return synthesize(text, signal);
+        }).then(blob => {
+          if (signal.aborted) throw new DOMException('停止朗读', 'AbortError');
+          cache.set(text, blob); return blob;
+        });
+        // Prefetch may finish after a stop or fail before the player reaches it.
+        promise.catch(() => {});
+        pending.set(index, promise);
+      }
+      return pending.get(index);
+    }
+    return { get, prefetch: index => { get(index).catch(() => {}); } };
+  }
   function encodeWav(samples, inputRate) {
     const rate = 16000; const count = Math.round(samples.length * rate / inputRate);
     const bytes = new ArrayBuffer(44 + count * 2); const view = new DataView(bytes);
@@ -101,14 +129,15 @@
         const travel_update = { task_id: state.id, base_revision: state.revision, upserts: clone(upserts), remove_ids: [...remove_ids] };
         return run({ state: clone(state), text: '', images: [], action: 'turn', reuse_aid: false, travel_update });
       },
-      submit({ text = '', images = [], action = 'turn', reuse_aid = false, focus_image_id = null, travel_update } = {}) {
+      submit({ text = '', images = [], action = 'turn', reuse_aid = false, focus_image_id = null, travel_update, travel_info } = {}) {
         const payload = { state: clone(state), text, images: images.map(({ id, data_url, label }) => ({ id, data_url, label })), action, reuse_aid: reuse_aid === true };
         if (travel_update) payload.travel_update = clone(travel_update);
+        if (action === 'travel_info' && travel_info) payload.travel_info = clone(travel_info);
         if (action === 'turn' && images.some(({ id }) => id === focus_image_id)) payload.focus_image_id = focus_image_id;
         return run(payload);
       },
       retry() { return failed ? run(clone(failed)) : Promise.resolve(null); },
     };
   }
-  return { createTaskClient, loadPreferences, savePreferences, splitSpeech, encodeWav, PREFERENCES_KEY };
+  return { createTaskClient, loadPreferences, savePreferences, splitSpeech, splitSpeechForPlayback, createSpeechQueue, encodeWav, PREFERENCES_KEY };
 });

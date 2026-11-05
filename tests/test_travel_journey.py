@@ -67,12 +67,14 @@ class TravelJourneyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("2026-11-06", draft["travel_draft"]["upserts"][0]["departure_at"])
         self.assertEqual(len(self.calls), 1)
 
-    async def test_existing_journey_text_is_a_draft_not_auto_confirmation(self):
+    async def test_existing_journey_general_question_does_not_require_a_new_draft(self):
         first = await self.create(leg())
-        self.replies.append(dict(upserts=[dict(id="rail-1", departure_at=None)], remove_ids=[], missing=[], summary="时间待确认"))
-        response = await self.service.process_turn({"state": first["state"], "text": "高铁时间不确定了"})
-        self.assertIn("travel_draft", response)
-        self.assertEqual(response["state"], first["state"])
+        before = copy.deepcopy(first["state"]["journey"])
+        response = await self.service.process_turn({"state": first["state"], "text": "高铁进站引导怎么申请？"})
+        self.assertNotIn("travel_draft", response)
+        self.assertEqual(response["state"]["journey"], before)
+        self.assertIn("6小时", response["answer"])
+        self.assertEqual(self.calls, [])
 
     async def test_ambiguous_two_air_legs_are_not_guessed(self):
         first = await self.create(leg("outbound", "air"), leg("return", "air"))

@@ -7,7 +7,9 @@ const TaskClient = require('../web/task-client.js');
 const SceneObserver = require('../web/observe.js');
 const SecondSightChat = require('../web/desktop-chat.js');
 const SecondSightJourney = require('../web/journey.js');
+const SecondSightTravelGuide = require('../web/travel-guide.js');
 const SecondSightSaved = require('../web/saved-results.js');
+const SecondSightSources = require('../web/sources.js');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { resolve, promise }; };
 const result = () => ({ state: { id: 'a', revision: 1, status: 'active', domain: 'aid', goal: '助视器比较' }, answer: '先确认使用距离', speech: '先确认使用距离', evidence: [], changes: [], warnings: [], missing: [], next_steps: [] });
@@ -91,7 +93,9 @@ function page(overrides = {}) {
   context.SecondSightRealtime = { createRealtime(options) { realtimeOptions = options; return realtime; } };
   context.SecondSightChat = SecondSightChat;
   context.SecondSightJourney = SecondSightJourney;
+  context.SecondSightTravelGuide = SecondSightTravelGuide;
   context.SecondSightSaved = SecondSightSaved;
+  context.SecondSightSources = SecondSightSources;
   const createElement = doc.createElement;
   doc.createElement = tag => { const element = createElement(); element.tagName = tag.toUpperCase(); return element; };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8'), context);
@@ -108,69 +112,60 @@ const travelResponse = (body, revision = 0) => {
   return { ...base, journey_view: { legs: state.journey.legs.map(leg => ({ ...leg, result: { answer: '本段结果', evidence: [], missing: [], warnings: [], next_steps: [], evaluated_at: '2026-11-05T12:00:00+08:00' } })), changed_leg_ids: state.journey.legs.map(x => x.id) } };
 };
 
-test('travel text becomes an editable draft; only confirmation publishes an answer', async () => {
-  const calls = [];
-  const ui = page({ mobile: true, api: { turn: async body => { calls.push(body); return travelResponse(body, body.travel_update ? 1 : 0); } } });
-  ui.get('scene-travel').click(); ui.get('question').value = '明天上午高铁出发，需要引导'; ui.get('task-form').dispatch('submit'); await tick();
-  assert.equal(calls[0].action, 'travel_draft'); assert.equal(ui.get('journey-draft').hidden, false);
-  assert.equal(ui.get('answer').hidden, true); assert.equal(ui.get('desktop-chat').children.length, 0);
-  child(ui, 'journey-draft', 'journey-1-departure_at').value = '2026-11-07T10:00';
-  child(ui, 'journey-draft', 'journey-confirm-form').dispatch('submit'); await tick();
-  assert.equal(calls[1].travel_update.upserts[0].departure_at, '2026-11-07T10:00:00+08:00');
-  assert.equal(calls[1].travel_update.task_id, 'new-travel');
-  assert.equal(ui.get('journey-draft').hidden, true); assert.equal(ui.get('journey-results').hidden, false);
-  assert.match(descendants(ui.get('journey-results')).map(e => e.textContent || '').join(' '), /本段结果/);
+test('travel landing groups eight transport modes without any itinerary controls on mobile and desktop', async () => {
+  for (const mobile of [true, false]) {
+    const ui = page({ mobile }); ui.get('scene-travel').click();
+    for (const mode of ['metro', 'bus', 'taxi', 'rail', 'air', 'coach', 'ferry', 'walk']) assert.ok(child(ui, 'travel-guide', `travel-mode-${mode}`));
+    for (const id of ['journey-tools', 'journey-draft', 'journey-results', 'travel-manual', 'travel-draft-question', 'travel-apply-window', 'travel-follow-up']) assert.equal(ui.get(id), undefined);
+    const text = descendants(ui.get('travel-guide')).map(e => e.textContent || '').join(' ');
+    assert.match(text, /市内出行/); assert.match(text, /跨城出行/); assert.match(text, /步行接驳/);
+    child(ui, 'travel-guide', 'travel-mode-metro').click(); child(ui, 'travel-guide', 'travel-topic-visual_assistance').click(); await tick();
+    assert.equal(ui.turns[0].action, 'travel_info'); assert.deepEqual(ui.turns[0].travel_info, { mode: 'metro', service: 'visual_assistance', operator: null });
+    assert.equal(ui.turns[0].travel_update, undefined);
+  }
 });
 
-test('manual fallback adds two legs, remains editable, and stop invalidates the confirmation', async () => {
-  const calls = [];
-  const ui = page({ api: { turn: async body => { calls.push(body); return travelResponse(body); } } });
-  ui.get('scene-travel').click(); ui.get('travel-manual').click(); await tick();
-  assert.equal(calls[0].text, ''); assert.equal(calls[0].action, 'travel_draft');
-  child(ui, 'journey-draft', 'journey-1-mode').value = 'rail';
-  child(ui, 'journey-draft', 'journey-add-leg').click();
-  child(ui, 'journey-draft', 'journey-2-mode').value = 'air';
-  assert.equal(child(ui, 'journey-draft', 'journey-add-leg').disabled, true);
-  ui.get('stop').click(); assert.equal(ui.get('journey-draft').hidden, true);
-  child(ui, 'journey-draft', 'journey-confirm-form').dispatch('submit'); await tick();
-  assert.equal(calls.length, 1, 'detached/stale form must not submit');
+
+test('an old server draft response cannot bring back the removed itinerary form', async () => {
+  const ui = page({ api: { turn: async body => travelResponse({ ...body, action: 'travel_draft' }) } });
+  ui.get('scene-travel').click(); ui.get('question').value = '想了解火车协助'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.get('journey-draft'), undefined); assert.equal(ui.get('answer').hidden, true);
+  assert.match(ui.get('status').textContent, /选择需要的出行帮助/);
 });
 
-test('spoken travel text waits for edited confirmation and a late extraction is dropped on new task', async () => {
+
+test('spoken travel question uses ordinary advice and a late reply is dropped on new task', async () => {
   const calls = []; const wait = deferred();
   const ui = page({ api: { transcribe: async () => '明天乘飞机，需要导盲犬服务', turn: async body => { calls.push(body); return wait.promise; } } });
   ui.get('scene-travel').click(); ui.get('tap-mic').click(); await tick(); ui.get('tap-mic').click(); await tick();
   assert.equal(calls.length, 1); assert.match(calls[0].text, /导盲犬/);
-  assert.equal(calls[0].action, 'travel_draft'); assert.equal(calls[0].travel_update, undefined);
+  assert.equal(calls[0].action, 'turn'); assert.equal(calls[0].travel_update, undefined);
   ui.get('new-task').click(); wait.resolve(travelResponse(calls[0])); await tick();
-  assert.equal(ui.get('journey-draft').hidden, true); assert.equal(ui.get('answer').hidden, true);
+  assert.equal(ui.get('journey-draft'), undefined); assert.equal(ui.get('answer').hidden, true);
 });
 
-test('ambiguous extraction lists missing target and manual editing does not add an invented leg', async () => {
-  const ui = page({ api: { turn: async body => { const response = travelResponse(body); response.travel_draft.upserts = []; response.travel_draft.missing = ['请说明修改第几段行程']; return response; } } });
-  ui.get('scene-travel').click(); ui.get('question').value = '改成明天'; ui.get('task-form').dispatch('submit'); await tick();
-  assert.match(descendants(ui.get('journey-draft')).map(e => e.textContent || '').join(' '), /请说明修改第几段/);
-  assert.equal(child(ui, 'journey-draft', 'journey-1-mode'), undefined);
-  child(ui, 'journey-draft', 'journey-add-leg').click();
-  assert.equal(child(ui, 'journey-draft', 'journey-1-mode').value, '');
+test('all non-air transport topics query directly without carrier or ticket fields', async () => {
+  for (const mode of ['metro', 'bus', 'taxi', 'coach', 'ferry', 'walk']) {
+    const ui = page(); ui.get('scene-travel').click(); child(ui, 'travel-guide', `travel-mode-${mode}`).click();
+    assert.equal(child(ui, 'travel-guide', 'travel-carrier-CA'), undefined);
+    child(ui, 'travel-guide', 'travel-topic-visual_assistance').click(); await tick();
+    assert.equal(ui.turns[0].travel_info.mode, mode); assert.equal(ui.turns[0].travel_info.operator, null);
+    assert.equal(child(ui, 'travel-guide', 'travel-check-time'), undefined);
+  }
 });
 
-test('saved recheck starts a new task and reconfirms conditions without replaying saved state', async () => {
-  const calls = []; let identities = 0;
-  const ui = page({ api: { turn: async body => { calls.push(body); const res = travelResponse(body, body.travel_update ? 1 : 0); if (!body.state) { res.state.id = `task-${++identities}`; if (res.travel_draft) res.travel_draft.task_id = res.state.id; } return res; } } });
-  ui.get('scene-travel').click(); ui.get('question').value = '高铁需要引导'; ui.get('task-form').dispatch('submit'); await tick();
-  child(ui, 'journey-draft', 'journey-confirm-form').dispatch('submit'); await tick();
-  ui.get('save-result').click(); assert.equal(JSON.parse(ui.saved.get(SecondSightSaved.STORAGE_KEY)).length, 1);
-  ui.get('open-saved').click();
-  descendants(ui.get('saved-list')).find(e => e.textContent === '查看结果').click();
+
+test('old saved itinerary recheck returns to transport topics without submitting dates or opening forms', async () => {
+  const leg = { id: 'old-leg', mode: 'rail', operator: 'CR', services: ['visual_assistance'], scope: 'mainland_domestic', departure_at: '2026-11-06T09:30:00+08:00', result: { answer: '历史建议', next_steps: [], missing: [], evidence: [], warnings: [] } };
+  const old = SecondSightSaved.project({ ...result(), state: { domain: 'travel', goal: '旧铁路行程', journey: { legs: [leg] } }, journey_view: { legs: [leg] } });
+  const ui = page({ storage: { getItem: key => key === SecondSightSaved.STORAGE_KEY ? JSON.stringify([old]) : null, setItem() {} } });
+  ui.get('open-saved').click(); descendants(ui.get('saved-list')).find(e => e.textContent === '查看结果').click();
   ui.get('saved-recheck').click(); await tick();
-  assert.equal(calls.at(-1).state, null); assert.equal(calls.at(-1).text, '');
-  assert.equal(ui.get('journey-draft').hidden, false); assert.equal(ui.get('answer').hidden, true);
-  assert.equal(child(ui, 'journey-draft', 'journey-1-mode').value, 'rail');
-  child(ui, 'journey-draft', 'journey-confirm-form').dispatch('submit'); await tick();
-  assert.equal(calls.at(-1).travel_update.task_id, 'task-2');
-  assert.doesNotMatch(JSON.stringify(calls.at(-1).travel_update), /本段结果|evidence|signature/);
+  assert.equal(ui.turns.length, 0); assert.equal(ui.get('journey-draft'), undefined);
+  assert.ok(child(ui, 'travel-guide', 'travel-topic-transfer'));
+  assert.match(ui.get('status').textContent, /旧记录中的日期和行程没有用于本次查询/);
 });
+
 
 test('a browser storage failure is visible while the current result keeps its export action', async () => {
   const ui = page({ storage: { getItem(key) { if (key === TaskClient.PREFERENCES_KEY) return '{"autoSpeak":false}'; throw new Error('denied'); }, setItem() { throw new Error('quota'); } } });
@@ -181,24 +176,22 @@ test('a browser storage failure is visible while the current result keeps its ex
   ui.get('open-saved').click(); assert.match(ui.get('saved-status').textContent, /无法保存/);
 });
 
-test('travel draft failure after an existing chat exposes a standalone retry and preserves the result', async () => {
+test('travel knowledge failure keeps the previous answer and retries the same selected topic', async () => {
   let fail = true; const calls = [];
   const ui = page({ api: { turn: async body => {
     calls.push(body);
-    if (body.text === '再改一下' && fail) { fail = false; throw new Error('服务暂未就绪，请稍后重试。'); }
-    return travelResponse(body, body.travel_update || body.state?.revision ? 1 : 0);
+    if (body.travel_info.service === 'guide_dog' && fail) { fail = false; throw new Error('服务暂未就绪，请稍后重试。'); }
+    return travelResponse(body);
   } } });
-  ui.get('scene-travel').click(); ui.get('question').value = '高铁出行'; ui.get('task-form').dispatch('submit'); await tick();
-  child(ui, 'journey-draft', 'journey-confirm-form').dispatch('submit'); await tick();
-  assert.equal(ui.get('desktop-chat').children.length, 1);
-  ui.get('question').value = '再改一下'; ui.get('task-form').dispatch('submit'); await tick();
-  assert.equal(ui.get('error-panel').attributes['data-travel-draft-error'], 'true');
-  assert.equal(ui.get('retry').hidden, false); assert.equal(ui.get('journey-results').hidden, false);
+  ui.get('scene-travel').click(); child(ui, 'travel-guide', 'travel-mode-rail').click();
+  child(ui, 'travel-guide', 'travel-topic-visual_assistance').click(); await tick();
+  child(ui, 'travel-guide', 'travel-topic-guide_dog').click(); await tick();
+  assert.equal(ui.get('answer').hidden, false); assert.equal(ui.get('retry').hidden, false);
   ui.get('retry').click(); await tick();
-  assert.equal(calls.at(-1).action, 'travel_draft'); assert.equal(calls.at(-1).text, '再改一下');
-  assert.equal(ui.get('journey-draft').hidden, false);
-  assert.equal(ui.get('error-panel').hidden, true);
+  assert.equal(calls.at(-1).action, 'travel_info'); assert.equal(calls.at(-1).travel_info.service, 'guide_dog');
+  assert.equal(ui.get('error-panel').hidden, true); assert.equal(ui.get('journey-draft'), undefined);
 });
+
 
 test('saved detail leads with results, avoids duplicate metadata and folds complete linked sources', async () => {
   const response = result(); response.evidence = [{ title: '厂家手册', location: '第18页', verified_on: '2026-11-05', url: 'https://example.com/manual', quote: '需要核对激活条件。'.repeat(40) }];
@@ -1107,25 +1100,79 @@ test('switching specialties confirms before resetting material and closes the ca
   assert.equal(ui.turns[0].text, '高铁还有4小时出发');
 });
 
-test('travel time shortcut prepares an editable question without submitting or inventing a ticket', async () => {
+test('rail guide answers without inventing a ticket, date or confirmed itinerary', async () => {
   const calls = [];
-  const ui = page({ mobile: true, api: { turn: async body => { calls.push(body); return travelResponse(body); } } });
+  const ui = page({ mobile: true, api: { turn: async body => { calls.push(body); return { ...travelResponse(body), travel_info: body.travel_info }; } } });
   ui.get('scene-travel').click();
-  ui.get('travel-hours-24').click();
-  assert.match(ui.get('question').value, /24.*小时.*进站引导/);
-  assert.doesNotMatch(ui.get('question').value, /已.{0,2}(票|购)|低视力/);
-  assert.equal(ui.turns.length, 0);
-  ui.get('task-form').dispatch('submit'); await tick();
-  assert.equal(calls[0].action, 'travel_draft');
-  assert.equal(ui.get('journey-draft').hidden, false);
-  assert.equal(ui.get('answer').hidden, true);
+  child(ui, 'travel-guide', 'travel-mode-rail').click();
+  assert.equal(calls.length, 0);
+  child(ui, 'travel-guide', 'travel-topic-visual_assistance').click(); await tick();
+  assert.equal(calls[0].action, 'travel_info');
+  assert.deepEqual(calls[0].travel_info, { mode: 'rail', service: 'visual_assistance', operator: 'CR' });
+  assert.equal(calls[0].travel_update, undefined);
+  assert.equal(ui.get('journey-draft'), undefined);
+  assert.equal(ui.get('answer').hidden, false);
+  assert.equal(ui.get('answer-expand').attributes['aria-expanded'], 'true', 'preparation steps must not be visually truncated on phones');
 });
 
-test('airline-change example fills a current domestic flight draft without preloading an answer', () => {
-  const ui = page({ mobile: true }); ui.get('scene-travel').click(); ui.get('travel-hours-4').click();
-  assert.match(ui.get('question').value, /国内航班.*现改成国航实际承运.*CA/);
-  assert.match(ui.get('question').value, /草稿.*确认/);
-  assert.equal(ui.turns.length, 0); assert.equal(ui.get('answer').hidden, true);
+test('unknown airline stays unknown when requesting general dog guidance', async () => {
+  const calls = [];
+  const ui = page({ api: { turn: async body => { calls.push(body); return travelResponse(body); } } });
+  ui.get('scene-travel').click();
+  child(ui, 'travel-guide', 'travel-mode-air').click();
+  child(ui, 'travel-guide', 'travel-carrier-unknown').click();
+  assert.equal(calls.length, 0);
+  child(ui, 'travel-guide', 'travel-topic-guide_dog').click(); await tick();
+  assert.deepEqual(calls[0].travel_info, { mode: 'air', service: 'guide_dog', operator: null });
+  assert.equal(ui.get('journey-draft'), undefined);
+});
+
+test('ordinary travel question keeps the normal answer route without a confirmation form', async () => {
+  const ui = page();
+  ui.get('scene-travel').click();
+  ui.get('question').value = '高铁进站引导怎么申请？';
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns[0].action, 'turn');
+  assert.equal(ui.turns[0].text, '高铁进站引导怎么申请？');
+  assert.equal(ui.get('journey-draft'), undefined);
+});
+
+test('changing transport cancels a pending knowledge reply without bringing back old content', async () => {
+  const pending = deferred(); let signal;
+  const ui = page({ api: { turn: async (_, options) => { signal = options.signal; return pending.promise; } } });
+  ui.get('scene-travel').click();
+  child(ui, 'travel-guide', 'travel-mode-rail').click();
+  child(ui, 'travel-guide', 'travel-topic-transfer').click(); await tick();
+  child(ui, 'travel-guide', 'travel-back').click();
+  child(ui, 'travel-guide', 'travel-mode-air').click();
+  assert.equal(signal.aborted, true);
+  pending.resolve(result()); await tick();
+  assert.equal(ui.get('answer').hidden, true);
+  assert.ok(child(ui, 'travel-guide', 'travel-carrier-CA'));
+});
+
+test('saved general airline advice rechecks the same topic in a new task without an itinerary', async () => {
+  const calls = [];
+  const ui = page({ api: { turn: async body => {
+    calls.push(body);
+    const response = travelResponse(body);
+    response.travel_info = body.travel_info;
+    response.state.goal = '国航：携带导盲犬';
+    return response;
+  } } });
+  ui.get('scene-travel').click();
+  child(ui, 'travel-guide', 'travel-mode-air').click();
+  child(ui, 'travel-guide', 'travel-carrier-CA').click();
+  child(ui, 'travel-guide', 'travel-topic-guide_dog').click(); await tick();
+  ui.get('save-result').click(); ui.get('open-saved').click();
+  descendants(ui.get('saved-list')).find(e => e.textContent === '查看结果').click();
+  ui.get('saved-recheck').click(); await tick();
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].state, null);
+  assert.equal(calls[1].action, 'travel_info');
+  assert.deepEqual(calls[1].travel_info, { mode: 'air', operator: 'CA', service: 'guide_dog' });
+  assert.equal(child(ui, 'travel-guide', 'travel-topic-guide_dog').attributes['aria-pressed'], 'true');
+  assert.equal(ui.get('journey-draft'), undefined);
 });
 
 test('aid configuration shortcut uses selected materials and preserves an unsent draft', async () => {
@@ -1237,8 +1284,105 @@ test('mobile answer keeps the current focus and manual replay uses already fetch
   assert.equal(ui.active(), ui.get('send'));
   assert.equal(ui.get('relisten').textContent, '播放回答');
   assert.equal(ui.audios.length, 1);
-  ui.get('relisten').click();
+  ui.get('relisten').click(); await tick();
   assert.equal(ui.audios.length, 2);
   assert.equal(syntheses, 1);
   ui.get('stop').click(); await tick();
+});
+
+test('long speech begins with a short chunk and prepares only the next chunk while playing', async () => {
+  const spoken = []; const text = '先联系车站确认接应地点。' + '请准备好购票证件。'.repeat(65);
+  const ui = page({ autoSpeak: true, api: {
+    turn: async () => ({ ...result(), speech: text }),
+    synthesize: async (part, _rate, options) => { spoken.push({ part, signal: options.signal }); return new Blob([part]); },
+  } });
+  ui.get('question').value = '出行准备'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.ok(spoken[0].part.length <= 70);
+  assert.equal(ui.audios.length, 1);
+  assert.equal(spoken.length, 2, 'only one next chunk is prepared during first playback');
+  ui.audios[0].onended(); await tick();
+  assert.equal(ui.audios.length, 2); assert.equal(spoken.length, 3);
+  ui.get('stop').click(); await tick();
+  assert.ok(spoken.every(item => item.signal.aborted));
+});
+
+test('failed speech retains the same in-memory WAV for repeated retries on phone and desktop', async () => {
+  for (const mobile of [true, false]) {
+    const blobs = [];
+    const ui = page({ mobile, api: { transcribe: async wav => { blobs.push(wav); if (blobs.length < 3) throw Object.assign(new Error('语音识别服务连接失败，请点击重新识别或输入文字。'), { retryable: true }); return '请帮我查询地铁协助'; } } });
+    ui.get('question').value = '已输入的文字';
+    ui.get('mic').click(); await tick(); ui.get('mic').click(); await tick();
+    const panel = child(ui, 'message-editor', 'asr-recovery'), retry = child(ui, 'message-editor', 'asr-retry');
+    assert.equal(panel.hidden, false); assert.equal(ui.active(), retry);
+    assert.match(ui.get('status').textContent, /语音识别服务连接失败/);
+    assert.equal(ui.get('question').value, '已输入的文字'); assert.equal(ui.turns.length, 0);
+    retry.click(); await tick(); assert.equal(panel.hidden, false);
+    retry.click(); await tick();
+    assert.equal(blobs.length, 3); assert.equal(blobs[0], blobs[1]); assert.equal(blobs[1], blobs[2]);
+    assert.equal(ui.offlineRenders.length, 1); assert.equal(panel.hidden, true);
+    assert.equal(ui.get('question').value, '已输入的文字\n请帮我查询地铁协助'); assert.equal(ui.turns.length, 0);
+    assert.equal(ui.active(), ui.get('question'));
+    assert.deepEqual([...ui.saved.keys()], [TaskClient.PREFERENCES_KEY, 'ss_cfg']);
+    assert.doesNotMatch([...ui.saved.values()].join(''), /wav|audio|已输入|请帮我/);
+  }
+});
+
+test('pending ASR retry cannot duplicate upload or restore text after a new task', async () => {
+  const late = deferred(); let signal; let calls = 0;
+  const ui = page({ api: { transcribe: async (_wav, options) => { calls++; if (calls === 1) throw new Error('语音识别服务连接失败，请点击重新识别或输入文字。'); signal = options.signal; return late.promise; } } });
+  ui.get('mic').click(); await tick(); ui.get('mic').click(); await tick();
+  const retry = child(ui, 'message-editor', 'asr-retry'); retry.click(); retry.click(); await tick();
+  assert.equal(calls, 2); assert.equal(retry.disabled, true);
+  ui.get('new-task').click(); assert.equal(signal.aborted, true);
+  late.resolve('迟到的语音'); await tick(); retry.click(); await tick();
+  assert.equal(calls, 2); assert.equal(ui.get('question').value, ''); assert.equal(ui.turns.length, 0);
+  assert.equal(child(ui, 'message-editor', 'asr-recovery').hidden, true);
+});
+
+test('new recording replaces failed audio and typing explicitly discards its retry', async () => {
+  const blobs = [];
+  const ui = page({ api: { transcribe: async wav => { blobs.push(wav); throw new Error('语音识别服务连接失败，请点击重新识别或输入文字。'); } } });
+  for (let i = 0; i < 2; i++) { ui.get('mic').click(); await tick(); ui.get('mic').click(); await tick(); }
+  assert.notEqual(blobs[0], blobs[1]); assert.equal(ui.offlineRenders.length, 2);
+  child(ui, 'message-editor', 'asr-retry').click(); await tick(); assert.equal(blobs[2], blobs[1]);
+  child(ui, 'message-editor', 'asr-use-text').click();
+  assert.equal(child(ui, 'message-editor', 'asr-recovery').hidden, true); assert.equal(ui.active(), ui.get('question'));
+  child(ui, 'message-editor', 'asr-retry').click(); await tick(); assert.equal(blobs.length, 3);
+});
+
+test('unusable audio asks for a new recording without offering the same upload again', async () => {
+  const ui = page({ api: { transcribe: async () => { throw Object.assign(new Error('录音没有有效声音，请重新录音或输入文字。'), { retryable: false }); } } });
+  ui.get('mic').click(); await tick(); ui.get('mic').click(); await tick();
+  assert.equal(child(ui, 'message-editor', 'asr-recovery').hidden, true);
+  assert.equal(ui.active(), ui.get('question')); assert.match(ui.get('status').textContent, /重新录音/);
+});
+
+test('travel catalogue opens before any query and current mode selects scoped sources', async () => {
+  let catalogCalls = 0;
+  const evidence = { title: '应用主题', document_title: '正式铁路文件', issuer: '铁路发布机关', region: '中国大陆铁路，具体车站需确认', source_level: 'operator', verified_on: '2026-11-05', quote: '依据摘要', preparation_steps: ['询问接应位置'], url: 'https://example.com/rail' };
+  for (const mobile of [true, false]) {
+    const ui = page({ mobile, api: { travelSources: async () => { catalogCalls++; return { modes: [{ mode: 'rail', scope_note: '不同车站接应安排仍须确认。', sources: [evidence] }] }; } } });
+    ui.get('scene-travel').click(); child(ui, 'travel-guide', 'travel-mode-rail').click();
+    child(ui, 'travel-guide', 'travel-open-sources').click(); await tick();
+    assert.equal(ui.get('travel-sources-dialog').open, true); assert.equal(ui.turns.length, 0);
+    assert.equal(child(ui, 'travel-sources-content', 'travel-source-mode-rail').attributes['aria-pressed'], 'true');
+    assert.match(descendants(ui.get('travel-sources-content')).map(el => el.textContent || '').join(' '), /正式铁路文件.*铁路发布机关.*中国大陆铁路/s);
+    ui.get('close-travel-sources').click(); assert.equal(ui.get('travel-sources-dialog').open, false);
+  }
+  assert.equal(catalogCalls, 2);
+});
+
+test('travel answers expose the same scoped source cards on phone and desktop without expanding long summaries', async () => {
+  const evidence = { title: '申请协助', document_title: '某运营方服务规定', issuer: '真实发布机构', region: '仅适用该运营方', source_level: 'operator', verified_on: '2026-11-05', quote: '中文摘要', preparation_steps: ['提前询问协助安排'], preparation_label: '出发前询问建议（非原文条款）', url: 'https://example.com/operator' };
+  const ui = page({ api: { turn: async body => ({ ...result(), state: { ...result().state, domain: 'travel' }, travel_info: body.travel_info, evidence: [evidence] }) } });
+  ui.get('scene-travel').click(); child(ui, 'travel-guide', 'travel-mode-rail').click(); child(ui, 'travel-guide', 'travel-topic-visual_assistance').click(); await tick();
+  assert.equal(ui.get('evidence-details').open, true);
+  const cards = [ui.get('evidence-list'), ui.get('desktop-chat')].map(root => descendants(root));
+  for (const nodes of cards) {
+    assert.ok(nodes.some(el => el.textContent === evidence.document_title));
+    assert.ok(nodes.some(el => el.textContent === evidence.issuer));
+    assert.ok(nodes.some(el => el.textContent === evidence.region));
+    assert.ok(nodes.some(el => el.textContent === evidence.preparation_label));
+    assert.equal(nodes.find(el => el.className === 'source-excerpt').open, false);
+  }
 });

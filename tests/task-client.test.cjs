@@ -156,3 +156,19 @@ test('manual fallback clears a failed extraction retry without changing confirme
   assert.equal(client.snapshot().error, ''); assert.equal(client.snapshot().canRetry, false);
   assert.equal(client.snapshot().state.id, 'task-a');
 });
+
+test('general preparation preserves topic on retry and ignores a reply after transport changes', async () => {
+  const sent = []; let rejectFirst = true;
+  const client = impl.createTaskClient({ turn: async body => { sent.push(body); if (rejectFirst) { rejectFirst = false; throw new Error('网络暂不可用'); } return response(); } });
+  const topic = { mode: 'rail', operator: 'CR', service: 'transfer' };
+  await client.submit({ action: 'travel_info', travel_info: topic, text: '高铁／火车：中转换乘' });
+  topic.mode = 'air';
+  await client.retry();
+  assert.deepEqual(sent[1].travel_info, { mode: 'rail', operator: 'CR', service: 'transfer' });
+  assert.equal(client.snapshot().travelDraft, null);
+  let resolve;
+  const late = impl.createTaskClient({ turn: () => new Promise(done => { resolve = done; }) });
+  const pending = late.submit({ action: 'travel_info', travel_info: topic });
+  late.cancel(); resolve(response()); await pending;
+  assert.equal(late.snapshot().result, null);
+});

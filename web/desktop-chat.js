@@ -1,9 +1,9 @@
 /* Desktop message history only. Requests and speech remain in the shared app. */
 (function (root, factory) {
-  const api = factory();
+  const api = factory(typeof module === 'object' && module.exports ? require('./sources.js') : root.SecondSightSources);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SecondSightChat = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (sources) {
   'use strict';
   function createChat({ container, onReplay = () => {}, onImage = () => {}, onFollowUp = () => {}, onChange = () => {}, onRetry = () => {} }) {
     const doc = container.ownerDocument, view = doc.defaultView;
@@ -52,7 +52,7 @@
       rows.set(id, row); container.append(element); onChange(rows.size); followBottom(row, follow);
       return id;
     }
-    function complete(id, { answer = '', speech, evidence = [], warnings = [], local = false } = {}) {
+    function complete(id, { answer = '', speech, evidence = [], warnings = [], local = false, travel_info, state } = {}) {
       const row = rows.get(id);
       if (!row || row.status !== 'pending') return false;
       if (!String(answer).trim()) return fail(id, '没有收到可用回答，请重试。');
@@ -64,27 +64,15 @@
       row.answer.append(actions);
       if (warnings.length || evidence.length) {
         const details = node('details', 'chat-evidence');
-        details.append(node('summary', '', '依据与提醒'));
+        details.open = Boolean(travel_info || state?.domain === 'travel');
+        details.append(node('summary', '', `依据与来源（${evidence.length}）`));
+        if (details.open) details.append(node('p', 'source-scope-note', '请按每条来源的适用范围核对。运营方规则不能直接用于其他公司；核验日期不代表生效日期。'));
         if (warnings.length) {
           const list = node('ul', 'chat-warnings');
           for (const warning of warnings) list.append(node('li', '', warning));
           details.append(list);
         }
-        for (const source of evidence) {
-          const item = node('section', 'chat-source');
-          item.append(node('h3', '', source.title || '来源'));
-          if (source.location) item.append(node('p', 'small-note', source.location));
-          if (source.quote) item.append(node('blockquote', '', source.quote));
-          if (source.verified_on) item.append(node('p', 'small-note', `核对日期：${source.verified_on}`));
-          try {
-            const url = new URL(source.url);
-            if (['http:', 'https:'].includes(url.protocol)) {
-              const link = node('a', '', '打开来源原文');
-              link.href = url.href; link.target = '_blank'; link.rel = 'noopener noreferrer'; item.append(link);
-            }
-          } catch (_) { /* Image observations may have no external source. */ }
-          details.append(item);
-        }
+        for (const source of evidence) details.append(sources.createCard(doc, source, { className: 'chat-source' }));
         row.answer.append(details);
       }
       followBottom(row, follow); return true;

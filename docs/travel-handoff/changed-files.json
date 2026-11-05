@@ -1,0 +1,352 @@
+{
+  "upstream_commit": "da6f1e7f5073e26f69cee103e9ce66f57ffede4b",
+  "hash_type": "git_blob_sha1",
+  "files": [
+    {
+      "path": "CHANGELOG.md",
+      "status": "modified",
+      "blob_sha1": "89a07761ff1609d4a6f185791051f3b92339bd2a"
+    },
+    {
+      "path": "README.md",
+      "status": "modified",
+      "blob_sha1": "2c71d1d7080eda6e68777ee4caa2b871f33f38cf"
+    },
+    {
+      "path": "VERSION",
+      "status": "modified",
+      "blob_sha1": "64273413d1f731c26a6967df70dc79f619844eb3"
+    },
+    {
+      "path": "data/sources.json",
+      "status": "modified",
+      "blob_sha1": "15d6660b6fac48efa2c822fcec58055461a4c7a6"
+    },
+    {
+      "path": "docs/travel-handoff/INTEGRATION.md",
+      "status": "added",
+      "blob_sha1": "381dc3ea19d171ed572391596b296004028499bf"
+    },
+    {
+      "path": "docs/travel-handoff/PRODUCT-AND-UI.md",
+      "status": "added",
+      "blob_sha1": "c5fc3266895ce7064147bbaea43b1f12bb3ec79d"
+    },
+    {
+      "path": "docs/travel-handoff/README.md",
+      "status": "added",
+      "blob_sha1": "b77d8263af470098fcf8beacd7cb2393463681a0"
+    },
+    {
+      "path": "docs/travel-handoff/VALIDATION.md",
+      "status": "added",
+      "blob_sha1": "49d43fe243aa9aed6f806016eba1ea74c5157cef"
+    },
+    {
+      "path": "docs/travel-handoff/images/source-card-phone.png",
+      "status": "added",
+      "blob_sha1": "ae570e2eaebc554074c58d2d10f75a3d6d9e466c"
+    },
+    {
+      "path": "docs/travel-handoff/images/sources-desktop.png",
+      "status": "added",
+      "blob_sha1": "9df405599c8e24bc53bbbc8bcb53ee8f7de34590"
+    },
+    {
+      "path": "docs/travel-handoff/images/sources-phone.png",
+      "status": "added",
+      "blob_sha1": "591e9f173b47a481cab68c98089b950efc3ab2ee"
+    },
+    {
+      "path": "docs/travel-handoff/validation-summary.json",
+      "status": "added",
+      "blob_sha1": "705709e564b482b65645103399e484f5dd5ff74e"
+    },
+    {
+      "path": "docs/v3.3-accessible-travel.md",
+      "status": "added",
+      "blob_sha1": "3fd878a1f2982e909a67d4a920060d4497475f55"
+    },
+    {
+      "path": "docs/v3.3-api.md",
+      "status": "modified",
+      "blob_sha1": "74ebb5da518ee608e4f6496938141179dcab67c7"
+    },
+    {
+      "path": "docs/v3.3-phone-test.md",
+      "status": "added",
+      "blob_sha1": "cc1c34ab0b10f645a036403760799f88decd557d"
+    },
+    {
+      "path": "docs/v3.3-source-display.md",
+      "status": "added",
+      "blob_sha1": "5ee569c4b3ff662b01cfc34d889d9c8cb0b55ef4"
+    },
+    {
+      "path": "docs/v3.3-sources.md",
+      "status": "modified",
+      "blob_sha1": "53538fede43be24350038f3b37427c830d6d7b28"
+    },
+    {
+      "path": "docs/v3.3-travel-modes.md",
+      "status": "added",
+      "blob_sha1": "4f7239bd0b49a0457c849a24082bf9b6fd58e936"
+    },
+    {
+      "path": "realtime_service.py",
+      "status": "modified",
+      "blob_sha1": "eef4d11778d8b5ed7a5b9c6d58faa809c4a2f66a"
+    },
+    {
+      "path": "requirements.txt",
+      "status": "modified",
+      "blob_sha1": "9d2c7eb6984f30070f119c08cabb5b7143215bad"
+    },
+    {
+      "path": "scripts/run_browser_check.cjs",
+      "status": "added",
+      "blob_sha1": "f36e776408008181b25e7b5f5b46484d388ed593"
+    },
+    {
+      "path": "scripts/run_phone.py",
+      "status": "added",
+      "blob_sha1": "b2e3e32258d4302ea98d15cf80427008cf9277b1"
+    },
+    {
+      "path": "scripts/run_phone_share.py",
+      "status": "added",
+      "blob_sha1": "b8df3db56736636ce2300dd83b1ff928c60de395"
+    },
+    {
+      "path": "server.py",
+      "status": "modified",
+      "blob_sha1": "95eb6765dc60df5d24a5cd2ef187b3c825b22953"
+    },
+    {
+      "path": "task_service.py",
+      "status": "modified",
+      "blob_sha1": "1f6cfa8820f977bb4f4503f29b0e0d6b5cca8b61"
+    },
+    {
+      "path": "tests/browser-asr-retry.js",
+      "status": "added",
+      "blob_sha1": "be364a337fddca98bd2458a369af47e051d809f9"
+    },
+    {
+      "path": "tests/browser-desktop-chat.js",
+      "status": "modified",
+      "blob_sha1": "819bfa6c79940586e8697cb02a75625c49ed122b"
+    },
+    {
+      "path": "tests/browser-desktop-examples.js",
+      "status": "modified",
+      "blob_sha1": "42520745ddc912d1da45f6082b3f846dd7b66cfa"
+    },
+    {
+      "path": "tests/browser-desktop-layout.js",
+      "status": "modified",
+      "blob_sha1": "7920b5ab9d4fe3c194a5e5694ecfe9a9e79f73d8"
+    },
+    {
+      "path": "tests/browser-device-preview.js",
+      "status": "added",
+      "blob_sha1": "af217edbe3b2ff6e632fe203179c83b6c8024371"
+    },
+    {
+      "path": "tests/browser-realtime-connect.js",
+      "status": "added",
+      "blob_sha1": "46e037dee22842e2f09ef43160bd861cf21c2a7c"
+    },
+    {
+      "path": "tests/browser-travel-preparation.js",
+      "status": "added",
+      "blob_sha1": "adb59b32927a4bc1e734fd75826e940d9e6bb016"
+    },
+    {
+      "path": "tests/browser-travel-sources.js",
+      "status": "added",
+      "blob_sha1": "466fd332231ff8c9a675553bb51fc4d369bfa25f"
+    },
+    {
+      "path": "tests/browser-unified-scenes.js",
+      "status": "modified",
+      "blob_sha1": "8f93eb30dcc3ed83691eba60d03b9eb13a9f24e5"
+    },
+    {
+      "path": "tests/browser-v33-hosted.js",
+      "status": "modified",
+      "blob_sha1": "427c2facbecd7892ec43b99e54373147169a7e9a"
+    },
+    {
+      "path": "tests/browser-v33-journey-saved.js",
+      "status": "modified",
+      "blob_sha1": "611f0ba100355869f41e76df73aeeeb1598a5d32"
+    },
+    {
+      "path": "tests/browser-v33-real-service.js",
+      "status": "modified",
+      "blob_sha1": "fa85b84003db6688e0448df3599f1ff0e302b2be"
+    },
+    {
+      "path": "tests/browser-voice-live.js",
+      "status": "added",
+      "blob_sha1": "ec060684f0f6fb7686a1eac28047cef0c4d0cdb6"
+    },
+    {
+      "path": "tests/realtime.test.cjs",
+      "status": "modified",
+      "blob_sha1": "cf411dabaaf09659d33da5c312accb862c87bf46"
+    },
+    {
+      "path": "tests/saved-results.test.cjs",
+      "status": "modified",
+      "blob_sha1": "ccb34aba323cf62946901c1c8f2788510f1d42e4"
+    },
+    {
+      "path": "tests/sources.test.cjs",
+      "status": "added",
+      "blob_sha1": "6c93adc0d61f0291505bf5693571146c98d87048"
+    },
+    {
+      "path": "tests/speech-pipeline.test.cjs",
+      "status": "added",
+      "blob_sha1": "9b43743a3a599a9dc5143fecbc9e98fd01182fb5"
+    },
+    {
+      "path": "tests/task-api.test.cjs",
+      "status": "modified",
+      "blob_sha1": "64fc29658b6899a362c6d7c9f09b11f34029ddbd"
+    },
+    {
+      "path": "tests/task-client.test.cjs",
+      "status": "modified",
+      "blob_sha1": "7185c2c9cd73d8549fe615b2bd4536a86487d43a"
+    },
+    {
+      "path": "tests/task-ui.test.cjs",
+      "status": "modified",
+      "blob_sha1": "f498d0b987cfb23ac707d022a9132aee3cec1136"
+    },
+    {
+      "path": "tests/test_phone_server.py",
+      "status": "added",
+      "blob_sha1": "88ce39a2ea8adad52386117cabc93d5a93609868"
+    },
+    {
+      "path": "tests/test_phone_share.py",
+      "status": "added",
+      "blob_sha1": "766ae67cd2b2b03fe9bcbddfdfc3d140b9d3e68f"
+    },
+    {
+      "path": "tests/test_realtime.py",
+      "status": "modified",
+      "blob_sha1": "d868a03299ee9275b6acb039a302d19a179c472e"
+    },
+    {
+      "path": "tests/test_server_integration.py",
+      "status": "modified",
+      "blob_sha1": "53ec6a4f24ca58a05731f3b816fdfb01351a5a3e"
+    },
+    {
+      "path": "tests/test_sources.py",
+      "status": "modified",
+      "blob_sha1": "2035c3ad9e5b769fc166c809b6921f9b4f1adb75"
+    },
+    {
+      "path": "tests/test_task_service.py",
+      "status": "modified",
+      "blob_sha1": "bc093d77a5cd03a02c47b53094934c27f5e846d6"
+    },
+    {
+      "path": "tests/test_travel_info.py",
+      "status": "added",
+      "blob_sha1": "90d5f0167263ec97949ee7f1ad51683c4d368f8d"
+    },
+    {
+      "path": "tests/test_travel_journey.py",
+      "status": "modified",
+      "blob_sha1": "406aa0b48fa8c60f5f733b79ef3fc7ce58ff2da0"
+    },
+    {
+      "path": "tests/travel-guide.test.cjs",
+      "status": "added",
+      "blob_sha1": "b5dad6349a419b1496037de65b53d3b307208f4d"
+    },
+    {
+      "path": "travel_rules.py",
+      "status": "modified",
+      "blob_sha1": "8de0f029bd8e4761c7f27fbb911639c2c7755b4e"
+    },
+    {
+      "path": "web/app.js",
+      "status": "modified",
+      "blob_sha1": "5b13f774fdc31ee019ecca70cec317606fef0baf"
+    },
+    {
+      "path": "web/desktop-chat.js",
+      "status": "modified",
+      "blob_sha1": "3d1900e51e26bed97e102f71e5b761d8bbd4e4c8"
+    },
+    {
+      "path": "web/desktop.css",
+      "status": "modified",
+      "blob_sha1": "adab7ffa72d7a7613f53d10cd7902f32ee111e27"
+    },
+    {
+      "path": "web/index.html",
+      "status": "modified",
+      "blob_sha1": "4bfe4b286c019dd1d7cc45c68ade33bbbce0b282"
+    },
+    {
+      "path": "web/journey.js",
+      "status": "modified",
+      "blob_sha1": "00107fd9507b29dccef39733178fd9b78570b76e"
+    },
+    {
+      "path": "web/preview.html",
+      "status": "added",
+      "blob_sha1": "f0d9a83c94013a2a21015b310740d36932fd3578"
+    },
+    {
+      "path": "web/realtime.js",
+      "status": "modified",
+      "blob_sha1": "28e277f440e30801c259fee1dfc8f29034fb57dd"
+    },
+    {
+      "path": "web/saved-results.js",
+      "status": "modified",
+      "blob_sha1": "046cf677348f4d84b560842c37a43a8bd5fece84"
+    },
+    {
+      "path": "web/sources.js",
+      "status": "added",
+      "blob_sha1": "62e6ba82b2c492265f0f3795c6d8297ad5e769d5"
+    },
+    {
+      "path": "web/style.css",
+      "status": "modified",
+      "blob_sha1": "c115d9b9e0a6eded3c9c2ab32f2f68021561fcbf"
+    },
+    {
+      "path": "web/task-api.js",
+      "status": "modified",
+      "blob_sha1": "5d0dbca4e8af19a27457a0d6e34df83fcd01949e"
+    },
+    {
+      "path": "web/task-client.js",
+      "status": "modified",
+      "blob_sha1": "a1213ab1f2d4af5ce8da432fbcac40d27ba417bb"
+    },
+    {
+      "path": "web/travel-guide.js",
+      "status": "added",
+      "blob_sha1": "c86580a181b7bc423292a5f3da3bfa5d13e95186"
+    },
+    {
+      "path": "docs/travel-handoff/changed-files.json",
+      "status": "added",
+      "blob_sha1": null,
+      "note": "Self hash is omitted; the Git commit tree authenticates this manifest."
+    }
+  ]
+}

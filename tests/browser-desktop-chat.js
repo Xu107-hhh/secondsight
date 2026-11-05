@@ -42,7 +42,7 @@ async (page) => {
   const originalSource = await rows().first().locator('.chat-images img').getAttribute('src');
   check(originalSource?.startsWith('data:image/'), 'first user message must retain its image');
   await page.evaluate(() => { window.originalChatRow = document.querySelector('#desktop-chat .chat-turn'); });
-  await rows().first().locator('.chat-evidence summary').click();
+  await rows().first().locator('.chat-evidence > summary').click();
 
   await byId('question').fill('再说明一下右边有什么');
   await byId('question').press('Enter');
@@ -65,6 +65,7 @@ async (page) => {
   const imageSources = await rows().locator('.chat-images img').evaluateAll(images => images.map(img => img.src));
   check(imageSources[0] === originalSource && imageSources.at(-1) !== originalSource, 'image snapshots do not follow each turn');
   for (let i = 0; i < 3; i++) check(await rows().nth(i).locator('.chat-answer').isVisible(), `turn ${i + 1} requires opening old history`);
+  await rows().first().locator('.source-excerpt > summary').click();
   check(await rows().first().locator('.chat-evidence').innerText().then(text => text.includes(firstQuestion)), 'first evidence was replaced with a later source');
   check(await byId('desktop-query-evidence').isVisible() && await byId('desktop-query-next').isHidden(), 'actions must match available evidence and next steps');
   checks.push({ consecutive_turns: 3, history_visible: true, image_snapshots: true, focus_preserved: true, old_evidence_preserved: true });

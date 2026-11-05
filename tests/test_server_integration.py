@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import unittest
 import io
 import wave
@@ -16,6 +17,21 @@ class TaskIntegrationTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(server.app)
         server._hits.clear()
+
+    def test_travel_source_directory_is_available_without_a_task_or_cloud_request(self):
+        with patch.object(server, 'API_KEY', ''), patch.object(httpx.AsyncClient, 'post', AsyncMock()) as upstream:
+            response = self.client.get('/travel/sources')
+        self.assertEqual(response.status_code, 200)
+        modes = response.json()['modes']
+        self.assertEqual({item['mode'] for item in modes}, {'metro', 'bus', 'taxi', 'rail', 'air', 'coach', 'ferry', 'walk'})
+        for mode in modes:
+            self.assertTrue(mode['sources'])
+            self.assertTrue(mode['scope_note'])
+            for source in mode['sources']:
+                for field in ('issuer', 'document_title', 'source_level', 'legal_level', 'region', 'url', 'verified_on', 'preparation_steps'):
+                    self.assertTrue(source[field], (mode['mode'], field))
+        self.assertNotIn('state', response.json())
+        upstream.assert_not_called()
 
     def test_health_reports_availability_without_credentials(self):
         with patch.object(server, 'API_KEY', ''), patch.object(
@@ -85,6 +101,29 @@ class TaskIntegrationTests(unittest.TestCase):
                                  'scope': 'mainland_domestic', 'services': ['visual_assistance']}], 'remove_ids': []}})
             self.assertEqual(response.status_code, 200)
             self.assertEqual(len(response.json()['journey_view']['legs']), 1)
+            complete.assert_not_awaited()
+
+    def test_general_travel_guide_works_without_ticket_date_or_cloud_credentials(self):
+        with patch.object(server, 'API_KEY', ''), patch.object(
+            server.task_service, 'complete', AsyncMock(side_effect=AssertionError('No cloud call expected'))
+        ) as complete:
+            response = self.client.post('/task/turn', json={
+                'action': 'travel_info', 'travel_info': {
+                    'mode': 'rail', 'operator': 'CR', 'service': 'visual_assistance'}})
+            self.assertEqual(response.status_code, 200)
+            data = response.json()
+            self.assertNotIn('travel_draft', data)
+            self.assertTrue(data['evidence'])
+            self.assertTrue(data['next_steps'])
+            self.assertEqual(data['state']['journey']['legs'], [])
+            complete.assert_not_awaited()
+
+    def test_general_travel_guide_rejects_invalid_topic_without_cloud_call(self):
+        with patch.object(server.task_service, 'complete', AsyncMock()) as complete:
+            response = self.client.post('/task/turn', json={
+                'action': 'travel_info', 'travel_info': {
+                    'mode': 'rail', 'service': 'book_ticket', 'operator': 'CR'}})
+            self.assertEqual(response.status_code, 422)
             complete.assert_not_awaited()
 
     def test_next_without_steps_accepts_a_real_issued_state_without_upstream(self):
@@ -304,28 +343,31 @@ class TaskIntegrationTests(unittest.TestCase):
 
     @staticmethod
     def asr_reply(text):
-        return SimpleNamespace(status_code=200, output=SimpleNamespace(choices=[
-            SimpleNamespace(message=SimpleNamespace(content=[{'text': text}]))]))
+        return httpx.Response(200, json={'choices': [{'message': {'content': text}}]})
+
+    def asr_audio_data(self):
+        return 'data:audio/wav;base64,' + base64.b64encode(self.wav_audio([500, -500] * 4000)).decode()
 
     def test_asr_does_not_supply_vocabulary_that_silent_audio_can_echo(self):
-        audio = 'data:audio/wav;base64,UklGRg=='
-        with patch.object(server, 'ASR_ENABLED', True), patch.object(server.MultiModalConversation, 'call', return_value=self.asr_reply('助视器')) as upstream:
+        audio = self.asr_audio_data()
+        with patch.object(server, 'ASR_ENABLED', True), patch.object(httpx.AsyncClient, 'post', AsyncMock(return_value=self.asr_reply('助视器'))) as upstream:
             response = self.client.post('/asr', json={'audio': audio})
         self.assertEqual(response.status_code, 200)
-        messages = upstream.call_args.kwargs['messages']
+        messages = upstream.call_args.kwargs['json']['messages']
         self.assertEqual(len(messages), 1)
         self.assertEqual(messages[0]['role'], 'user')
-        self.assertEqual(messages[-1]['content'][0]['audio'], audio)
+        self.assertEqual(messages[-1]['content'][0], {'type': 'input_audio', 'input_audio': {'data': audio}})
+        self.assertEqual(upstream.call_args.kwargs['json']['asr_options'], {'language': 'zh', 'enable_itn': True})
 
     def test_asr_rejects_empty_transcription_instead_of_sending_empty_task(self):
-        with patch.object(server, 'ASR_ENABLED', True), patch.object(server.MultiModalConversation, 'call', return_value=self.asr_reply('  ')):
-            response = self.client.post('/asr', json={'audio': 'data:audio/wav;base64,UklGRg=='})
+        with patch.object(server, 'ASR_ENABLED', True), patch.object(httpx.AsyncClient, 'post', AsyncMock(return_value=self.asr_reply('  '))):
+            response = self.client.post('/asr', json={'audio': self.asr_audio_data()})
         self.assertEqual(response.status_code, 422)
         self.assertIn('重录', response.json()['detail'])
 
-    def test_asr_sdk_failure_has_actionable_error_without_upstream_details(self):
-        with patch.object(server, 'ASR_ENABLED', True), patch.object(server.MultiModalConversation, 'call', side_effect=RuntimeError('secret upstream detail')):
-            response = TestClient(server.app, raise_server_exceptions=False).post('/asr', json={'audio': 'data:audio/wav;base64,UklGRg=='})
+    def test_asr_network_failure_has_actionable_error_without_upstream_details(self):
+        with patch.object(server, 'ASR_ENABLED', True), patch.object(httpx.AsyncClient, 'post', AsyncMock(side_effect=httpx.ConnectError('secret upstream detail'))):
+            response = TestClient(server.app, raise_server_exceptions=False).post('/asr', json={'audio': self.asr_audio_data()})
         self.assertEqual(response.status_code, 502)
         self.assertIn('重试', response.json()['detail'])
         self.assertNotIn('secret', response.text)
@@ -342,25 +384,126 @@ class TaskIntegrationTests(unittest.TestCase):
         return stream.getvalue()
 
     def test_silent_recording_is_rejected_before_cloud_asr(self):
-        with patch.object(server, 'ASR_ENABLED', True), patch.object(server.MultiModalConversation, 'call') as upstream:
+        with patch.object(server, 'ASR_ENABLED', True), patch.object(httpx.AsyncClient, 'post', AsyncMock()) as upstream:
             response = self.client.post('/asr', content=self.wav_audio([0] * 32000), headers={'Content-Type':'audio/wav'})
         self.assertEqual(response.status_code, 422)
         self.assertIn('声音', response.json()['detail'])
         upstream.assert_not_called()
 
     def test_short_or_broken_wav_is_rejected_without_cloud_call(self):
-        with patch.object(server, 'ASR_ENABLED', True), patch.object(server.MultiModalConversation, 'call') as upstream:
+        with patch.object(server, 'ASR_ENABLED', True), patch.object(httpx.AsyncClient, 'post', AsyncMock()) as upstream:
             for content in [b'RIFF-invalid', self.wav_audio([500] * 800)]:
                 response = self.client.post('/asr', content=content, headers={'Content-Type':'audio/wav'})
                 self.assertEqual(response.status_code, 422)
         upstream.assert_not_called()
 
     def test_audible_raw_recording_reaches_asr_with_metadata_only_logging(self):
-        with patch.object(server, 'ASR_ENABLED', True), patch.object(server.MultiModalConversation, 'call', return_value=self.asr_reply('你好')), self.assertLogs('uvicorn.error', level='INFO') as logs:
+        with patch.object(server, 'ASR_ENABLED', True), patch.object(httpx.AsyncClient, 'post', AsyncMock(return_value=self.asr_reply('你好'))) as upstream, self.assertLogs('uvicorn.error', level='INFO') as logs:
             response = self.client.post('/asr', content=self.wav_audio([500, -500] * 8000), headers={'Content-Type':'audio/wav'})
         self.assertEqual(response.status_code, 200)
         self.assertTrue(any('audio_input' in line and 'rms=' in line for line in logs.output))
         self.assertFalse(any('你好' in line or 'data:audio' in line for line in logs.output))
+        audio = upstream.call_args.kwargs['json']['messages'][0]['content'][0]['input_audio']['data']
+        self.assertTrue(audio.startswith('data:audio/wav;base64,'))
+        self.assertEqual(base64.b64decode(audio.partition(',')[2]), self.wav_audio([500, -500] * 8000))
+
+    def test_asr_json_rejects_silence_bad_wav_and_urls_before_cloud(self):
+        invalid = [
+            'https://attacker.invalid/audio.wav', 'file:///private/recording.wav',
+            'data:audio/wav;base64,not-base64', 'data:audio/wav;base64,UklGRg==',
+            'data:audio/wav;base64,' + base64.b64encode(self.wav_audio([0] * 16000)).decode(),
+        ]
+        with patch.object(server, 'ASR_ENABLED', True), patch.object(httpx.AsyncClient, 'post', AsyncMock()) as upstream:
+            for audio in invalid:
+                with self.subTest(audio=audio[:40]):
+                    response = self.client.post('/asr', json={'audio': audio})
+                    self.assertIn(response.status_code, (400, 422))
+        upstream.assert_not_awaited()
+
+    def test_asr_uses_fixed_workspace_model_credentials_and_bounded_request(self):
+        endpoint = 'https://test-workspace.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions'
+        with patch.object(server, 'ASR_ENABLED', True), patch.object(server, 'API_KEY', 'test-secret'), patch.object(
+            server, 'UPSTREAM', endpoint
+        ), patch.object(httpx.AsyncClient, 'post', AsyncMock(return_value=self.asr_reply('  你好。  '))) as upstream:
+            response = self.client.post('/asr?model=attacker&url=https://attacker.invalid', json={
+                'audio': self.asr_audio_data(), 'model': 'attacker', 'url': 'https://attacker.invalid'})
+        self.assertEqual(response.json(), {'text': '你好。'})
+        self.assertEqual(upstream.call_args.args, (endpoint,))
+        kwargs = upstream.call_args.kwargs
+        self.assertEqual(kwargs['headers'], {'Authorization': 'Bearer test-secret'})
+        self.assertEqual(kwargs['json']['model'], server.ASR_MODEL)
+        self.assertFalse(kwargs['json']['stream'])
+        self.assertEqual(kwargs['timeout'].connect, 5)
+        self.assertEqual(kwargs['timeout'].read, server.ASR_TIMEOUT)
+        self.assertFalse(kwargs['follow_redirects'])
+
+    def test_asr_timeout_and_provider_failures_never_echo_payloads(self):
+        failures = [(httpx.ConnectTimeout('test-secret'), 504), (httpx.ReadTimeout('test-secret'), 504)]
+        failures += [(httpx.Response(status, text='test-secret data:audio/wav;base64,private'), expected)
+                     for status, expected in [(400, 502), (401, 503), (403, 503), (429, 429), (500, 502), (302, 502)]]
+        for result, expected in failures:
+            with self.subTest(expected=expected):
+                server._hits.clear()
+                mock = AsyncMock(side_effect=result) if isinstance(result, Exception) else AsyncMock(return_value=result)
+                with patch.object(server, 'ASR_ENABLED', True), patch.object(httpx.AsyncClient, 'post', mock), self.assertLogs('uvicorn.error', level='INFO') as logs:
+                    response = self.client.post('/asr', json={'audio': self.asr_audio_data()})
+                self.assertEqual(response.status_code, expected)
+                for text in [response.text, *logs.output]:
+                    self.assertNotIn('test-secret', text)
+                    self.assertNotIn('data:audio', text)
+
+    def test_asr_malformed_success_is_rejected_without_echo(self):
+        replies = [httpx.Response(200, text='private-provider-reply'), httpx.Response(200, json={}),
+                   httpx.Response(200, json={'choices': []}), self.asr_reply(None), self.asr_reply(['private'])]
+        for reply in replies:
+            with patch.object(server, 'ASR_ENABLED', True), patch.object(httpx.AsyncClient, 'post', AsyncMock(return_value=reply)):
+                response = self.client.post('/asr', json={'audio': self.asr_audio_data()})
+            self.assertEqual(response.status_code, 502)
+            self.assertNotIn('private', response.text)
+
+    def test_asr_limits_include_inline_encoding_and_json_input(self):
+        with patch.object(server, 'ASR_ENABLED', True), patch.object(httpx.AsyncClient, 'post', AsyncMock()) as upstream:
+            with patch.object(server, 'ASR_BODY_LIMIT', 10):
+                self.assertEqual(self.client.post('/asr', content=b'x' * 11, headers={'Content-Type':'audio/wav'}).status_code, 413)
+                self.assertEqual(self.client.post('/asr', json={'audio': self.asr_audio_data()}).status_code, 413)
+            with patch.object(server, 'ASR_INLINE_LIMIT', 10):
+                self.assertEqual(self.client.post('/asr', content=self.wav_audio([500] * 4000), headers={'Content-Type':'audio/wav'}).status_code, 413)
+        upstream.assert_not_awaited()
+
+
+class DirectInferenceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_factory_avoids_system_proxy_for_asr_and_ordinary_questions(self):
+        with patch('httpx._client.get_environment_proxies', side_effect=AssertionError('Proxy lookup')):
+            async with server.create_inference_client() as client:
+                self.assertIsInstance(client, httpx.AsyncClient)
+
+    async def test_asr_and_task_fallback_both_use_the_direct_factory(self):
+        requests = []
+        def provider(request):
+            requests.append(request)
+            return httpx.Response(200, json={'choices': [{'message': {'content': '连接正常'}}]})
+        with patch.object(server.app.state, 'model_client', None, create=True), patch.object(server, 'API_KEY', 'test-only'):
+            for operation in (lambda: server._recognize_audio('data:audio/wav;base64,dGVzdA=='),
+                              lambda: server.complete_task([{'role':'user','content':'连接测试'}])):
+                client = httpx.AsyncClient(transport=httpx.MockTransport(provider))
+                with patch.object(server, 'create_inference_client', return_value=client) as factory:
+                    await operation()
+                factory.assert_called_once_with()
+                self.assertTrue(client.is_closed)
+        self.assertEqual(len(requests), 2)
+
+    async def test_asr_task_cancellation_reaches_pending_http_without_502(self):
+        pending = asyncio.Event()
+        async def wait_for_response(*args, **kwargs):
+            pending.set()
+            await asyncio.Event().wait()
+        client = SimpleNamespace(post=AsyncMock(side_effect=wait_for_response))
+        with patch.object(server.app.state, 'model_client', client, create=True):
+            task = asyncio.create_task(server._recognize_audio('data:audio/wav;base64,dGVzdA=='))
+            await pending.wait()
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
 
 
 if __name__ == '__main__':

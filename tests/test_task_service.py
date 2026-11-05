@@ -55,6 +55,19 @@ class Completion:
 
 
 class TaskServiceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_aid_comparisons_with_transport_context_keep_original_aid_flow(self):
+        for text, category in (("走路时用哪种盲杖比较合适？", "cane"),
+                               ("坐公交时哪款助视器更适合我？", "magnifier"),
+                               ("步行时想比较两根手杖的重量", "cane")):
+            with self.subTest(text=text):
+                service = self.service(reply())
+                result = await service.process_turn({"text": text})
+                self.assertEqual(result["state"]["domain"], "aid")
+                self.assertEqual(result["state"]["category"], category)
+                self.assertNotIn("travel_info", result)
+                self.assertEqual(result["meta"]["llm_calls"], 1)
+                self.assertEqual(len(self.model.messages), 1)
+
     async def test_source_id_only_reference_uses_selected_registry_text(self):
         service = self.service(reply(evidence=[dict(source_id="mag")]))
         result = await service.process_turn({"text": "Snow 12放大器的参数"})
@@ -216,7 +229,10 @@ class TaskServiceTests(unittest.IsolatedAsyncioTestCase):
     async def test_rail_appointment_requests_precise_remaining_time_instead_of_reusing_old_channel(self):
         service = TaskService(complete=Completion())
         first = await service.process_turn({"text": "高铁进站引导怎么申请？"})
-        self.assertIn("还剩几小时几分钟", first["answer"])
+        self.assertNotIn("请告诉我", first["answer"])
+        self.assertEqual(first["missing"], [])
+        self.assertIn("6小时", first["answer"])
+        self.assertIn("有效车票", first["answer"])
         timed = await service.process_turn({"state": first["state"], "text": "4小时"})
         self.assertTrue(timed["answer"].startswith("现在到实际乘车站现场提出申请"))
         ambiguous = await service.process_turn({"state": timed["state"], "text": "大约6小时，还是4小时"})

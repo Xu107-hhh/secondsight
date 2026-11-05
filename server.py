@@ -6,8 +6,9 @@
 #          服务端合成让"回答自动读出来"在任何浏览器都真实可用（语音闭环的输出侧）
 # 评委打开创空间链接即可直接体验，无需配置任何 Key。
 import base64
+import binascii
 import os
-import tempfile
+import re
 import time
 import collections
 import json
@@ -27,7 +28,6 @@ from typing import Literal
 import httpx
 import dashscope
 import uvicorn
-from dashscope import MultiModalConversation
 from dashscope.audio.tts import SpeechSynthesizer as SambertSpeechSynthesizer
 from dashscope.audio.tts_v2 import AudioFormat, SpeechSynthesizer
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -39,6 +39,7 @@ from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 from local_ocr import LocalOCRError, OCR_IMAGE_TYPES, recognize_image
 from task_service import StrictModel, TaskError, TaskImage, TaskService, TaskTurnRequest
+from travel_rules import travel_source_catalogue
 import realtime_service as realtime
 
 
@@ -81,6 +82,8 @@ REALTIME_CLIENT_LIMIT_PER_HOUR = 6
 REALTIME_SITE_LIMIT_PER_HOUR = 30
 MAX_TOKENS_CAP = 4096  # v2同资料通用助手对照使用同等输出预算；v1适配器仍请求1024
 ASR_BODY_LIMIT = 8 * 1024 * 1024  # 单次转写请求上限，网页在需要时分段发送 WAV
+ASR_INLINE_LIMIT = 10 * 1024 * 1024  # Provider limit also includes Base64 expansion.
+ASR_TIMEOUT = 40
 OCR_FILE_LIMIT = 8 * 1024 * 1024
 OCR_MULTIPART_OVERHEAD = 16 * 1024
 
@@ -88,17 +91,27 @@ OCR_MULTIPART_OVERHEAD = 16 * 1024
 if PROVIDER != "ms" and API_KEY:
     os.environ.setdefault("DASHSCOPE_API_KEY", API_KEY)
 
+
+def create_inference_client():
+    # A macOS system proxy can accept CONNECT and then stall TLS. Inference uses
+    # the configured provider directly, with certificate verification unchanged.
+    return httpx.AsyncClient(timeout=httpx.Timeout(45, connect=5), trust_env=False,
+                             follow_redirects=False)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if not API_KEY and not realtime.health()["configured"]:
         yield
         return
-    async with httpx.AsyncClient(timeout=45) as client:
+    async with create_inference_client() as client, realtime.create_client() as realtime_client:
         app.state.model_client = client
+        app.state.realtime_client = realtime_client
         try:
             yield
         finally:
             del app.state.model_client
+            del app.state.realtime_client
 
 
 app = FastAPI(lifespan=lifespan)
@@ -124,7 +137,7 @@ async def complete_task(messages, *, max_tokens=4096):
         client = getattr(app.state, "model_client", None)
         headers = {"Authorization": "Bearer " + API_KEY}
         if client is None:
-            async with httpx.AsyncClient(timeout=45) as client:
+            async with create_inference_client() as client:
                 response = await client.post(UPSTREAM, json=payload, headers=headers)
         else:
             response = await client.post(UPSTREAM, json=payload, headers=headers)
@@ -204,6 +217,11 @@ async def task_sources():
     return json.loads(SOURCE_PATH.read_text(encoding="utf-8"))
 
 
+@app.get("/travel/sources")
+async def travel_sources():
+    return travel_source_catalogue(task_service.sources)
+
+
 @app.get("/realtime/health")
 async def realtime_health():
     return JSONResponse(realtime.health(), headers={"Cache-Control": "no-store"})
@@ -214,9 +232,9 @@ async def realtime_session(request: Request):
     offer = await realtime.read_offer(request)
     if not rate_ok("realtime:" + trusted_peer(request), realtime_session=True):
         raise HTTPException(429, "本小时实时连接次数已达上限，请稍后再试或使用基础描述与阅读。")
-    client = getattr(app.state, "model_client", None)
+    client = getattr(app.state, "realtime_client", None)
     if client is None:
-        async with httpx.AsyncClient() as client:
+        async with realtime.create_client() as client:
             answer = await realtime.negotiate(offer, client, request)
     else:
         answer = await realtime.negotiate(offer, client, request)
@@ -427,33 +445,46 @@ async def asr_health():
 
 
 def _asr_result(rsp):
-    """dashscope ASR 返回 → 文本；上游错误转 HTTPException。"""
+    """Only the compatible API transcript crosses the browser boundary."""
+    if rsp.status_code in (401, 403):
+        raise HTTPException(503, "语音识别未通过权限验证，请检查连接配置；可以先输入文字。")
+    if rsp.status_code == 429:
+        raise HTTPException(429, "语音识别服务暂时繁忙，请稍后再试或输入文字。")
     if rsp.status_code != 200:
         raise HTTPException(502, "语音识别服务暂时不可用，请重试或输入文字。")
     try:
-        text = rsp.output.choices[0].message.content[0]["text"]
+        text = rsp.json()["choices"][0]["message"]["content"]
         if not isinstance(text, str):
-            raise ValueError("text 非字符串")
-    except HTTPException:
-        raise
-    except Exception:
-        raise HTTPException(502, "ASR 返回格式异常")
+            raise ValueError()
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise HTTPException(502, "语音识别没有返回可用结果，请重录或输入文字。") from None
     if not text.strip():
         raise HTTPException(422, "没有听清有效语音，请重录或输入文字。")
     return {"text": text.strip()}
 
 
-def _recognize_audio(audio):
+async def _recognize_audio(audio):
+    # Official qwen3-asr-flash compatible API accepts inline audio. Avoid the
+    # SDK's local-file OSS upload and its implicit system-proxy discovery.
+    payload = {"model": ASR_MODEL, "messages": [{"role": "user", "content": [
+        {"type": "input_audio", "input_audio": {"data": audio}}]}], "stream": False,
+        "asr_options": {"language": "zh", "enable_itn": True}}
     started = time.monotonic()
     try:
-        rsp = MultiModalConversation.call(
-            api_key=API_KEY, model=ASR_MODEL,
-            messages=[{"role": "user", "content": [{"audio": audio}]}],
-            asr_options={"language": "zh", "enable_itn": True}, result_format="message",
-        )
-    except Exception:
-        logger.info("asr outcome=upstream_error elapsed_ms=%d", (time.monotonic() - started) * 1000)
-        raise HTTPException(502, "语音识别连接失败，请重试或输入文字。") from None
+        client = getattr(app.state, "model_client", None)
+        kwargs = {"json": payload, "headers": {"Authorization": "Bearer " + API_KEY},
+                  "timeout": httpx.Timeout(ASR_TIMEOUT, connect=5), "follow_redirects": False}
+        if client is None:
+            async with create_inference_client() as client:
+                rsp = await client.post(UPSTREAM, **kwargs)
+        else:
+            rsp = await client.post(UPSTREAM, **kwargs)
+    except httpx.TimeoutException:
+        logger.info("asr outcome=timeout elapsed_ms=%d", (time.monotonic() - started) * 1000)
+        raise HTTPException(504, "语音识别连接超时，请检查网络后重试或输入文字。") from None
+    except httpx.HTTPError:
+        logger.info("asr outcome=connection_error elapsed_ms=%d", (time.monotonic() - started) * 1000)
+        raise HTTPException(502, "语音识别连接失败，请检查网络后重试或输入文字。") from None
     logger.info("asr status=%s elapsed_ms=%d", rsp.status_code, (time.monotonic() - started) * 1000)
     return rsp
 
@@ -500,20 +531,16 @@ async def asr(request: Request):
             raise HTTPException(400, "音频体为空")
         if len(raw) > ASR_BODY_LIMIT:
             raise HTTPException(413, "音频过大")
-        if ctype.split(';')[0] in ('audio/wav', 'audio/x-wav', 'audio/wave'):
+        mime_type = ctype.partition(';')[0].strip()
+        if not re.fullmatch(r'audio/[a-z0-9.+-]+', mime_type):
+            raise HTTPException(400, "录音格式不正确，请重新录音。")
+        if mime_type in ('audio/wav', 'audio/x-wav', 'audio/wave'):
             _check_recorded_wav(raw)
-
-        def call_asr_file():
-            fd, path = tempfile.mkstemp(suffix=".wav")
-            try:
-                with os.fdopen(fd, "wb") as f:
-                    f.write(raw)
-                # audio 传本地文件路径（固定后缀临时文件，内容为音频数据，无用户可控目标）
-                return _recognize_audio(path)
-            finally:
-                os.unlink(path)
-
-        rsp = await run_in_threadpool(call_asr_file)
+            mime_type = 'audio/wav'
+        audio = f'data:{mime_type};base64,' + base64.b64encode(raw).decode('ascii')
+        if len(audio) > ASR_INLINE_LIMIT:
+            raise HTTPException(413, "这段录音过长，请缩短后重试。")
+        rsp = await _recognize_audio(audio)
         return _asr_result(rsp)
 
     # 兼容路径：JSON {audio: data:audio/wav;base64,...}
@@ -522,16 +549,22 @@ async def asr(request: Request):
     except Exception:
         raise HTTPException(400, "请求体不是合法 JSON")
     audio = payload.get("audio") if isinstance(payload, dict) else None
-    if not isinstance(audio, str) or not audio.startswith("data:audio/") or "base64" not in audio[:64]:
+    if not isinstance(audio, str):
         raise HTTPException(400, "audio 必须是 data:audio/*;base64,... 形式（或直接以 audio/* 内容类型发送音频字节）")
     if len(audio) > ASR_BODY_LIMIT:
         raise HTTPException(413, "音频过大")
-
-    def call_asr():
-        # 固定调用 dashscope.aliyuncs.com（SDK 内置），audio 为数据而非 URL，无用户可控目标
-        return _recognize_audio(audio)
-
-    rsp = await run_in_threadpool(call_asr)
+    match = re.fullmatch(r'data:(audio/[a-zA-Z0-9.+-]+);base64,(.*)', audio)
+    if not match:
+        raise HTTPException(400, "audio 必须是 data:audio/*;base64,... 形式（或直接以 audio/* 内容类型发送音频字节）")
+    try:
+        raw = base64.b64decode(match[2], validate=True)
+        if not raw:
+            raise ValueError()
+    except (ValueError, binascii.Error):
+        raise HTTPException(400, "录音数据无法读取，请重新录音。") from None
+    if match[1].lower() in ('audio/wav', 'audio/x-wav', 'audio/wave'):
+        _check_recorded_wav(raw)
+    rsp = await _recognize_audio(audio)
     return _asr_result(rsp)
 
 
