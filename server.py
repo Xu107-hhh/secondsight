@@ -284,7 +284,11 @@ def rate_ok(key: str, *, hosted_budget: bool = False, observe: bool = False, rea
     if realtime_session:
         # Limits session creation attempts only. Direct peer media duration is
         # not observable/enforceable by this SDP proxy or the frame budget.
-        limits.update({key: min(RATE_LIMIT_PER_HOUR, REALTIME_CLIENT_LIMIT_PER_HOUR),
+        # Without a verified proxy configuration, a hosted transport peer may
+        # represent every visitor. Share the existing site budget without trusting XFF.
+        peer_limit = (REALTIME_SITE_LIMIT_PER_HOUR if HOSTED_PREVIEW and not TRUSTED_PROXY_IPS
+                      else REALTIME_CLIENT_LIMIT_PER_HOUR)
+        limits.update({key: min(RATE_LIMIT_PER_HOUR, peer_limit),
                        "realtime:global": REALTIME_SITE_LIMIT_PER_HOUR})
     if observe:
         limits.update({"observe:" + key: OBSERVE_CLIENT_LIMIT_PER_HOUR, "observe:global": OBSERVE_SITE_LIMIT_PER_HOUR})
