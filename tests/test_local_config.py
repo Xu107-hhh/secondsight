@@ -30,6 +30,7 @@ class LocalConfigTests(unittest.TestCase):
                 self.assertEqual(env["DASHSCOPE_REGION"], region)
                 self.assertEqual(env["REALTIME_REGION"], region)
                 self.assertEqual(env["HOSTED_PREVIEW"], "0")
+                self.assertEqual(env["UPSTREAM_PROVIDER"], "dashscope")
 
     def test_rejects_workspace_or_compatible_host_mismatch_without_echoing_values(self):
         for bad in (config_text().replace("workspaceId,llm-example", "workspaceId,llm-wrong"),

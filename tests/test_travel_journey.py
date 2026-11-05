@@ -4,7 +4,7 @@ import json
 import unittest
 from datetime import datetime, timedelta
 
-from task_service import TaskError, TaskService
+from task_service import TaskError, TaskService, TaskTurnRequest
 
 
 NOW = datetime.fromisoformat("2026-11-05T08:00:00+08:00")
@@ -288,6 +288,48 @@ class TravelJourneyTests(unittest.IsolatedAsyncioTestCase):
         self.replies.append(dict(upserts=[leg()], remove_ids=[], missing=[], summary="30小时后"))
         response = await self.service.process_turn({"action": "travel_draft", "text": "大陆高铁24到30小时后发车，需要引导"})
         self.assertIsNone(response["travel_draft"]["upserts"][0]["departure_at"])
+
+    async def test_explicit_service_withdrawal_does_not_restore_old_dog_service(self):
+        first = await self.create(leg("air-1", "air", services=["guide_dog"]))
+        self.replies.append(dict(upserts=[dict(id="air-1", services=None)], remove_ids=[], missing=[], summary="撤回服务"))
+        response = await self.service.process_turn({"state": first["state"], "action": "travel_draft", "text": "这段所需服务不确定了，先撤回，其他条件不变。"})
+        self.assertIsNone(response["travel_draft"]["upserts"][0]["services"])
+        self.assertIn("所需服务", "".join(response["travel_draft"]["missing"]))
+
+    async def test_explicit_cancel_dog_keeps_requested_visual_assistance(self):
+        first = await self.create(leg(), leg("air-1", "air", services=["visual_assistance", "guide_dog"]))
+        self.replies.append(dict(upserts=[dict(id="air-1", services=["visual_assistance", "guide_dog"])], remove_ids=[], missing=[], summary="取消犬"))
+        response = await self.service.process_turn({"state": first["state"], "action": "travel_draft", "text": "第二段取消导盲犬服务，保留引导。"})
+        self.assertEqual(response["travel_draft"]["upserts"][0]["services"], ["visual_assistance"])
+
+    async def test_http_parsed_request_preserves_omitted_fields_and_applies_explicit_null(self):
+        first = await self.create(leg(), leg("air-1", "air", services=["guide_dog"], origin="上海虹桥", destination="北京首都"))
+        state = first["state"]
+        request = TaskTurnRequest.model_validate({"state": state, "travel_update": dict(
+            task_id=state["id"], base_revision=state["revision"], upserts=[dict(id="air-1", mode="air", operator="CA", marketing_carrier="CA")])})
+        changed = await self.service.process_turn(request)
+        air = changed["state"]["journey"]["legs"][1]
+        for key in ("services", "scope", "origin", "destination", "departure_at"):
+            self.assertEqual(air[key], state["journey"]["legs"][1][key])
+        self.assertEqual(air["operator"], "CA")
+        state = changed["state"]
+        request = TaskTurnRequest.model_validate({"state": state, "travel_update": dict(
+            task_id=state["id"], base_revision=state["revision"], upserts=[dict(id="air-1", departure_at=None)])})
+        withdrawn = await self.service.process_turn(request)
+        air = withdrawn["state"]["journey"]["legs"][1]
+        self.assertIsNone(air["departure_at"])
+        self.assertEqual(air["operator"], "CA")
+        self.assertEqual(air["services"], ["guide_dog"])
+
+    async def test_explicit_actual_carrier_correction_fills_null_model_extraction(self):
+        first = await self.create(leg(), leg("air-1", "air", services=["guide_dog"]))
+        self.replies.append(dict(upserts=[dict(id="air-1", mode="air", operator=None, marketing_carrier="CA1801")], remove_ids=[], missing=[], summary="改国航"))
+        response = await self.service.process_turn({"state": first["state"], "action": "travel_draft", "text":
+            "只把第二段航空的实际承运人改为国航，航班号改为CA1801，起飞时间和第一段铁路都不变。"})
+        entry = response["travel_draft"]["upserts"][0]
+        self.assertEqual(entry["operator"], "CA")
+        self.assertEqual(entry["marketing_carrier"], "CA")
+        self.assertNotIn("services", entry)
 
 
 if __name__ == "__main__":

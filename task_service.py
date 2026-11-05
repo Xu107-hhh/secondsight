@@ -729,7 +729,13 @@ class TaskService:
                     mode_pattern = r"高铁|火车|铁路|动车" if (entry.mode or old_leg.get("mode")) == "rail" else r"飞机|航班|起飞"
                     segments = [part for part in re.split(r"[；;\n]", text) if re.search(mode_pattern, part)]
                     segment = segments[0] if len(segments) == 1 and len(re.split(r"[；;\n]", text)) > 1 else ""
-                carrier = {"MU": r"MU|东航|中国东方航空", "FM": r"FM|上航|上海航空", "CA": r"CA|国航|中国国际航空"}.get(entry.operator)
+                carrier_patterns = {"MU": r"MU|东航|中国东方航空", "FM": r"FM|上航|上海航空", "CA": r"CA|国航|中国国际航空"}
+                explicit_carriers = [code for code, name in carrier_patterns.items() if re.search(
+                    rf"实际承运(?:方|人)?(?:改为|是|为|[：:])?\s*(?:{name})(?![A-Za-z])|"
+                    rf"(?:{name}).{{0,4}}(?:实际承运|执飞)", segment, re.I)]
+                if entry.operator is None and len(explicit_carriers) == 1:
+                    entry.operator = explicit_carriers[0]
+                carrier = carrier_patterns.get(entry.operator)
                 if (entry.operator in ("MU", "FM", "CA") and entry.operator != old_leg.get("operator")
                         and not re.search(rf"实际承运(?:方|人)?(?:改为|是|为|[：:])?\s*(?:{carrier})|"
                                           rf"(?:{carrier}).{{0,4}}(?:实际承运|执飞)|"
@@ -740,8 +746,8 @@ class TaskService:
                     if entry.scope == "mainland_domestic" and not re.search(r"国内|大陆|境内", text):
                         entry.scope = None
                 requested = []
-                no_dog = bool(re.search(r"(?:不|没有|无需|不用)(?:再|会|需要)?(?:携带|带|携)?(?:导盲犬|服务犬)", segment))
-                no_visual = bool(re.search(r"(?:不|无需|不用)(?:需要)?(?:进站)?(?:引导|协助|帮扶)", segment))
+                no_dog = bool(re.search(r"(?:不|没有|无需|不用|取消|撤回)(?:再|会|需要)?(?:携带|带|携)?(?:导盲犬|服务犬)", segment))
+                no_visual = bool(re.search(r"(?:不|无需|不用|取消|撤回)(?:需要)?(?:进站)?(?:引导|协助|帮扶)", segment))
                 visual = bool(re.search(r"引导|协助|帮扶|视障服务|视觉障碍服务", segment))
                 dog = bool(re.search(r"导盲犬|服务犬", segment))
                 if old_leg and (visual or dog) and "只要" not in segment and "仅需" not in segment:
@@ -751,7 +757,9 @@ class TaskService:
                         requested.remove(service)
                     elif mentioned and not negated and service not in requested:
                         requested.append(service)
-                if not old_leg or visual or dog:
+                if re.search(r"(?:所需|需要什么)服务.{0,8}(?:不确定|未知|待确认)|(?:撤回|清空)(?:所需)?服务", segment):
+                    entry.services = None
+                elif not old_leg or visual or dog:
                     entry.services = requested
                 else:
                     entry.model_fields_set.discard("services")
@@ -940,7 +948,7 @@ class TaskService:
     async def process_turn(self, payload: TaskTurnRequest | dict) -> dict:
         started = time.monotonic()
         try:
-            request = TaskTurnRequest.model_validate(payload) if not isinstance(payload, TaskTurnRequest) else TaskTurnRequest.model_validate(payload.model_dump())
+            request = TaskTurnRequest.model_validate(payload) if not isinstance(payload, TaskTurnRequest) else TaskTurnRequest.model_validate(payload.model_dump(exclude_unset=True))
         except (ValidationError, TypeError, ValueError):
             raise TaskError(422, "任务输入格式无效；文字最多6000字，最多4张有效图片。") from None
         image_ids = {i.id for i in request.images}
@@ -1147,6 +1155,18 @@ class TaskService:
             raise TaskError(502, "没有收到照片，无法核实模型的读图描述，请添加照片。")
         user_texts = [h["text"] for h in state["history"] if h["role"] == "user"] + [text]
         facts, fact_warnings = self._facts(result.facts, user_texts, image_ids)
+        if domain == "general":
+            # A model can recognize a registered aid while mislabelling the scene.
+            # Use validated observations, never names guessed from the free-form answer.
+            observed_models = {_model_id(str(item["value"])) for item in facts if item["key"] == "product_model"}
+            categories = {source["category"] for source in self.sources.values() if source["domain"] == "aid"
+                          and source["model"] and _model_id(source["model"]) in observed_models}
+            if len(observed_models) == 1 and len(categories) == 1:
+                domain, category, provider = "aid", categories.pop(), ""
+                switched = domain != old["domain"]
+                for metadata in changed_images:
+                    origins[metadata["digest"]] = "aid"
+                state["image_origins"] = [{"digest": digest, "domain": origin} for digest, origin in origins.items()]
         if domain == "aid":
             aid_texts = [h["text"] for h in state["history"] if h["role"] == "user" and h["domain"] == "aid"] + [text]
             active_models, withdrawal_cutoffs = set(), {}
@@ -1311,7 +1331,7 @@ class TaskService:
             # The first photo can identify a model after an empty source selection.
             # Recheck its registered configuration without replacing requested parameters
             # or broadening the model's original citation allowlist.
-            parameters = [part.strip() for part in re.split(r"[，。；\n]", answer)
+            parameters = [part.strip() for part in re.split(r"[，。；、\n]|但(?:是)?(?=[^，。；\n]*(?:OCR|TTS|朗读|语音))", answer, flags=re.I)
                           if re.search(r"Snow\s*12|型号|屏幕|英寸|机身|重量|续航", part, re.I)
                           and not re.search(r"朗读|听读|语音|\b(?:OCR|TTS)\b", part, re.I)]
             previous_evidence = state["evidence"]

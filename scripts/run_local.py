@@ -47,7 +47,7 @@ def parse_config_csv(text):
     if not match or len(set(hosts)) != 1 or match[1] != fields["workspaceId"]:
         raise ValueError("Config CSV endpoint, region and workspace do not match.")
     return dict(DASHSCOPE_API_KEY=fields["apiKey"], DASHSCOPE_WORKSPACE=match[1], DASHSCOPE_REGION=match[2],
-                REALTIME_WORKSPACE_ID=match[1], REALTIME_REGION=match[2], HOSTED_PREVIEW="0")
+                REALTIME_WORKSPACE_ID=match[1], REALTIME_REGION=match[2], HOSTED_PREVIEW="0", UPSTREAM_PROVIDER="dashscope")
 
 
 def main():
