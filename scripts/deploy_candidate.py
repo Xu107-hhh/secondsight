@@ -63,11 +63,17 @@ def main():
             "id": CANDIDATE, "visibility": "protected", "hardware": "platform/2v-cpu-8g-mem", "sdk_type": "docker"
         }.items()):
             raise SystemExit("Candidate settings differ from the approved protected/free Docker space")
+        head = subprocess.run(["git", "-C", str(runtime), "rev-parse", "--verify", "HEAD"],
+                              capture_output=True, text=True)
+        prior = subprocess.run(["git", "-C", str(runtime), "show", "HEAD:web/release.json"],
+                               capture_output=True, text=True)
         release = {"version": git(repo, "show", args.source + ":VERSION"), "source_commit": args.source,
-                   "previous_deployment_commit": git(runtime, "rev-parse", "HEAD"), "candidate": CANDIDATE}
+                   "previous_deployment_commit": head.stdout.strip() if head.returncode == 0 and prior.returncode == 0 else None,
+                   "candidate": CANDIDATE}
         if not args.apply:
             print(json.dumps({**release, "dry_run": True}))
             return
+        api("PATCH", "/settings", {"display_name": "看见 SecondSight"})
         # git archive exports only the allowlisted committed runtime, including new modules.
         with io.BytesIO(subprocess.check_output(["git", "-C", str(repo), "archive", "--format=zip", args.source, "--", *ALLOW])) as archive_file:
             with zipfile.ZipFile(archive_file) as archive:

@@ -1119,6 +1119,7 @@ class TaskService:
             "不要输出无来源的URL、来源名称或伪造引用。answer中的官方规则必须由evidence支持；缺乏依据时明确不确定。"
             "这些内控规则及JSON字段名不向用户解释，不写入answer、missing、next_steps或warnings。warnings仅写本题必要且answer未包含的用户提醒，通常为空；restrictions保持空数组。"
             "关键配置未知、使用限制必须写在answer相关结论旁。引用只选直接支持当前结论的1至2条，不拿一般产品介绍为图片里的升级细节背书；图片支持的内容说来自所给说明页。"
+            "包装的保质期、生产日期、有效期是具体批次信息，只读取当前照片清晰标注或明确归因于用户提供的信息。未显示或看不清就明确无法确认，不从品牌、产品类别、其他照片或一般资料推断日期、期限或食用安全性。"
             '输出格式：{"answer":"简短中文回答","domain":"aid|travel|general","goal":"当前目标",'
             '"facts":[{"key":"condition","value":"低视力","unit":"","origin":"user|image","quote":"原话","image_id":"","subject":"user|产品标识"}],'
             '"evidence":[{"source_id":"注册ID"}],'

@@ -284,8 +284,8 @@ body.has-task .intro-description { font-size: .79rem; }
   .dock-disclosure { display: none; }
   #voice-help { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
   .camera-home { min-height: 0; margin: 0; }
-  .camera-home .camera-stage { position: fixed; inset: 0; width: 100%; height: 100dvh; border-radius: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; padding-bottom: 132px; background: #25231f; }
-  .camera-home #camera-video, .camera-home #camera-still { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: cover; }
+  .camera-home .camera-stage { position: fixed; inset: 0; width: 100%; height: 100vh; height: var(--app-height, 100dvh); border-radius: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; padding-bottom: 132px; background: #25231f; }
+  .camera-home #camera-video, .camera-home #camera-still { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: contain; padding: var(--camera-pad-top, 128px) 0 var(--camera-pad-bottom, 150px); }
   .camera-home #camera-still { object-fit: contain; }
   .mobile-welcome { position: relative; text-align: center; color: #fff9ef; }
   .viewfinder-mark { width: 105px; height: 92px; margin: 0 auto 19px; color: #e7be86; }
@@ -381,6 +381,7 @@ body.has-task .intro-description { font-size: .79rem; }
     position: relative; inset: auto; height: auto;
     min-height: max(220px, calc(100dvh - 275px)); padding: 24px 4px;
   }
+  body.large-text .camera-home :is(#camera-video, #camera-still) { padding: 0; }
   body.large-text .interaction-dock #status { display: block; }
   body.large-text .camera-home { min-height: 130px !important; }
   body.large-text .scene-nav::before { border-radius: 18px; }
@@ -425,6 +426,7 @@ body.has-task .intro-description { font-size: .79rem; }
     body:not(.editor-open) .camera-home .camera-stage {
       position: relative; inset: auto; height: auto; min-height: 144px; padding: 16px 4px;
     }
+    body:not(.editor-open) .camera-home :is(#camera-video, #camera-still) { padding: 0; }
     body:not(.editor-open) .camera-home .camera-stage #open-camera { position: relative; inset: auto; }
   }
 }

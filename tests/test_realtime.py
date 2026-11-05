@@ -236,6 +236,41 @@ class RealtimeIntegrationTests(unittest.TestCase):
         self.assertEqual(statuses, [200] * 6 + [429])
         self.assertEqual(len(self.requests), 6)
 
+    def test_hosted_shared_peer_can_use_site_budget_without_trusting_forwarded_ips(self):
+        with patch.object(server, 'HOSTED_PREVIEW', True), patch.object(server, 'TRUSTED_PROXY_IPS', set()):
+            statuses = [self.post(headers={**HEADERS, 'X-Forwarded-For': f'192.0.2.{i}'}).status_code
+                        for i in range(1, 32)]
+        self.assertEqual(statuses, [200] * 30 + [429])
+        self.assertEqual(len(self.requests), 30)
+        self.assertEqual(set(server._hits), {'realtime:testclient', 'realtime:global'})
+        self.assertEqual(len(server._hits['realtime:global']), 30)
+
+    def test_hosted_global_budget_still_applies_across_transport_peers(self):
+        clients = [TestClient(server.app, client=(f'198.51.100.{i}', 1234)) for i in (1, 2)]
+        with patch.object(server, 'HOSTED_PREVIEW', True), patch.object(server, 'TRUSTED_PROXY_IPS', set()):
+            statuses = [clients[i % 2].post('/realtime/session', content=OFFER,
+                        headers={**HEADERS, 'X-Forwarded-For': f'192.0.2.{i + 1}'}).status_code
+                        for i in range(31)]
+        self.assertEqual(statuses, [200] * 30 + [429])
+        self.assertEqual(len(self.requests), 30)
+        self.assertEqual(set(server._hits), {'realtime:198.51.100.1', 'realtime:198.51.100.2', 'realtime:global'})
+
+    def test_hosted_verified_proxy_keeps_six_attempts_per_client(self):
+        with patch.object(server, 'HOSTED_PREVIEW', True), patch.object(server, 'TRUSTED_PROXY_IPS', {'testclient'}):
+            statuses = [self.post(headers={**HEADERS, 'X-Forwarded-For': '192.0.2.1'}).status_code
+                        for _ in range(7)]
+            other = self.post(headers={**HEADERS, 'X-Forwarded-For': '192.0.2.2'})
+        self.assertEqual(statuses, [200] * 6 + [429])
+        self.assertEqual(other.status_code, 200)
+
+    def test_hosted_shared_peer_still_obeys_general_rate_cap(self):
+        with patch.object(server, 'HOSTED_PREVIEW', True), patch.object(server, 'TRUSTED_PROXY_IPS', set()), patch.object(
+            server, 'RATE_LIMIT_PER_HOUR', 8
+        ):
+            statuses = [self.post().status_code for _ in range(9)]
+        self.assertEqual(statuses, [200] * 8 + [429])
+        self.assertEqual(len(self.requests), 8)
+
     def test_expired_session_budget_is_reclaimed(self):
         server._hits['realtime:testclient'] = [server.time.monotonic() - 3601] * 6
         server._hits['realtime:global'] = [server.time.monotonic() - 3601] * 30
