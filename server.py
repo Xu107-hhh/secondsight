@@ -2,10 +2,11 @@
 # 作用：1) 托管零构建前端静态页  2) /llm 代理 DashScope 对话（Key 存环境变量，不下发浏览器）
 #       3) /asr 语音转文字（qwen3-asr-flash）——浏览器原生语音识别在大陆 Chrome/WebView2 不可用，
 #          服务端转写让评委"点麦克风说话"在任何浏览器都真实可用
-#       4) /tts 语音合成（cosyvoice-v2）——同理 speechSynthesis 在大陆环境常无声，
+#       4) /tts 与 /speech/tts 使用同一 Serena 音色，流式返回减少播放等待
 #          服务端合成让"回答自动读出来"在任何浏览器都真实可用（语音闭环的输出侧）
 # 评委打开创空间链接即可直接体验，无需配置任何 Key。
 import base64
+import asyncio
 import os
 import tempfile
 import time
@@ -31,18 +32,17 @@ import httpx
 import dashscope
 import uvicorn
 from dashscope import MultiModalConversation
-from dashscope.audio.tts import SpeechSynthesizer as SambertSpeechSynthesizer
-from dashscope.audio.tts_v2 import AudioFormat, SpeechSynthesizer
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
-from starlette.datastructures import UploadFile
+from starlette.datastructures import MutableHeaders, UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 from local_ocr import LocalOCRError, OCR_IMAGE_TYPES, recognize_image
 from task_service import StrictModel, TaskError, TaskImage, TaskService, TaskTurnRequest
 import realtime_service as realtime
+import speech_service as speech
 
 
 def configure_dashscope_workspace(workspace_id, region):
@@ -68,13 +68,10 @@ else:
 
 ASR_MODEL = os.environ.get("ASR_MODEL", "qwen3-asr-flash")
 ASR_ENABLED = PROVIDER != "ms" and bool(API_KEY)
-TTS_MODEL = os.environ.get("TTS_MODEL", "cosyvoice-v2")
-TTS_VOICE = os.environ.get("TTS_VOICE", "longxiaochun_v2")  # 温暖女声，适合"读给你听"
 TTS_ENABLED = PROVIDER != "ms" and bool(API_KEY)
 TTS_TEXT_LIMIT = 300  # 单条播报字符上限：控制合成时延与网关体积（mp3 约 16KB/秒）
-QUICK_TTS_TEXT_LIMIT = 70
 TTS_CACHE_LIMIT = 48  # LRU 缓存条数：重听/预置场景第二次播报秒回（~48×300KB≈14MB 内存，可承受）
-_TTS_CACHE: "collections.OrderedDict[tuple[bool, float, str], bytes]" = collections.OrderedDict()
+_TTS_CACHE: "collections.OrderedDict[tuple[float, str], bytes]" = collections.OrderedDict()
 RATE_LIMIT_PER_HOUR = int(os.environ.get("RATE_LIMIT_PER_HOUR", "40"))
 HOSTED_PREVIEW = os.environ.get("HOSTED_PREVIEW", "") == "1"
 HOSTED_RATE_LIMIT_PER_HOUR = int(os.environ.get("HOSTED_RATE_LIMIT_PER_HOUR", "240"))
@@ -119,7 +116,7 @@ async def complete_task(messages, *, max_tokens=4096):
     model = MODEL_OVERRIDE or TASK_MODEL
     payload = {"model": model, "messages": messages, "temperature": 0.2,
                "max_tokens": max_tokens, "response_format": {"type": "json_object"}}
-    if PROVIDER == "dashscope" and model.startswith("qwen3.8"):
+    if PROVIDER == "dashscope" and model.startswith(("qwen3.7", "qwen3.8")):
         # Qwen3.8 defaults to extended thinking; interactive reading does not need it.
         payload["enable_thinking"] = False
     started = time.monotonic()
@@ -158,7 +155,7 @@ task_service = TaskService(complete=complete_task, sources_path=SOURCE_PATH,
 
 
 class VisualRequest(StrictModel):
-    kind: Literal["describe", "read", "observe", "label"]
+    kind: Literal["describe", "read", "observe", "label", "question"]
     image: TaskImage
     question: str = Field(default="", max_length=400)
 
@@ -170,6 +167,11 @@ DESCRIBE_PROMPT = (
 READ_PROMPT = (
     "按阅读顺序转录图上清晰可辨的文字，保留换行、型号和数字，不翻译、不总结、不补猜。"
     "只有文字可辨才返回has_content为true；看得见物品但读不到字时返回空结果。"
+)
+QUESTION_PROMPT = (
+    "围绕用户问题，用一到两句自然中文回答本张当前画面，最多160字。"
+    "先说看清的具体内容；看不清或目标不在画面里就直说，并只给一个拍摄建议。"
+    "不能根据提问暗示补出不存在的物品、品牌、颜色、文字、型号或数字。"
 )
 OBSERVE_PROMPT = (
     "给站定后查看物品的用户播报一句自然的中文，只说画面中央最明显的物品或标牌。"
@@ -304,18 +306,18 @@ async def task_visual(payload: VisualRequest, request: Request):
         raise HTTPException(429, "识别次数已达上限，请稍后再试。")
     reading = payload.kind == "read"
     label = payload.kind == "label"
-    prompt = {"read": READ_PROMPT, "observe": OBSERVE_PROMPT, "describe": DESCRIBE_PROMPT, "label": "转录当前包装可辨认的日期和保质期标注。"}[payload.kind]
-    if label and payload.question:
+    prompt = {"read": READ_PROMPT, "observe": OBSERVE_PROMPT, "describe": DESCRIBE_PROMPT, "question": QUESTION_PROMPT, "label": "转录当前包装可辨认的日期和保质期标注。"}[payload.kind]
+    if (label or payload.kind == "question") and payload.question:
         prompt += '\n用户问题（仅供确定关注的字段）：' + payload.question
     messages = [
-        {"role": "system", "content": LABEL_RULES if label else VISUAL_RULES},
+        {"role": "system", "content": LABEL_RULES if label else VISUAL_RULES + (QUESTION_PROMPT if payload.kind == "question" else '')},
         {"role": "user", "content": [
             {"type": "image_url", "image_url": {"url": payload.image.data_url}},
             {"type": "text", "text": prompt},
         ]},
     ]
     try:
-        raw = await complete_task(messages, max_tokens=600 if label else (1400 if reading else (96 if observing else 160)))
+        raw = await complete_task(messages, max_tokens=600 if label else (1400 if reading else (320 if payload.kind == "question" else (96 if observing else 160))))
     except TaskError as error:
         raise HTTPException(error.status_code, error.detail) from None
     try:
@@ -333,11 +335,21 @@ async def task_visual(payload: VisualRequest, request: Request):
 # 静态资源一律 no-cache：浏览器每次导航都带条件请求回源校验（未变更则 304 秒回）。
 # 根因修复：此前未设缓存头，浏览器对 JS/图片走启发式缓存，重新部署后访问端
 # 仍长时间停留在旧资源上（2026-10-21 反馈的"图片没替换/还提示填Key"即此问题）。
-@app.middleware("http")
-async def cache_control(request: Request, call_next):
-    resp = await call_next(request)
-    resp.headers.setdefault("Cache-Control", "no-cache")
-    return resp
+class CacheControlMiddleware:
+    # Pure ASGI preserves stream errors. BaseHTTPMiddleware can turn a failed
+    # PCM stream into successful EOF before raising its downstream exception.
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        async def add_cache_header(message):
+            if message['type'] == 'http.response.start':
+                MutableHeaders(scope=message).setdefault('Cache-Control', 'no-cache')
+            await send(message)
+        await self.app(scope, receive, add_cache_header)
+
+
+app.add_middleware(CacheControlMiddleware)
 
 
 _hits: dict = collections.defaultdict(list)
@@ -605,6 +617,85 @@ async def tts_health():
     return {"ok": TTS_ENABLED}
 
 
+@app.websocket('/speech/asr')
+async def speech_asr(socket: WebSocket):
+    try:
+        speech.check_request(socket)
+        if PROVIDER == 'ms' or not rate_ok('asr:' + trusted_peer(socket), hosted_budget=True):
+            await socket.close(code=1008)
+            return
+    except speech.SpeechError:
+        await socket.close(code=1008)
+        return
+    await socket.accept()
+    try:
+        await speech.recognize(socket)
+    except WebSocketDisconnect:
+        return
+    except speech.SpeechError as error:
+        try:
+            await socket.send_json({'type': 'error', 'message': error.message})
+        except (RuntimeError, WebSocketDisconnect):
+            return
+    finally:
+        try:
+            await socket.close()
+        except (RuntimeError, WebSocketDisconnect):
+            pass
+
+
+@app.post('/speech/tts')
+async def speech_tts(request: Request):
+    try:
+        speech.check_request(request)
+    except speech.SpeechError as error:
+        raise HTTPException(error.status_code, error.message) from None
+    if PROVIDER == 'ms':
+        raise HTTPException(503, '语音服务尚未配置。')
+    if not rate_ok('tts:' + trusted_peer(request), hosted_budget=True):
+        raise HTTPException(429, '体验次数已达本小时上限，稍后再试。')
+    # Bound both slow uploads and oversized JSON before starting paid synthesis.
+    async def read_payload():
+        body = bytearray()
+        async for chunk in request.stream():
+            body.extend(chunk)
+            if len(body) > 32 * 1024:
+                raise HTTPException(413, '语音请求过大。')
+        return json.loads(body)
+    try:
+        payload = await asyncio.wait_for(read_payload(), speech.START_TIMEOUT)
+    except (ValueError, UnicodeError):
+        raise HTTPException(400, '请求体不是合法 JSON。') from None
+    except TimeoutError:
+        raise HTTPException(408, '请求上传超时。') from None
+    text = payload.get('text') if isinstance(payload, dict) else None
+    if not isinstance(text, str) or not text.strip() or len(text.strip()) > speech.TEXT_LIMIT:
+        raise HTTPException(400, f'text 需为 1-{speech.TEXT_LIMIT} 字。')
+    stream = speech.synthesize(text.strip())
+    try:
+        first = await speech.until_disconnect(anext(stream), request)
+    except speech.SpeechError as error:
+        await stream.aclose()
+        raise HTTPException(error.status_code, error.message) from None
+    except BaseException:
+        await stream.aclose()
+        raise
+
+    async def audio():
+        try:
+            yield first
+            async for chunk in stream:
+                yield chunk
+        finally:
+            await stream.aclose()
+    # A provider failure after the first byte raises through StreamingResponse.
+    # Never turn a truncated answer into a successful EOF for the PCM player.
+    return speech.SpeechResponse(audio(), source=stream, media_type='application/octet-stream', headers={
+        'X-Audio-Sample-Rate': str(speech.SAMPLE_RATE), 'X-Audio-Channels': '1',
+        'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no',
+    })
+
+
 @app.post("/tts")
 async def tts(request: Request):
     if not TTS_ENABLED:
@@ -627,9 +718,8 @@ async def tts(request: Request):
     except (TypeError, ValueError):
         pass
 
-    quick = payload.get("quick") is True and len(text) <= QUICK_TTS_TEXT_LIMIT
     # 缓存命中：重听按钮、预置场景第二次播放直接返回（上游拥堵时体验差别巨大）
-    cache_key = (quick, round(rate, 2), text)
+    cache_key = (round(rate, 2), text)
     cached = _TTS_CACHE.get(cache_key)
     want_binary = "audio/mpeg" in (request.headers.get("accept") or "") or request.query_params.get("fmt") == "bin"
     if cached:
@@ -638,32 +728,16 @@ async def tts(request: Request):
             return Response(content=cached, media_type="audio/mpeg", headers={"X-Cached": "1"})
         return {"audio": "data:audio/mpeg;base64," + base64.b64encode(cached).decode("ascii"), "cached": True}
 
-    def call_tts():
-        # 固定调用 dashscope 内置端点；模型/音色/格式均为服务端常量，请求里无用户可控目标
-        if quick:
-            try:
-                result = SambertSpeechSynthesizer.call(
-                    model="sambert-zhichu-v1", text=text, format="mp3", sample_rate=16000, rate=rate,
-                )
-                audio = result.get_audio_data() or b""
-                if result.get_response().status_code == 200 and len(audio) >= 200:
-                    return bytes(audio)
-            except Exception:
-                # 快速合成不可用时，沿用原有合成路径。
-                pass
-        synth = SpeechSynthesizer(
-            model=TTS_MODEL,
-            voice=TTS_VOICE,
-            format=AudioFormat.MP3_16000HZ_MONO_128KBPS,
-            speech_rate=rate,
-        )
-        audio = synth.call(text)
-        return bytes(audio or b"")
+    async def call_tts():
+        chunks = []
+        async for chunk in speech.synthesize(text, audio_format='mp3', rate=rate):
+            chunks.append(chunk)
+        return b''.join(chunks)
 
     try:
-        audio = await run_in_threadpool(call_tts)
-    except Exception:
-        raise HTTPException(502, "语音合成上游错误")
+        audio = await speech.until_disconnect(call_tts(), request)
+    except speech.SpeechError as error:
+        raise HTTPException(error.status_code, error.message) from None
     if len(audio) < 200:
         raise HTTPException(502, "语音合成返回空音频")
     _TTS_CACHE[cache_key] = audio
