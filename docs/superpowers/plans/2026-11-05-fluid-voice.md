@@ -32,10 +32,12 @@ Browser module: `SecondSightSpeech.createSpeech()` exposes `startRecording({sign
 - [x] Fix native realtime voice to Serena, measure each turn separately, and evaluate VAD/cancellation latency without weakening evidence gates. Integrate streamed ASR/TTS; ordinary cloud answers must use the same voice as quick answers and replay. Keep offline OCR voice explicitly separate.
 - [x] Compare 3.7/3.8 on the same small set of clear objects, readable text, missing/ambiguous dates, aid material and rule tasks with matching settings. Record first attempts, latency and available usage. Switch the ordinary default only if the acceptance set supports it; do not claim it replaces Omni.
 - [x] Run relevant regressions, complete suites, runtime packaging check, and actual-cloud browser checks. Independently review spec coverage and correctness; fix blockers. Human phone/TalkBack acceptance stays pending until the user tests.
-- [ ] Commit a new local rc candidate, generate source ZIP/Git bundle/manifest, retain rc.7, and make the verified local candidate available on the existing USB test entry. No ModelScope deployment, GitHub push or published tag.
+- [x] Commit a new local rc candidate, generate source ZIP/Git bundle/manifest, retain rc.7, and make the verified local candidate available on the existing USB test entry. No ModelScope deployment, GitHub push or published tag.
 
 ## Evidence and acceptance
 
 Record user release/VAD end, ASR final, answer availability and actual audio playback start separately; do not count a filler phrase or network response as a spoken answer. Keep first failures and retests distinct. No automatic camera/audio material archival beyond explicitly prepared test fixtures. The natural interaction and accuracy changes must be tested with: bottle -> keyboard -> empty table, missing date, blurry text, incidental "嗯", interruption followed by a new question, and delayed old results. Source-code structure checks are not physical-phone evidence.
 
 Implementation and evidence: see `docs/v3.3-fluid-voice.md`. Phone acceptance remains pending. A 600ms native VAD trial split a paused sentence; final 800ms was behaviorally verified. Keep the original observer failure and the separate behavioral assessment. No general latency reduction percentage is claimed.
+
+Delivery closure: the external `local-rc8-<source SHA>/release-manifest.json` records actual package hashes, restore-import check, and local-entry verification. No remote release is included.
