@@ -37,7 +37,7 @@
       <span><strong>看见 <span class="brand-english">SecondSight</span></strong><span class="brand-tagline">你说话，我看见，事情就办完</span></span>
     </a>
     <div class="header-tools" id="header-tools">
-      <button id="open-saved" type="button" class="quiet-button" aria-label="已保存的结果" aria-haspopup="dialog" aria-controls="saved-dialog">已保存</button>
+      <button id="desktop-open-saved" type="button" class="quiet-button desktop-chat-only" aria-haspopup="dialog" aria-controls="saved-dialog">保存的清单</button>
       <button id="desktop-new-task" type="button" class="quiet-button desktop-chat-only">新对话</button>
       <button id="open-settings" class="quiet-button icon-button" type="button" aria-haspopup="dialog" aria-label="阅读与语音设置"><svg aria-hidden="true"><use href="#i-settings"/></svg><span class="control-caption">设置</span></button>
       <button id="more" type="button" class="quiet-button icon-button mobile-only" aria-label="更多操作" aria-haspopup="dialog" aria-controls="more-dialog" aria-expanded="false"><svg aria-hidden="true"><use href="#i-more"/></svg><span class="control-caption">更多</span></button>
@@ -136,7 +136,7 @@
         <section id="desktop-chat" class="desktop-chat-only" aria-label="对话记录" aria-live="off"></section>
         <section id="journey-draft" class="journey-draft" aria-labelledby="journey-draft-title" tabindex="-1" hidden></section>
         <section id="journey-results" class="journey-results" aria-label="分段行程核对结果" hidden></section>
-        <div id="result-save-actions" class="journey-actions" hidden><button id="save-result" type="button" class="outline-button">保存这次结果</button><button id="export-result" type="button" class="outline-button">导出文本</button><p id="save-status" class="help-text" role="status" aria-live="polite"></p></div>
+        <details id="result-options" hidden><summary>结果选项</summary><div id="result-save-actions" class="journey-actions" hidden><button id="save-result" type="button" class="outline-button">保存这次结果</button><button id="export-result" type="button" class="outline-button">导出文本</button><p id="save-status" class="help-text" role="status" aria-live="polite"></p></div></details>
         <div id="desktop-query-actions" class="desktop-chat-only" role="group" aria-label="继续核对当前对话" hidden>
           <button id="desktop-query-evidence" type="button" class="quiet-button">核对依据</button>
           <button id="desktop-query-next" type="button" class="quiet-button">下一步怎么做</button>
@@ -147,6 +147,7 @@
           <p id="quick-result-text" class="quick-result-text"></p>
           <div class="quick-result-actions">
             <button id="quick-replay" type="button" class="outline-button" hidden>重听</button>
+            <button id="quick-expand" type="button" class="outline-button mobile-only" aria-haspopup="dialog" aria-controls="answer-dialog">全文</button>
             <button id="quick-follow-up" type="button" class="outline-button" hidden>问这张图</button>
             <button id="quick-retry" type="button" class="outline-button" hidden>重试</button>
             <button id="quick-previous" type="button" class="outline-button" hidden>上次回答</button>
@@ -179,6 +180,7 @@
             </div>
             <div class="realtime-actions">
               <button id="realtime-interrupt" type="button" class="outline-button">打断回答</button>
+              <button id="realtime-replay" type="button" class="outline-button">重听</button>
               <button id="realtime-play" type="button" class="outline-button" hidden>开启声音</button>
               <button id="realtime-handoff" type="button" class="outline-button" hidden>转去核对依据</button>
               <button id="realtime-end" type="button" class="outline-button">结束互动</button>
@@ -260,6 +262,11 @@
       <div id="saved-detail-body"></div>
     </section>
   </dialog>
+  <dialog id="answer-dialog" aria-labelledby="answer-dialog-title">
+    <div class="dialog-heading"><h2 id="answer-dialog-title">完整回答</h2><button id="answer-dialog-close" type="button" class="quiet-button">关闭</button></div>
+    <p id="answer-dialog-text" class="answer-text"></p>
+    <div class="dialog-actions"><button id="answer-dialog-replay" type="button" class="outline-button">重听</button><button id="answer-dialog-stop" type="button" class="outline-button">停止朗读</button></div>
+  </dialog>
   <dialog id="chat-image-dialog" aria-labelledby="chat-image-title">
     <div class="dialog-heading"><h2 id="chat-image-title">消息图片</h2><button id="chat-image-close" type="button" class="quiet-button">关闭</button></div>
     <img id="chat-image-full" alt="">
@@ -289,6 +296,7 @@
   <dialog id="more-dialog" aria-labelledby="more-title">
     <div class="dialog-heading"><h2 id="more-title">更多操作</h2><button id="close-more" type="button" class="quiet-button">关闭</button></div>
     <div class="more-options">
+      <button id="open-saved" type="button" class="outline-button" aria-haspopup="dialog" aria-controls="saved-dialog">保存的清单</button>
       <button id="more-observe" type="button" class="outline-button" aria-describedby="observe-help">自动观察 / 画面变化提醒</button>
       <button id="more-tap" type="button" class="outline-button">点按录音</button>
       <button id="more-upload" type="button" class="outline-button">从相册选图</button>

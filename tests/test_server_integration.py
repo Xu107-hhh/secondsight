@@ -2,6 +2,7 @@ import asyncio
 import unittest
 import io
 import wave
+import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -267,6 +268,41 @@ class TaskIntegrationTests(unittest.TestCase):
             bad = client.post('/task/visual', json=body)
         self.assertEqual(empty.json(), {'text': '', 'has_content': False})
         self.assertEqual(bad.status_code, 502)
+
+    def test_label_check_formats_only_current_visible_label_fields(self):
+        cases = [
+            ({'visible_text': None, 'shelf_life': None, 'production_date': None, 'expiry_date': None}, '没有读到', None),
+            ({'visible_text': '面包 配料 小麦粉', 'shelf_life': None, 'production_date': None, 'expiry_date': None}, '没有读到', None),
+            ({'visible_text': '保质期：12个月\n生产日期：2026-10-01', 'shelf_life': '保质期：12个月', 'production_date': '生产日期：2026-10-01', 'expiry_date': None}, '12个月', '2026-10-01'),
+            ({'visible_text': '生产日期：2026-10-01', 'shelf_life': None, 'production_date': '生产日期：2026-10-01', 'expiry_date': None}, '没有读到保质期', '2026-10-01'),
+            ({'visible_text': '保质期：?个月', 'shelf_life': '保质期：?个月', 'production_date': None, 'expiry_date': None}, '没有读到', None),
+            ({'visible_text': '保质期：12', 'shelf_life': '保质期：12', 'production_date': None, 'expiry_date': None}, '没有读到', None),
+            ({'visible_text': '生产日期：2026-10-', 'shelf_life': None, 'production_date': '生产日期：2026-10-', 'expiry_date': None}, '没有读到', None),
+            ({'visible_text': '生产日期：2026-02-31', 'shelf_life': None, 'production_date': '生产日期：2026-02-31', 'expiry_date': None}, '没有读到', None),
+            ({'visible_text': '保质期至2026年11月', 'shelf_life': '保质期至2026年11月', 'production_date': None, 'expiry_date': None}, '没有读到', None),
+            ({'visible_text': '保质期：见包装\n生产日期：2026年10月1日', 'shelf_life': '保质期：见包装\n生产日期：2026年10月1日', 'production_date': None, 'expiry_date': None}, '没有读到', None),
+            ({'visible_text': '生产日期：见包装\n有效期至2026-10-01', 'shelf_life': None, 'production_date': '生产日期：见包装\n有效期至2026-10-01', 'expiry_date': None}, '没有读到', None),
+        ]
+        with patch.object(server, 'API_KEY', 'test-only'):
+            for content, expected, date in cases:
+                with patch.object(server, 'complete_task', AsyncMock(return_value=json.dumps(content))):
+                    response = self.client.post('/task/visual', json={'kind': 'label', 'image': self.VISUAL_IMAGE, 'question': '面包保质期多久'})
+                self.assertEqual(response.status_code, 200)
+                answer = response.json()['text']
+                self.assertIn(expected, answer)
+                self.assertNotIn('可以吃', answer)
+                if date:
+                    self.assertIn(date, answer)
+                else:
+                    self.assertNotRegex(answer, r'\d')
+
+    def test_label_check_rejects_unquoted_or_inferred_date(self):
+        content = {'visible_text': '面包', 'shelf_life': '保质期12个月', 'production_date': None, 'expiry_date': None}
+        with patch.object(server, 'API_KEY', 'test-only'), patch.object(server, 'complete_task', AsyncMock(return_value=json.dumps(content))):
+            response = self.client.post('/task/visual', json={'kind': 'label', 'image': self.VISUAL_IMAGE})
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('12', response.json()['text'])
+        self.assertIn('没有读到', response.json()['text'])
 
     def test_observation_reserves_both_observation_and_shared_hosted_budgets(self):
         reply = httpx.Response(200, json={'choices': [{'message': {'content': '{"has_content":true,"text":"桌面有一个纸盒。"}'}}]})

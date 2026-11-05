@@ -50,16 +50,16 @@ async (page) => {
   const rail=changed.journey_view.legs[0],air=changed.journey_view.legs[1];
   if(rail.departure_at!==first.journey_view.legs[0].departure_at || !air.result.answer.includes('48小时') || !air.result.answer.includes('已过'))throw new Error('Partial update/window mismatch');
   if(air.result.evidence.some(e=>e.source_id.startsWith('air-ceair')))throw new Error('Stale carrier evidence');
-  await byId('journey-draft').waitFor({state:'hidden'});await byId('save-result').click();
-  await ready();await byId('open-saved').click();await byId('saved-list').getByText('查看结果',{exact:true}).last().click();
+  await byId('journey-draft').waitFor({state:'hidden'});await byId('result-options').locator('summary').click();await byId('save-result').click();
+  await ready();await byId('more').click();await byId('open-saved').click();await byId('saved-list').getByText('查看结果',{exact:true}).last().click();
   if(!(await byId('saved-detail-body').innerText()).includes('48小时'))throw new Error('Saved result missing after reload');
-  await page.screenshot({path:'output/playwright/v33-hosted-saved-mobile.png'});
+  await page.screenshot({path:'output/playwright/rc6-hosted-saved-mobile.png'});
   await byId('close-saved').click();await byId('scene-travel').click();
   if(await byId('type-question').isVisible())await byId('type-question').click();
   await byId('question').fill('我要搭乘中国大陆国内航班，国航实际承运，航班号CA1801，30小时后起飞，我需要带导盲犬。');
   const natural=await request('natural-draft-real-model',()=>byId('send').click());
   if(!natural.travel_draft || natural.state.journey.legs.length)throw new Error('Draft changed confirmed itinerary');
   await byId('journey-confirm').waitFor();
-  await page.screenshot({path:'output/playwright/v33-hosted-draft-mobile.png'});
+  await page.screenshot({path:'output/playwright/rc6-hosted-draft-mobile.png'});
   return {release,records,savedAfterReload:true,scope:'Hosted HTTPS UI, real model and manual synthetic itinerary; not actual Android, microphone, TalkBack or reservation.'};
 }

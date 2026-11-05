@@ -174,6 +174,7 @@ test('saved recheck starts a new task and reconfirms conditions without replayin
 
 test('a browser storage failure is visible while the current result keeps its export action', async () => {
   const ui = page({ storage: { getItem(key) { if (key === TaskClient.PREFERENCES_KEY) return '{"autoSpeak":false}'; throw new Error('denied'); }, setItem() { throw new Error('quota'); } } });
+  ui.get('scene-aid').click();
   ui.get('question').value = '核对这款辅具'; ui.get('task-form').dispatch('submit'); await tick();
   ui.get('save-result').click();
   assert.match(ui.get('save-status').textContent, /无法保存/);
@@ -301,21 +302,105 @@ test('ordinary object, color and general reading questions stay in realtime', as
   }
 });
 
-test('package shelf-life questions leave realtime before an invented date can be spoken', async () => {
+test('package shelf-life is verified in place without exiting realtime or opening a draft', async () => {
   for (const question of ['看一下这个产品的保质期', '这个什么时候生产的？', '看看有效期到哪天', '这瓶过期了吗？', '还能喝吗？']) {
-    const ui = page({ mobile: true });
+    const checks = [];
+    const ui = page({ mobile: true, api: { visual: async (kind, image, options) => { checks.push({ kind, image, options }); return { text: '没有读到保质期，请翻到包装背面。', has_content: true }; } } });
     ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
     ui.get('camera-video').videoWidth = 1280; ui.get('camera-video').videoHeight = 720;
     const rt = ui.realtimeOptions(); rt.onSpeechStart({ itemId: 'expiry' }); rt.onSpeechEnd({ itemId: 'expiry' });
-    rt.onTranscript('user', question, true, { itemId: 'expiry' });
-    assert.equal(ui.realtime.active, false, question);
-    assert.equal(ui.turns.length, 0, 'a frame must be reviewed before submitting');
-    assert.ok(ui.get('question').value.includes(question));
-    assert.match(ui.get('question').value, /包装|标注/);
-    assert.match(ui.get('question').value, /未显示|看不清/);
-    assert.doesNotMatch(ui.get('question').value, /官方依据/);
-    assert.equal(ui.get('photos').children.length, 1);
+    assert.equal(rt.onTranscript('user', question, true, { itemId: 'expiry' }), false);
+    await tick();
+    assert.equal(ui.realtime.active, true, question);
+    assert.equal(ui.turns.length, 0);
+    assert.equal(ui.get('question').value, '');
+    assert.equal(ui.get('photos').children.length, 0);
+    assert.equal(checks[0].kind, 'label'); assert.equal(checks[0].options.question, question);
+    assert.match(ui.get('realtime-answer').textContent, /没有读到保质期/);
+    ui.hide();
   }
+});
+test('a new realtime question invalidates an unfinished label check and next-frame follow-up stays inline', async () => {
+  const old = deferred(); const calls = [];
+  const ui = page({ mobile: true, api: { visual: (kind, image, options) => { calls.push(options); return calls.length === 1 ? old.promise : Promise.resolve({ text: '保质期12个月。', has_content: true }); } } });
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  ui.get('camera-video').videoWidth = 1280; ui.get('camera-video').videoHeight = 720;
+  const rt = ui.realtimeOptions(); rt.onSpeechStart({ itemId: 'a' });
+  rt.onTranscript('user', '面包保质期多久', true, { itemId: 'a' });
+  rt.onSpeechStart({ itemId: 'b' });
+  assert.equal(calls[0].signal.aborted, true);
+  rt.onTranscript('user', '现在能看清了吗', true, { itemId: 'b' }); await tick();
+  assert.equal(calls.length, 2); assert.equal(ui.realtime.active, true);
+  old.resolve({ text: '旧日期', has_content: true }); await tick();
+  assert.equal(ui.get('realtime-answer').textContent, '保质期12个月。'); ui.hide();
+});
+test('speaking an inline verified label keeps realtime connected and interruption stops local audio', async () => {
+  const ui = page({ mobile: true, autoSpeak: true, api: { visual: async () => ({ text: '保质期12个月。', has_content: true }) } });
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  ui.get('camera-video').videoWidth = 1280; ui.get('camera-video').videoHeight = 720;
+  const rt = ui.realtimeOptions(); rt.onSpeechStart({ itemId: 'expiry' });
+  rt.onTranscript('user', '保质期多久', true, { itemId: 'expiry' }); await tick();
+  assert.equal(ui.realtime.active, true); assert.equal(ui.audios.length, 1);
+  rt.onSpeechStart({ itemId: 'next' });
+  assert.ok(ui.audios[0].pauseCalls > 0); assert.equal(ui.realtime.active, true); ui.hide();
+});
+test('a topic change beginning with now or then does not repeat the previous label check', async () => {
+  const checks=[];const ui=page({mobile:true,api:{visual:async (...args)=>{checks.push(args);return {text:'没有读到日期。',has_content:true};}}});
+  ui.get('realtime-toggle').click();ui.get('realtime-confirm').click();await tick();
+  ui.get('camera-video').videoWidth=1280;ui.get('camera-video').videoHeight=720;
+  const rt=ui.realtimeOptions();rt.onSpeechStart({itemId:'a'});rt.onTranscript('user','保质期多久',true,{itemId:'a'});await tick();
+  rt.onSpeechStart({itemId:'b'});assert.notEqual(rt.onTranscript('user','那这个杯子是什么颜色',true,{itemId:'b'}),false);
+  assert.equal(checks.length,1);assert.equal(ui.realtime.active,true);ui.hide();
+});
+test('ending realtime also stops replay of an ordinary realtime answer', async () => {
+  const ui = page({ mobile: true });
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  ui.realtimeOptions().onTranscript('assistant', '这是红色杯子。', true);
+  ui.get('realtime-replay').click(); await tick();
+  assert.equal(ui.audios.length, 1);
+  ui.get('realtime-toggle').click();
+  assert.ok(ui.audios[0].pauseCalls > 0); assert.equal(ui.realtime.active, false);
+});
+test('quick result does not inherit a failed task retry panel', async () => {
+  const ui = page({ mobile: true, api: { turn: async () => { throw new Error('旧任务失败'); }, health: async () => ({ok:true,local_ocr:false}), visual: async () => ({text:'新图文字',has_content:true}) } });
+  await uploadPhotos(ui); ui.get('question').value='看看';ui.get('task-form').dispatch('submit');await tick();
+  assert.equal(ui.get('error-panel').hidden, false);
+  ui.get('quick-read').click();await tick();
+  assert.equal(ui.get('quick-result').hidden, false);assert.equal(ui.get('error-panel').hidden, true);
+});
+test('mobile look attachment preview opens a visible image dialog and preserves the editor', async () => {
+  const ui=page({mobile:true});await uploadPhotos(ui);
+  ui.get('type-question').click();ui.get('question').value='想问这张图';ui.get('attachment-summary').click();
+  assert.equal(ui.get('chat-image-dialog').open, true);
+  assert.equal(ui.get('question').value,'想问这张图');
+  assert.notEqual(ui.active(),ui.get('materials-summary'));
+});
+
+test('mobile switching task, quick result and new image exposes one current result only', async () => {
+  const ui = page({ mobile: true, api: { health: async () => ({ ok: true, local_ocr: false }), visual: async () => ({ text: '当前图片文字', has_content: true }) } });
+  await uploadPhotos(ui);
+  ui.get('question').value = '这是什么'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.get('answer').hidden, false);
+  assert.equal(ui.get('task-panel').hidden, true); assert.equal(ui.get('result-save-actions').hidden, true);
+  ui.get('quick-read').click(); await tick();
+  assert.equal(ui.get('quick-result').hidden, false); assert.equal(ui.get('answer').hidden, true);
+  await uploadPhotos(ui);
+  assert.equal(ui.get('photos').children.length, 1);
+  assert.equal(ui.get('quick-result').hidden, true); assert.equal(ui.get('answer').hidden, true);
+  ui.get('question').value = '新图是什么'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns.at(-1).state, null); assert.equal(ui.turns.at(-1).images.length, 1);
+  assert.equal(ui.turns.at(-1).images[0].id, 'photo-2');
+});
+test('new look upload discards a queued old realtime image and its untouched generated draft', async () => {
+  const ui=page({mobile:true});await uploadPhotos(ui,4);
+  ui.get('realtime-toggle').click();ui.get('realtime-confirm').click();await tick();
+  ui.get('camera-video').videoWidth=1280;ui.get('camera-video').videoHeight=720;
+  const rt=ui.realtimeOptions();rt.onSpeechStart({itemId:'a'});rt.onTranscript('user','这款套餐包含朗读吗',true,{itemId:'a'});
+  assert.equal(ui.get('pending-realtime-note').hidden,false);
+  await uploadPhotos(ui);
+  assert.equal(ui.get('photos').children.length,1);assert.equal(ui.get('question').value,'');
+  ui.get('question').value='新图是什么';ui.get('task-form').dispatch('submit');await tick();
+  assert.equal(ui.turns.at(-1).images.length,1);assert.equal(ui.turns.at(-1).state,null);
 });
 test('automatic handoff narrates only a safe transition when automatic reading is enabled', async () => {
   const spoken = [];
@@ -381,7 +466,7 @@ test('inline microphone transcribes into the editor and waits for explicit send'
 });
 
 test('attachments are available on demand without losing the inline draft', async () => {
-  const ui = page({ mobile: true }); await uploadPhotos(ui);
+  const ui = page({ mobile: true }); ui.get('scene-aid').click(); await uploadPhotos(ui);
   ui.get('question').value = '这台的型号是什么？'; ui.get('type-question').click();
   assert.equal(ui.get('materials-panel').open, false);
   assert.equal(ui.get('attachment-summary').hidden, false);
@@ -1083,7 +1168,7 @@ test('second camera frame becomes the current question focus and marks the previ
   }
   assert.equal(ui.turns[0].focus_image_id, 'photo-1');
   assert.equal(ui.turns[1].focus_image_id, 'photo-2');
-  assert.equal(ui.get('history-panel').hidden, false);
+  assert.equal(ui.get('history-panel').hidden, true, 'mobile look history stays out of the current viewfinder');
 });
 
 test('switching specialties confirms before resetting material and closes the camera for travel', async () => {

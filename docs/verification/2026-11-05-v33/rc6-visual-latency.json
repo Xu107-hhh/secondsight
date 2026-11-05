@@ -1,0 +1,19 @@
+{
+  "scope": "Two synthetic clear-label samples, actual local server/cloud; browser playback callback, not acoustic or phone timing",
+  "cases": [
+    {
+      "kind": "describe",
+      "http": 200,
+      "text": "画面为浅黄色背景，上面印有黑色文字。最显眼的是左上方的“面包”二字，其下方依次排列着关于保质期和生产日期的说明。",
+      "response_ms": 3203,
+      "playback_start_ms": 3779
+    },
+    {
+      "kind": "read",
+      "http": 200,
+      "text": "面包\n保质期：12个月\n生产日期：2026年10月1日",
+      "response_ms": 1259,
+      "playback_start_ms": 1444
+    }
+  ]
+}

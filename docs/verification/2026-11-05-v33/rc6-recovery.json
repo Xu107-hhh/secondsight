@@ -1,0 +1,17 @@
+{
+  "firstFailure": {
+    "error": {
+      "x": 14,
+      "y": 597.59375,
+      "width": 362,
+      "height": 131.28125
+    },
+    "retryUncovered": true
+  },
+  "largeText": {
+    "scale": 2,
+    "horizontalOverflow": false,
+    "controlsUncovered": true,
+    "focusReturns": true
+  }
+}

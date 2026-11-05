@@ -3,6 +3,10 @@
 async (page) => {
   const entry = page.url(), calls = [], errors = [], checks = [];
   const byId = id => page.locator(`#${id}`);
+  const openSaved = async () => {
+    if (await byId('more').isVisible()) { await byId('more').click(); await byId('open-saved').click(); }
+    else await byId('desktop-open-saved').click();
+  };
   const check = (ok, message) => { if (!ok) throw new Error(message); };
   let nextTask = 0, lateResolve; const draftFailures = new Set();
   page.on('pageerror', error => errors.push(error.message));
@@ -64,10 +68,10 @@ async (page) => {
     await byId('retry').click(); await byId('journey-confirm').waitFor();
     check(calls.at(-1).text === '草稿失败重试测试', 'retry lost original draft text');
     await byId('journey-draft').getByText('取消本次修改', { exact: true }).click();
-    await byId('save-result').click();
+    await byId('result-options').locator('summary').click(); await byId('save-result').click();
     const stored = await page.evaluate(() => localStorage.getItem('secondsight_saved_results_v1'));
     check(!/MUST-NOT-BE-SAVED|private chat|signature|data:image|data:audio|history/.test(stored), 'saved projection leaked private state');
-    await page.reload(); await fontScale(); await byId('open-saved').click(); await byId('saved-list').getByText('查看结果', { exact: true }).click();
+    await page.reload(); await fontScale(); await openSaved(); await byId('saved-list').getByText('查看结果', { exact: true }).click();
     check((await byId('saved-detail-body').innerText()).includes('2026-11-05'), 'saved result must retain verification date');
     const downloadEvent = page.waitForEvent('download'); await byId('saved-export').click();
     check((await downloadEvent).suggestedFilename().endsWith('.txt'), 'text export missing');
@@ -76,7 +80,7 @@ async (page) => {
     check(await byId('journey-2-mode').inputValue() === 'air', 'recheck lost confirmed second leg');
     check(await byId('answer').isHidden(), 'recheck must wait for new confirmation');
     await byId('journey-draft').getByText('取消本次修改', { exact: true }).click();
-    await byId('open-saved').click(); await byId('saved-list').getByText('删除这份', { exact: true }).click();
+    await openSaved(); await byId('saved-list').getByText('删除这份', { exact: true }).click();
     check(await page.evaluate(() => JSON.parse(localStorage.getItem('secondsight_saved_results_v1')).length === 0), 'single delete not persisted');
     await byId('close-saved').click();
     checks.push({ width, height, fontScale: large ? 2 : 1, noHorizontalOverflow: true, controlsUncovered: true, twoLegs: true, draft503Retry: true, saveRefreshExportRecheckDelete: true });

@@ -1,0 +1,454 @@
+{
+  "scope": "Synthetic media with actual cloud/WebRTC, not physical phone acoustics",
+  "rounds": [
+    {
+      "i": 0,
+      "answer": "这面没有读到清楚的日期和保质期标注，请把包装背面或日期位置对准镜头。",
+      "active": true,
+      "draft": "",
+      "photos": 0,
+      "elapsed_ms": 10661.5,
+      "audio": [
+        {
+          "type": "playing",
+          "kind": "local-speech",
+          "at": 64779.400000002235
+        }
+      ],
+      "events": [
+        {
+          "type": "input_audio_buffer.speech_started",
+          "at": 55113.900000002235
+        },
+        {
+          "type": "conversation.item.created",
+          "at": 55274.300000000745
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 55274.400000002235
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 55274.400000002235
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 55274.400000002235
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 55372.199999999255
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 55397.60000000149
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 56086
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 56086
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 56086
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 56775.400000002235
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 56775.5
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 56775.5
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 56775.5
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 56775.5
+        },
+        {
+          "type": "input_audio_buffer.speech_stopped",
+          "at": 57505.300000000745
+        },
+        {
+          "type": "input_audio_buffer.committed",
+          "at": 57512.400000002235
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.completed",
+          "at": 57850.300000000745,
+          "transcript": "看一下这个产品的保质期。"
+        },
+        {
+          "type": "response.created",
+          "at": 57852.60000000149,
+          "status": "in_progress"
+        },
+        {
+          "type": "response.output_item.added",
+          "at": 57852.699999999255
+        },
+        {
+          "type": "conversation.item.created",
+          "at": 57852.800000000745
+        },
+        {
+          "type": "response.content_part.added",
+          "at": 57852.900000002235
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 57852.900000002235,
+          "delta": "我看"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 57984.10000000149,
+          "delta": "不到包装上的"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 57984.199999999255,
+          "delta": "日期"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 57984.199999999255,
+          "delta": "和保质期信息。"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 57984.300000000745,
+          "delta": "请把"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 57984.300000000745,
+          "delta": "生产日期"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 57984.300000000745,
+          "delta": "和保质期那块"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 57984.300000000745,
+          "delta": "拍"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 57984.300000000745,
+          "delta": "清楚一点"
+        },
+        {
+          "type": "response.audio_transcript.done",
+          "at": 57984.400000002235,
+          "transcript": "我看不到包装上的日期和保质期信息。请把生产日期和保质期那块拍清楚一点"
+        },
+        {
+          "type": "response.audio.done",
+          "at": 57984.400000002235
+        },
+        {
+          "type": "response.content_part.done",
+          "at": 58017.699999999255
+        },
+        {
+          "type": "response.output_item.done",
+          "at": 58017.699999999255
+        },
+        {
+          "type": "response.done",
+          "at": 58017.800000000745,
+          "status": "cancelled"
+        }
+      ]
+    },
+    {
+      "i": 1,
+      "answer": "保质期：12个月。生产日期：2026年10月1日。",
+      "active": true,
+      "draft": "",
+      "photos": 0,
+      "elapsed_ms": 6810.699999999255,
+      "audio": [
+        {
+          "type": "playing",
+          "kind": "local-speech",
+          "at": 72273
+        }
+      ],
+      "events": [
+        {
+          "type": "input_audio_buffer.speech_started",
+          "at": 66633
+        },
+        {
+          "type": "conversation.item.created",
+          "at": 66884
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 66884.10000000149
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 66884.10000000149
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 67097
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 67097
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 67701.40000000224
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 67701.5
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 67701.5
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 67701.60000000149
+        },
+        {
+          "type": "input_audio_buffer.speech_stopped",
+          "at": 68323.30000000075
+        },
+        {
+          "type": "input_audio_buffer.committed",
+          "at": 68328.69999999925
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.completed",
+          "at": 68550.10000000149,
+          "transcript": "现在能看清了吗？"
+        },
+        {
+          "type": "response.created",
+          "at": 68618.5,
+          "status": "in_progress"
+        },
+        {
+          "type": "response.output_item.added",
+          "at": 68619
+        },
+        {
+          "type": "conversation.item.created",
+          "at": 68619
+        },
+        {
+          "type": "response.content_part.added",
+          "at": 68619.10000000149
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 68619.10000000149,
+          "delta": "现在"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 68730.69999999925,
+          "delta": "能看清了，"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 68730.80000000075,
+          "delta": "这款"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 68730.80000000075,
+          "delta": "面包的保质期是"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 68730.80000000075,
+          "delta": "12个月。"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 68730.80000000075,
+          "delta": "生产日期"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 68730.90000000224,
+          "delta": "标"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 69182.90000000224,
+          "delta": "的是202"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 69183,
+          "delta": "6年10"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 69183,
+          "delta": "月1日，"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 69183.10000000149,
+          "delta": "按这个日期算"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 69183.10000000149,
+          "delta": "还没"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 69183.10000000149,
+          "delta": "过期。"
+        },
+        {
+          "type": "response.audio_transcript.done",
+          "at": 70322.60000000149,
+          "transcript": "现在能看清了，这款面包的保质期是12个月。生产日期标的是2026年10月1日，按这个日期算还没过期。"
+        },
+        {
+          "type": "response.audio.done",
+          "at": 70322.69999999925
+        },
+        {
+          "type": "response.content_part.done",
+          "at": 70322.69999999925
+        },
+        {
+          "type": "response.output_item.done",
+          "at": 70322.80000000075
+        },
+        {
+          "type": "response.done",
+          "at": 70322.90000000224,
+          "status": "cancelled"
+        }
+      ]
+    },
+    {
+      "i": 2,
+      "answer": "这个杯子是红色的。",
+      "active": true,
+      "draft": "",
+      "photos": 0,
+      "elapsed_ms": 3764.599999997765,
+      "audio": [
+        {
+          "type": "playing",
+          "at": 76691.60000000149,
+          "kind": "realtime"
+        }
+      ],
+      "events": [
+        {
+          "type": "input_audio_buffer.speech_started",
+          "at": 74531.19999999925
+        },
+        {
+          "type": "conversation.item.created",
+          "at": 74538.5
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 74538.5
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 74538.5
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 74791.10000000149
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 75467.10000000149
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 75467.10000000149
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 75467.10000000149
+        },
+        {
+          "type": "input_audio_buffer.speech_stopped",
+          "at": 76356.60000000149
+        },
+        {
+          "type": "input_audio_buffer.committed",
+          "at": 76363.40000000224
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 76480.5
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 76480.5
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.completed",
+          "at": 76501.40000000224,
+          "transcript": "这个杯子是什么颜色？"
+        },
+        {
+          "type": "response.created",
+          "at": 76619.19999999925,
+          "status": "in_progress"
+        },
+        {
+          "type": "response.output_item.added",
+          "at": 76620.69999999925
+        },
+        {
+          "type": "conversation.item.created",
+          "at": 76620.69999999925
+        },
+        {
+          "type": "response.content_part.added",
+          "at": 76620.69999999925
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 76620.80000000075,
+          "delta": "这个"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 76734.80000000075,
+          "delta": "杯子是红色的。"
+        }
+      ]
+    }
+  ],
+  "stopped": {
+    "hidden": true,
+    "latePlaying": 0
+  }
+}
