@@ -213,7 +213,7 @@ async def realtime_session(request: Request):
 
 @app.post("/task/turn")
 async def task_turn(payload: TaskTurnRequest, request: Request):
-    if payload.action == "turn" and not API_KEY:
+    if payload.action == "turn" and payload.travel_update is None and not API_KEY:
         raise HTTPException(503, "在线模型尚未配置，请联系服务提供者；已输入的内容会保留。")
     if not rate_ok("task:" + trusted_peer(request), hosted_budget=payload.action != "end"):
         raise HTTPException(429, "本小时体验次数已达上限，请稍后再试。")

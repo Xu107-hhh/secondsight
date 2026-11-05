@@ -24,7 +24,7 @@ REQUIRED_IDS = {
     "rail-12306-application-prep", "rail-12306-guide-dog-boarding",
     "air-ceair-visual-assistance", "air-ceair-domestic-guide-dog",
     "air-airchina-visual-assistance", "air-airchina-guide-dog",
-    "air-airchina-cabin-aids",
+    "air-airchina-guide-dog-scope", "air-airchina-cabin-aids",
 }
 OFFICIAL_HOSTS = {
     "zoomax.com", "ambutech.com", "kyfw.12306.cn", "global.ceair.com",
@@ -200,6 +200,11 @@ class SourceCatalogueTests(unittest.TestCase):
         ca_dog = by_id["air-airchina-guide-dog"]["text"]
         for fact in ("国航热线", "身份证明", "检疫证明", "120分钟"):
             self.assertIn(fact, ca_dog)
+        ca_scope = by_id["air-airchina-guide-dog-scope"]
+        self.assertEqual(ca_scope["service_type"], "guide_dog")
+        self.assertIn("首个国航区块", ca_scope["location"])
+        self.assertIn("实际承运", ca_scope["text"])
+        self.assertIn("没有写必须挂CA航班号", ca_scope["text"])
 
     def test_rail_dog_boarding_is_separate_from_assistance_booking(self):
         by_id = {source["id"]: source for source in self.sources}

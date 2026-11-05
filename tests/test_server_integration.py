@@ -56,6 +56,21 @@ class TaskIntegrationTests(unittest.TestCase):
         response = self.client.post('/task/turn', json={'text': ['wrong type']})
         self.assertEqual(response.status_code, 422)
 
+    def test_manual_journey_confirmation_does_not_require_cloud_credentials(self):
+        with patch.object(server, 'API_KEY', ''), patch.object(
+            server.task_service, 'complete', AsyncMock(side_effect=AssertionError('No cloud call expected'))
+        ) as complete:
+            draft = self.client.post('/task/turn', json={'action': 'travel_draft'})
+            self.assertEqual(draft.status_code, 200)
+            state = draft.json()['state']
+            response = self.client.post('/task/turn', json={
+                'state': state, 'travel_update': {'task_id': state['id'], 'base_revision': state['revision'],
+                    'upserts': [{'id': 'rail-manual', 'mode': 'rail', 'operator': 'CR',
+                                 'scope': 'mainland_domestic', 'services': ['visual_assistance']}], 'remove_ids': []}})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(len(response.json()['journey_view']['legs']), 1)
+            complete.assert_not_awaited()
+
     def test_next_without_steps_accepts_a_real_issued_state_without_upstream(self):
         with patch.object(server, 'API_KEY', 'test-only'), patch.object(
             server.task_service, 'complete', AsyncMock(side_effect=AssertionError('No model call expected'))
