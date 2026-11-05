@@ -1,0 +1,706 @@
+TAP version 13
+# Subtest: cancelled evaluation finishing late cannot disconnect the next run abort controller
+ok 1 - cancelled evaluation finishing late cannot disconnect the next run abort controller
+  ---
+  duration_ms: 6.6633
+  type: 'test'
+  ...
+# Subtest: evaluation cases preserve the approved 8/8/4 distribution
+ok 2 - evaluation cases preserve the approved 8/8/4 distribution
+  ---
+  duration_ms: 1.9102
+  type: 'test'
+  ...
+# Subtest: live results start unjudged and cannot imply AI accuracy
+ok 3 - live results start unjudged and cannot imply AI accuracy
+  ---
+  duration_ms: 3.2154
+  type: 'test'
+  ...
+# Subtest: failed or skipped runs are not scored as completed tasks
+ok 4 - failed or skipped runs are not scored as completed tasks
+  ---
+  duration_ms: 0.3116
+  type: 'test'
+  ...
+# Subtest: critical errors prevent a release-pass summary despite manual pass
+ok 5 - critical errors prevent a release-pass summary despite manual pass
+  ---
+  duration_ms: 0.2313
+  type: 'test'
+  ...
+# Subtest: markdown export retains pending human verification and complete raw answer
+ok 6 - markdown export retains pending human verification and complete raw answer
+  ---
+  duration_ms: 1.7257
+  type: 'test'
+  ...
+# Subtest: static video and unstable movement do not upload; two stable samples upload one new frame
+ok 7 - static video and unstable movement do not upload; two stable samples upload one new frame
+  ---
+  duration_ms: 7.7817
+  type: 'test'
+  ...
+# Subtest: only one request is in flight, pause aborts it, and a late answer cannot speak
+ok 8 - only one request is in flight, pause aborts it, and a late answer cannot speak
+  ---
+  duration_ms: 0.8562
+  type: 'test'
+  ...
+# Subtest: a description of a scene that has already changed is discarded
+ok 9 - a description of a scene that has already changed is discarded
+  ---
+  duration_ms: 1.5884
+  type: 'test'
+  ...
+# Subtest: a returned description expires for queued speech when the scene changes or observation stops
+ok 10 - a returned description expires for queued speech when the scene changes or observation stops
+  ---
+  duration_ms: 0.5994
+  type: 'test'
+  ...
+# Subtest: a modest camera shift and exposure change do not report a new subject
+ok 11 - a modest camera shift and exposure change do not report a new subject
+  ---
+  duration_ms: 7.4369
+  type: 'test'
+  ...
+# Subtest: returning to an earlier subject can describe it again after a different scene
+ok 12 - returning to an earlier subject can describe it again after a different scene
+  ---
+  duration_ms: 1.4475
+  type: 'test'
+  ...
+# Subtest: explicit stop discards an outstanding result and prevents another upload
+ok 13 - explicit stop discards an outstanding result and prevents another upload
+  ---
+  duration_ms: 1.8794
+  type: 'test'
+  ...
+# Subtest: mute keeps text, and five attempts end the session
+ok 14 - mute keeps text, and five attempts end the session
+  ---
+  duration_ms: 1.3698
+  type: 'test'
+  ...
+# Subtest: time limit also expires while paused, and a server limit stops sampling
+ok 15 - time limit also expires while paused, and a server limit stops sampling
+  ---
+  duration_ms: 1.3616
+  type: 'test'
+  ...
+# Subtest: media stays detached until session.created and session.updated; audio RTP precedes video
+ok 16 - media stays detached until session.created and session.updated; audio RTP precedes video
+  ---
+  duration_ms: 11.7796
+  type: 'test'
+  ...
+# Subtest: ending while permission is pending stops late camera and mic without creating a session
+ok 17 - ending while permission is pending stops late camera and mic without creating a session
+  ---
+  duration_ms: 0.6768
+  type: 'test'
+  ...
+# Subtest: normal end keeps preview but closes microphone, canvas, connection and remote playback
+ok 18 - normal end keeps preview but closes microphone, canvas, connection and remote playback
+  ---
+  duration_ms: 1.6637
+  type: 'test'
+  ...
+# Subtest: interrupt mutes old audio and ignores cancelled transcript until a fresh response
+ok 19 - interrupt mutes old audio and ignores cancelled transcript until a fresh response
+  ---
+  duration_ms: 1.6434
+  type: 'test'
+  ...
+# Subtest: late signaling and track events cannot restart a stopped session
+ok 20 - late signaling and track events cannot restart a stopped session
+  ---
+  duration_ms: 1.7602
+  type: 'test'
+  ...
+# Subtest: permission rejection and setup timeout return actionable errors and release media
+ok 21 - permission rejection and setup timeout return actionable errors and release media
+  ---
+  duration_ms: 1.123
+  type: 'test'
+  ...
+# Subtest: camera or microphone disconnect ends realtime instead of leaving stale connection
+ok 22 - camera or microphone disconnect ends realtime instead of leaving stale connection
+  ---
+  duration_ms: 0.9321
+  type: 'test'
+  ...
+# Subtest: late ASR from the previous spoken item cannot replace the current turn question
+ok 23 - late ASR from the previous spoken item cannot replace the current turn question
+  ---
+  duration_ms: 1.8582
+  type: 'test'
+  ...
+# Subtest: stopping while audio stats are pending cannot reattach the video sender
+ok 24 - stopping while audio stats are pending cannot reattach the video sender
+  ---
+  duration_ms: 1.1145
+  type: 'test'
+  ...
+# Subtest: native connection errors do not expose transport internals in the UI
+ok 25 - native connection errors do not expose transport internals in the UI
+  ---
+  duration_ms: 0.855
+  type: 'test'
+  ...
+# Subtest: late ordinary ASR regenerates a complete response once, cancellation done first=true
+ok 26 - late ordinary ASR regenerates a complete response once, cancellation done first=true
+  ---
+  duration_ms: 1.4313
+  type: 'test'
+  ...
+# Subtest: late ordinary ASR regenerates a complete response once, cancellation done first=false
+ok 27 - late ordinary ASR regenerates a complete response once, cancellation done first=false
+  ---
+  duration_ms: 0.8564
+  type: 'test'
+  ...
+# Subtest: specialty handoff closes the turn before audio, ASR first=true
+ok 28 - specialty handoff closes the turn before audio, ASR first=true
+  ---
+  duration_ms: 1.1216
+  type: 'test'
+  ...
+# Subtest: specialty handoff closes the turn before audio, ASR first=false
+ok 29 - specialty handoff closes the turn before audio, ASR first=false
+  ---
+  duration_ms: 0.6089
+  type: 'test'
+  ...
+# Subtest: the normal ASR-first conversation does not request an extra response
+ok 30 - the normal ASR-first conversation does not request an extra response
+  ---
+  duration_ms: 0.884
+  type: 'test'
+  ...
+# Subtest: deferred generation is cleared on next-turn
+ok 31 - deferred generation is cleared on next-turn
+  ---
+  duration_ms: 1.2308
+  type: 'test'
+  ...
+# Subtest: deferred generation is cleared on stop
+ok 32 - deferred generation is cleared on stop
+  ---
+  duration_ms: 0.7692
+  type: 'test'
+  ...
+# Subtest: turn uses same-origin contract, safe JSON and injected fetch
+ok 33 - turn uses same-origin contract, safe JSON and injected fetch
+  ---
+  duration_ms: 3.4423
+  type: 'test'
+  ...
+# Subtest: visual uses one image, validates result and exposes rate limit status
+ok 34 - visual uses one image, validates result and exposes rate limit status
+  ---
+  duration_ms: 2.2763
+  type: 'test'
+  ...
+# Subtest: visual cannot resolve with a late result after cancellation
+ok 35 - visual cannot resolve with a late result after cancellation
+  ---
+  duration_ms: 0.8745
+  type: 'test'
+  ...
+# Subtest: ASR sends raw audio/wav and TTS uses binary endpoint without truncation
+ok 36 - ASR sends raw audio/wav and TTS uses binary endpoint without truncation
+  ---
+  duration_ms: 2.1694
+  type: 'test'
+  ...
+# Subtest: synthesis sends the quick flag only for the opted-in request
+ok 37 - synthesis sends the quick flag only for the opted-in request
+  ---
+  duration_ms: 1.2137
+  type: 'test'
+  ...
+# Subtest: long WAV is sent in order as complete sample-aligned requests
+ok 38 - long WAV is sent in order as complete sample-aligned requests
+  ---
+  duration_ms: 322.6608
+  type: 'test'
+  ...
+# Subtest: cancel stops long transcription before the next request even if fetch resolves
+ok 39 - cancel stops long transcription before the next request even if fetch resolves
+  ---
+  duration_ms: 318.6629
+  type: 'test'
+  ...
+# Subtest: a failed long transcription never returns only the earlier words
+ok 40 - a failed long transcription never returns only the earlier words
+  ---
+  duration_ms: 313.4567
+  type: 'test'
+  ...
+# Subtest: an unrecognized large recording is rejected before upload
+ok 41 - an unrecognized large recording is rejected before upload
+  ---
+  duration_ms: 6.058
+  type: 'test'
+  ...
+# Subtest: deadline aborts requests and returns actionable error
+ok 42 - deadline aborts requests and returns actionable error
+  ---
+  duration_ms: 13.9253
+  type: 'test'
+  ...
+# Subtest: upstream error text cannot leak provider payload or credentials
+ok 43 - upstream error text cannot leak provider payload or credentials
+  ---
+  duration_ms: 0.5604
+  type: 'test'
+  ...
+# Subtest: invalid recording asks for a new recording without discarding the current task
+ok 44 - invalid recording asks for a new recording without discarding the current task
+  ---
+  duration_ms: 0.8248
+  type: 'test'
+  ...
+# Subtest: local OCR sends the attached image as multipart data to the same origin
+ok 45 - local OCR sends the attached image as multipart data to the same origin
+  ---
+  duration_ms: 24.643
+  type: 'test'
+  ...
+# Subtest: local OCR distinguishes an empty image from unavailable recognition
+ok 46 - local OCR distinguishes an empty image from unavailable recognition
+  ---
+  duration_ms: 0.7398
+  type: 'test'
+  ...
+# Subtest: cancel suppresses a late response even when the transport ignores abort
+ok 47 - cancel suppresses a late response even when the transport ignores abort
+  ---
+  duration_ms: 1.3831
+  type: 'test'
+  ...
+# Subtest: new task and input changes invalidate captured ASR and speech tokens
+ok 48 - new task and input changes invalidate captured ASR and speech tokens
+  ---
+  duration_ms: 1.0471
+  type: 'test'
+  ...
+# Subtest: opaque state and all labeled images survive domain changes; reuse is explicit
+ok 49 - opaque state and all labeled images survive domain changes; reuse is explicit
+  ---
+  duration_ms: 0.6014
+  type: 'test'
+  ...
+# Subtest: retry retains original failed payload and later edits cannot mutate it
+ok 50 - retry retains original failed payload and later edits cannot mutate it
+  ---
+  duration_ms: 1.3982
+  type: 'test'
+  ...
+# Subtest: ending a task invalidates previous work and accepts authoritative completed status
+ok 51 - ending a task invalidates previous work and accepts authoritative completed status
+  ---
+  duration_ms: 0.5664
+  type: 'test'
+  ...
+# Subtest: settings allow only local preferences, tolerate corrupt or denied storage
+ok 52 - settings allow only local preferences, tolerate corrupt or denied storage
+  ---
+  duration_ms: 0.5163
+  type: 'test'
+  ...
+# Subtest: speech chunks preserve every character and prefer sentence boundaries under 300
+ok 53 - speech chunks preserve every character and prefer sentence boundaries under 300
+  ---
+  duration_ms: 0.5266
+  type: 'test'
+  ...
+# Subtest: WAV conversion uses 16k mono PCM and preserves duration
+ok 54 - WAV conversion uses 16k mono PCM and preserves duration
+  ---
+  duration_ms: 5.2879
+  type: 'test'
+  ...
+# Subtest: realtime requires its own consent and ordinary recording ends realtime
+ok 55 - realtime requires its own consent and ordinary recording ends realtime
+  ---
+  duration_ms: 17.5913
+  type: 'test'
+  ...
+# Subtest: realtime handoff preserves prior photos and draft and prepares an evidence question
+ok 56 - realtime handoff preserves prior photos and draft and prepares an evidence question
+  ---
+  duration_ms: 5.8742
+  type: 'test'
+  ...
+# Subtest: background and scene switches stop realtime while compare needs two known products
+ok 57 - background and scene switches stop realtime while compare needs two known products
+  ---
+  duration_ms: 3.8776
+  type: 'test'
+  ...
+# Subtest: a new spoken turn hides handoff until its matching transcript arrives
+ok 58 - a new spoken turn hides handoff until its matching transcript arrives
+  ---
+  duration_ms: 5.0937
+  type: 'test'
+  ...
+# Subtest: full photo collection keeps realtime question and queues its frame until a slot is freed
+ok 59 - full photo collection keeps realtime question and queues its frame until a slot is freed
+  ---
+  duration_ms: 6.2046
+  type: 'test'
+  ...
+# Subtest: explicit specs and specialty questions automatically become editable evidence drafts
+ok 60 - explicit specs and specialty questions automatically become editable evidence drafts
+  ---
+  duration_ms: 13.404
+  type: 'test'
+  ...
+# Subtest: ordinary object, color and general reading questions stay in realtime
+ok 61 - ordinary object, color and general reading questions stay in realtime
+  ---
+  duration_ms: 14.3359
+  type: 'test'
+  ...
+# Subtest: automatic handoff narrates only a safe transition when automatic reading is enabled
+ok 62 - automatic handoff narrates only a safe transition when automatic reading is enabled
+  ---
+  duration_ms: 5.2219
+  type: 'test'
+  ...
+# Subtest: mobile More opens secondary actions and returns focus when closed
+ok 63 - mobile More opens secondary actions and returns focus when closed
+  ---
+  duration_ms: 3.3049
+  type: 'test'
+  ...
+# Subtest: tap recording from More uses the main control to finish without reopening the dialog
+ok 64 - tap recording from More uses the main control to finish without reopening the dialog
+  ---
+  duration_ms: 8.0776
+  type: 'test'
+  ...
+# Subtest: local OCR exposes literal text and keeps the same attachment and draft for an explicit cloud turn
+ok 65 - local OCR exposes literal text and keeps the same attachment and draft for an explicit cloud turn
+  ---
+  duration_ms: 4.3451
+  type: 'test'
+  ...
+# Subtest: capture announces that a photo is ready to read and makes it the current material
+ok 66 - capture announces that a photo is ready to read and makes it the current material
+  ---
+  duration_ms: 3.9896
+  type: 'test'
+  ...
+# Subtest: local stop and replay use only an explicitly local voice
+ok 67 - local stop and replay use only an explicitly local voice
+  ---
+  duration_ms: 5.2979
+  type: 'test'
+  ...
+# Subtest: unavailable local speech retains the OCR text without invoking a remote voice
+ok 68 - unavailable local speech retains the OCR text without invoking a remote voice
+  ---
+  duration_ms: 4.4246
+  type: 'test'
+  ...
+# Subtest: changing the selected image or resetting a task rejects late local OCR results
+ok 69 - changing the selected image or resetting a task rejects late local OCR results
+  ---
+  duration_ms: 6.5383
+  type: 'test'
+  ...
+# Subtest: full stop blocks a pending OCR response and removing the current image clears its result
+ok 70 - full stop blocks a pending OCR response and removing the current image clears its result
+  ---
+  duration_ms: 4.8932
+  type: 'test'
+  ...
+# Subtest: a replacement clears the old OCR text, and no text and failure give separate recovery cues
+ok 71 - a replacement clears the old OCR text, and no text and failure give separate recovery cues
+  ---
+  duration_ms: 4.3318
+  type: 'test'
+  ...
+# Subtest: photo preparation blocks sending and survives editing the accompanying question
+ok 72 - photo preparation blocks sending and survives editing the accompanying question
+  ---
+  duration_ms: 3.7112
+  type: 'test'
+  ...
+# Subtest: stopping photo preparation prevents late images from appearing and releases send
+ok 73 - stopping photo preparation prevents late images from appearing and releases send
+  ---
+  duration_ms: 2.9642
+  type: 'test'
+  ...
+# Subtest: new task cancels unfinished photo selection without restoring the old photo
+ok 74 - new task cancels unfinished photo selection without restoring the old photo
+  ---
+  duration_ms: 5.0599
+  type: 'test'
+  ...
+# Subtest: recognized speech remains editable and is only submitted after confirmation
+ok 75 - recognized speech remains editable and is only submitted after confirmation
+  ---
+  duration_ms: 5.4183
+  type: 'test'
+  ...
+# Subtest: recording uses the browser default microphone constraints and MediaRecorder format
+ok 76 - recording uses the browser default microphone constraints and MediaRecorder format
+  ---
+  duration_ms: 6.8005
+  type: 'test'
+  ...
+# Subtest: native offline audio rendering supplies the mono 16k PCM sent to ASR
+ok 77 - native offline audio rendering supplies the mono 16k PCM sent to ASR
+  ---
+  duration_ms: 7.5597
+  type: 'test'
+  ...
+# Subtest: cancelling while native audio renders prevents stale recognition and preserves the new draft
+ok 78 - cancelling while native audio renders prevents stale recognition and preserves the new draft
+  ---
+  duration_ms: 5.8213
+  type: 'test'
+  ...
+# Subtest: recording remains active without a time counter or automatic stop
+ok 79 - recording remains active without a time counter or automatic stop
+  ---
+  duration_ms: 4.5548
+  type: 'test'
+  ...
+# Subtest: manual recording stop transcribes once
+ok 80 - manual recording stop transcribes once
+  ---
+  duration_ms: 3.9596
+  type: 'test'
+  ...
+# Subtest: mobile press and release keep the viewfinder open and send the release frame exactly once
+ok 81 - mobile press and release keep the viewfinder open and send the release frame exactly once
+  ---
+  duration_ms: 4.9751
+  type: 'test'
+  ...
+# Subtest: releasing a hold before permission resolves stops late microphone tracks without sending
+ok 82 - releasing a hold before permission resolves stops late microphone tracks without sending
+  ---
+  duration_ms: 4.0913
+  type: 'test'
+  ...
+# Subtest: mobile hold accepts small finger drift but a deliberate drag away still cancels
+ok 83 - mobile hold accepts small finger drift but a deliberate drag away still cancels
+  ---
+  duration_ms: 6.0367
+  type: 'test'
+  ...
+# Subtest: mobile tap recording keeps permission pending until granted and sends one question on the second tap
+ok 84 - mobile tap recording keeps permission pending until granted and sends one question on the second tap
+  ---
+  duration_ms: 5.1251
+  type: 'test'
+  ...
+# Subtest: mobile decode failure leaves camera and draft ready for a retry
+ok 85 - mobile decode failure leaves camera and draft ready for a retry
+  ---
+  duration_ms: 4.8006
+  type: 'test'
+  ...
+# Subtest: a mobile hold with a possible model error opens confirmation instead of submitting
+ok 86 - a mobile hold with a possible model error opens confirmation instead of submitting
+  ---
+  duration_ms: 3.8441
+  type: 'test'
+  ...
+# Subtest: an open camera permission prompt can resolve during a microphone hold
+ok 87 - an open camera permission prompt can resolve during a microphone hold
+  ---
+  duration_ms: 4.5427
+  type: 'test'
+  ...
+# Subtest: a hold released before camera permission resolves waits for text confirmation
+ok 88 - a hold released before camera permission resolves waits for text confirmation
+  ---
+  duration_ms: 5.1616
+  type: 'test'
+  ...
+# Subtest: backgrounding while decoding a released hold prevents later transcription and questions
+ok 89 - backgrounding while decoding a released hold prevents later transcription and questions
+  ---
+  duration_ms: 6.597
+  type: 'test'
+  ...
+# Subtest: camera voice keeps manually attached photos and an existing draft available
+ok 90 - camera voice keeps manually attached photos and an existing draft available
+  ---
+  duration_ms: 6.0691
+  type: 'test'
+  ...
+# Subtest: long transcriptions and ambiguous terms without supporting evidence remain editable
+ok 91 - long transcriptions and ambiguous terms without supporting evidence remain editable
+  ---
+  duration_ms: 9.1194
+  type: 'test'
+  ...
+# Subtest: idle task does not claim microphone listening or show implementation changes
+ok 92 - idle task does not claim microphone listening or show implementation changes
+  ---
+  duration_ms: 4.0508
+  type: 'test'
+  ...
+# Subtest: failed follow-up labels its retained answer and retry clears the old error while busy
+ok 93 - failed follow-up labels its retained answer and retry clears the old error while busy
+  ---
+  duration_ms: 5.0165
+  type: 'test'
+  ...
+# Subtest: camera permission resolving after close always stops its tracks
+ok 94 - camera permission resolving after close always stops its tracks
+  ---
+  duration_ms: 3.2508
+  type: 'test'
+  ...
+# Subtest: late ASR cannot replace typed text or submit after an input edit
+ok 95 - late ASR cannot replace typed text or submit after an input edit
+  ---
+  duration_ms: 3.5725
+  type: 'test'
+  ...
+# Subtest: TTS arriving after new task does not play or restore an old answer
+ok 96 - TTS arriving after new task does not play or restore an old answer
+  ---
+  duration_ms: 4.2066
+  type: 'test'
+  ...
+# Subtest: late task response cannot survive ending or new task in actual UI
+ok 97 - late task response cannot survive ending or new task in actual UI
+  ---
+  duration_ms: 6.6905
+  type: 'test'
+  ...
+# Subtest: evidence and next query stored context without an unnecessary new photo turn
+ok 98 - evidence and next query stored context without an unnecessary new photo turn
+  ---
+  duration_ms: 4.4306
+  type: 'test'
+  ...
+# Subtest: explicitly selecting a different photo stops narration about the previous photo
+ok 99 - explicitly selecting a different photo stops narration about the previous photo
+  ---
+  duration_ms: 3.6581
+  type: 'test'
+  ...
+# Subtest: server-ended task disables compose until the user starts a new task
+ok 100 - server-ended task disables compose until the user starts a new task
+  ---
+  duration_ms: 4.4775
+  type: 'test'
+  ...
+# Subtest: non-speaking send and retry move focus to the updated answer
+ok 101 - non-speaking send and retry move focus to the updated answer
+  ---
+  duration_ms: 6.7747
+  type: 'test'
+  ...
+# Subtest: clear preferences preserves the v1 configuration on the same origin
+ok 102 - clear preferences preserves the v1 configuration on the same origin
+  ---
+  duration_ms: 2.5109
+  type: 'test'
+  ...
+# Subtest: initial unavailable health is actionable in the primary status
+ok 103 - initial unavailable health is actionable in the primary status
+  ---
+  duration_ms: 2.8696
+  type: 'test'
+  ...
+# Subtest: late initial health cannot overwrite an active task status
+ok 104 - late initial health cannot overwrite an active task status
+  ---
+  duration_ms: 3.7489
+  type: 'test'
+  ...
+# Subtest: mobile camera waits for permission, opens inline and releases when backgrounded
+ok 105 - mobile camera waits for permission, opens inline and releases when backgrounded
+  ---
+  duration_ms: 3.3799
+  type: 'test'
+  ...
+# Subtest: second camera frame becomes the current question focus and marks the previous answer
+ok 106 - second camera frame becomes the current question focus and marks the previous answer
+  ---
+  duration_ms: 3.7616
+  type: 'test'
+  ...
+# Subtest: switching specialties confirms before resetting material and closes the camera for travel
+ok 107 - switching specialties confirms before resetting material and closes the camera for travel
+  ---
+  duration_ms: 9.6597
+  type: 'test'
+  ...
+# Subtest: travel time shortcut prepares an editable question without submitting or inventing a ticket
+ok 108 - travel time shortcut prepares an editable question without submitting or inventing a ticket
+  ---
+  duration_ms: 5.6879
+  type: 'test'
+  ...
+# Subtest: aid configuration shortcut uses selected materials and preserves an unsent draft
+ok 109 - aid configuration shortcut uses selected materials and preserves an unsent draft
+  ---
+  duration_ms: 5.2576
+  type: 'test'
+  ...
+# Subtest: cloud-only read uses the selected image and preserves an unsent question
+ok 110 - cloud-only read uses the selected image and preserves an unsent question
+  ---
+  duration_ms: 3.3166
+  type: 'test'
+  ...
+# Subtest: one-tap reading submits a live frame only, keeps the camera and uses that frame on explicit follow-up
+ok 111 - one-tap reading submits a live frame only, keeps the camera and uses that frame on explicit follow-up
+  ---
+  duration_ms: 4.192
+  type: 'test'
+  ...
+# Subtest: late one-tap results are dropped after a scene switch
+ok 112 - late one-tap results are dropped after a scene switch
+  ---
+  duration_ms: 3.3251
+  type: 'test'
+  ...
+# Subtest: OCR from the explicitly selected quick-read frame flags a conflicting spoken model before send
+ok 113 - OCR from the explicitly selected quick-read frame flags a conflicting spoken model before send
+  ---
+  duration_ms: 4.9173
+  type: 'test'
+  ...
+# Subtest: voice suggestions use known models and require an explicit choice while retaining the original
+ok 114 - voice suggestions use known models and require an explicit choice while retaining the original
+  ---
+  duration_ms: 3.6629
+  type: 'test'
+  ...
+# Subtest: a conflicting model number is flagged without inventing a correction
+ok 115 - a conflicting model number is flagged without inventing a correction
+  ---
+  duration_ms: 3.6094
+  type: 'test'
+  ...
+# Subtest: mobile answer keeps the current focus and manual replay uses already fetched audio after autoplay fails
+ok 116 - mobile answer keeps the current focus and manual replay uses already fetched audio after autoplay fails
+  ---
+  duration_ms: 3.3321
+  type: 'test'
+  ...
+1..116
+# tests 116
+# suites 0
+# pass 116
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1461.2736

@@ -20,86 +20,92 @@ models: #关联模型
 license: Apache License 2.0
 ---
 
-# 看见 SecondSight
+# 看见 SecondSight V3.2 rc.4
 
-> 面向视障与低视力人群的任务式视觉助手 —— 拍一张照片，AI 帮你 **找物 · 读物 · 买对 · 出行**，语音播报答案。
-> 天猫 AI 黑客松·高校挑战赛 2026 ｜ 科技无碍赛道 ｜ 决赛项目（11/5-7 杭州 48H 封闭开发，11/8 评审）
+以视障用户为核心，帮助读懂辅具商品信息、查清适用的出行规定。直接输入或粘贴问题，也可以添加商品截图、拍照或说话，不要求先填写用户档案。各场景共用输入方式；手动切换场景会先确认，再开始新任务并清空本次照片、草稿和回答。
 
-**线上体验（免 API Key，直接用）：https://modelscope.cn/studios/XuYi137/secondsight**
+手机打开先进入取景页，可以「帮我看」「买对辅具」或「出行准备」。语音、相册和文字可直接操作。本轮分支为 `feat/secondsight-v3.2-finals`，版本为 `3.2.0-rc.4`；四人分工、赛前一天与现场48小时安排、当前验证和待验收项统一见 [V3.2 决赛交接](docs/v3.2-finals.md)。指定 Intel 电脑的安装步骤见 [V3 赛前交接](docs/v3-prep.md)。
 
-## 它解决什么问题
+源码版本与魔搭部署版本独立记录。[候选体验空间](https://www.modelscope.cn/studios/XuYi137/secondsight-v31-mobile?mode=full)提供决赛候选预览。部署对应的版本与源码提交见运行页面的 `release.json`。具体边界见 [验证与发布记录](docs/v3.2-verification.md)。[V3 原体验链接](https://www.modelscope.cn/studios/XuYi137/secondsight-v3-mobile?mode=full)保持不变。
 
-中国有 1700 万+ 视力障碍人士，其中约一半是低视力、67% 是 60 岁以上老人。"每日三次服药时哪瓶是降压药""快递单上是不是我的名字""这台轮椅的承重和尺寸适不适合我"——这些普通人"看一眼"的瞬间，对他们每次都是障碍。现有拍照识物 App 只做单次识别，而视障用户需要的是**任务式回答**：位置怎么说（上下左右+参照物）、关键数字读全、没看到就直说、必要时给行动建议。
+## 怎样使用
 
-看见 SecondSight 的答案四原则：**给依据（引用资料）、说位置（参照物定位）、读数字（承重/尺寸/批号全读）、诚实失败（不知道绝不编）**。
+本地电脑端已改为单列连续对话：标题「看见 SecondSight」，标语「你说话，我看见，事情就办完」。每轮问题、当时的图片、回答与依据保留在消息流中，图片可放大、回答可重听；相机与资料按需打开，没有常驻侧栏。示例只填入素材与问题，确认后真实提交。手机保留相机主屏和原位输入，空白显示麦克风、有文字切换发送。可打开 `http://127.0.0.1:7890/` 预览；窗口较窄时自动使用手机布局。验证范围见[验证记录](docs/v3.2-verification.md)。
 
-## 技术架构（零构建）
+电脑底栏已收为工具与输入两行；有办理步骤才显示“下一步”，失败在对应消息内重试，编辑草稿或开始新请求后旧重试失效。后端重启后请刷新开始新对话。人工运行 `tests/browser-desktop-live-flow.js` 会调用两次真实模型，其余布局和失败回归使用固定测试返回。
 
-```
-手机浏览器（web/，纯静态无构建）
-   ├── 拍照/上传/语音输入(MediaRecorder→16k WAV)
-   ├── 预置演示场景(scenes.js + scenes/*.jpg)
-   └── RAG 检索(rag.js + rag-data.js 药品/辅具语料)
-        ↓
-server.py（FastAPI 网关，Key 只在服务端）
-   ├── /llm   视觉+文本对话 → qwen3.8-flash（多模态读图）
-   ├── /asr   语音转文字   → qwen3-asr-flash
-   ├── /tts   语音播报     → cosyvoice-v2（LRU 缓存）
-   └── 每小时限流 + 全站 no-cache
-        ↓
-魔搭创空间 Docker（2vCPU/8G，评委打开即用）
-```
+1. 取景时点「看一眼」描述、点「读文字」读原文，相机继续取景。也可以选图；线上候选使用「联网读图」，本地安装OCR依赖后可用「本机读字」。多图时选择要读的照片，原文可停止、重听或继续提问。
+2. 手机可以按住说话键，等录音就绪再说，松手结束。也可以从「更多」选「点按录音」，说完再点「结束录音」。相机开着时会用结束录音时的画面回答。需要核对型号或转写时，可编辑后发送。相册和文字都在底栏。
 
-- 模型选型依据与对照实验：见 `docs/评测结果-2026-10-20.md`
-- 生图流水线：场景图由 qwen-image-3.0 生成，**必须先过"qwen3.8-flash 真读图核对预置答案"验收门才能上线**（wanx2.1 中文文字全挂被淘汰的教训在评测文档里）
+   文字输入栏内的麦克风采用点按录音，结束后回填转写，确认后发送；清空文字可恢复麦克风，已有草稿也可返回语音入口继续说。中文输入法选字不触发发送，Enter 发送、Shift+Enter 换行。键盘可视区域适配已做模拟检查，真实 Android 软键盘与 TalkBack 尚待单独验收。
+3. 先看或听回答，需要时再展开依据、查看待确认事项。补文字或图片可继续同一对话；换型号时明确说明当前候选。
+4. 处理中可以点“停止”，只停声音用“停止朗读”；开始另一件事用“新对话”。正在使用读屏软件时，可在阅读与语音设置中关闭普通回答自动朗读；此设置不会静音主动开启的实时通话。
 
-## 目录结构
+三个场景均可点「实时互动」，确认后直接说话；「出行准备」只使用麦克风，其他场景也传输相机画面。开口或点「打断回答」可打断，点「结束互动」关闭麦克风和连接、保留取景；切后台或断网关闭全部媒体。开始实时互动会停止普通观察、录音和播报。明确询问规格、配置或出行规则时，保留原话与当前清晰图片进入核对草稿，确认后发送，避免直接播报低清视频中的错误参数。旧观察在“更多 → 自动观察 / 画面变化提醒”独立使用。
 
-```
-web/            前端全部文件（index.html / app.js / api.js / scenes.js / rag.js / style.css / eval.html）
-web/scenes/     12 张场景图（AI 生成 5 张 + 示意图 7 张，标注见 scenes/README.md）
-server.py       FastAPI 网关（/llm /asr /tts + 限流）
-Dockerfile      创空间部署（COPY web ./web）
-docs/           团队文档（作品介绍 / 评测 / 答辩QA / 调研 / 演示脚本 / 协作指南 / 任务看板）
+已登记资料主要涉及 Snow 12、Luna 6、部分 Ambutech 盲杖信息和有限的铁路／航空规则。资料有型号、承运人、地区与核验日期边界，详见 [来源目录](docs/v2-sources.md)。首轮验收聚焦辅具信息与铁路条件变化，不能由此宣称覆盖全部辅具和全部出行政策。
+
+## Windows 本地运行
+
+需要 Python 3.12；前端为静态 HTML/CSS/JavaScript，无需构建。
+
+```powershell
+git clone --branch feat/secondsight-v3.2-finals https://github.com/Xu107-hhh/secondsight.git
+Set-Location -LiteralPath 'secondsight'
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-ocr.txt
 ```
 
-## 本地运行
+本机读字使用 OCR 依赖中的预置模型，无需百炼 API Key。云端问答、语音转写和回答播报需要百炼 API Key 及服务额度。服务读取进程环境变量。可在当前终端输入密钥后启动：
 
-```bash
-pip install -r requirements.txt
-
-# 密钥只放环境变量，问队长要（绝不写进任何文件）
-export DASHSCOPE_API_KEY=sk-xxxx        # Git Bash / Linux
-# set DASHSCOPE_API_KEY=sk-xxxx         # Windows CMD
-
-python server.py                        # 打开 http://localhost:7860
+```powershell
+$secondSightKey = Read-Host '输入百炼 API Key' -AsSecureString
+$env:DASHSCOPE_API_KEY = [System.Net.NetworkCredential]::new('', $secondSightKey).Password
+$secondSightKey.Dispose()
+.\.venv\Scripts\python.exe -m uvicorn server:app --host 127.0.0.1 --port 7862
 ```
 
-不配 Key 也能起服务：页面可开，预置场景可看，实时问答/语音不可用。
+打开 <http://127.0.0.1:7862>。端口已占用时选另一个空闲端口，避免误连旧服务。关闭终端会结束该终端环境；密钥不得进入截图、日志、CSV附件或 Git。
 
-## 发布到线上
+实时互动另需设置 `REALTIME_WORKSPACE_ID` 为百炼业务空间 ID，`REALTIME_REGION` 默认 `cn-beijing`；空间、地域和 `DASHSCOPE_API_KEY` 必须相互匹配。当前实时模型为 `qwen3.8-omni-flash-realtime`。设置环境变量后重启服务；`/realtime/health` 的配置就绪仅表示必要配置存在，不证明真实连接或实际出声已通过。未配置时仍可使用原有功能。
 
-**push 到本仓库 ≠ 上线。** 上线三步（详细 runbook 见 `docs/团队协作指南.md`）：
+若托管平台重写内部 Host，设置 `REALTIME_PUBLIC_ORIGIN` 为该应用精确的 HTTPS 来源（不含路径），例如候选应用的 `.ms.show` 域名；发布脚本从已核对的候选配置自动设置。本地运行不必配置，不接受通配来源或客户端指定上游地址。
 
-1. `git push deploy master`（推到魔搭空间仓库）
-2. 魔搭空间页 → 空间管理 → 设置 → **重新部署** → 确认（构建约 10 分钟）
-3. 手机无痕窗口打开线上链接验证（本地缓存会骗人，必须无痕）
+只试本机读字时，直接运行启动命令即可。原文朗读依赖浏览器中的对应语言本地语音，原文可用读屏读取。手机相机和麦克风需要 HTTPS 等安全上下文，普通局域网 HTTP 地址不能作为手机可用性验收环境。默认 Docker 构建只安装云端服务依赖。V3 的本机读字验收使用上面的 Windows 环境。
 
-## 团队文档索引
+### 录音与浏览器
 
-| 文档 | 用途 |
-|---|---|
-| `docs/团队协作指南.md` | Git 流程 / 部署 runbook / 安全红线，**队友先读这个** |
-| `docs/决赛任务看板.md` | 入场前准备清单 + 48H 现场迭代优先级 |
-| `docs/作品介绍.md` `docs/AI实践说明.md` | 提交表单原文（决赛口径以此为准） |
-| `docs/评测结果-2026-10-20.md` | 20 场景 95%、模型对照实验、生图验收门 |
-| `docs/11-产品审计….md` | 差异性/创造性分析 + **答辩防御问答**（答辩必背） |
-| `docs/12-实用性调研….md` | 用户群证据库（正反取证） |
-| `docs/13-语音闭环….md` | 语音输入+播报三轮实测、网关坑 |
-| `docs/演示视频-脚本.md` | 2 分钟演示脚本 |
+普通录音沿用浏览器采集与 Web Audio 重采样，实时通话使用 WebRTC 音视频轨道。用户已分别确认桌面和手机能获得实时回答并插话打断。历史内置浏览器曾采集到静音，人工验证优先使用外部 Edge 或 Chrome。当前结果见 [V3.2 验证记录](docs/v3.2-verification.md)；手机连续10轮、读屏和其他设备仍需独立验收。
 
-## 安全红线（三个人都要背）
+## 测试与评测
 
-1. **任何 Key/token 永不进仓库**——只存在于环境变量。看到 `sk-`/`ms-` 开头的字符串出现在代码、文档、截图、提交信息里，立刻停下来。
-2. 本仓库保持**私有**直到比赛结束；赛后是否开源另行讨论（开源会是很好的作品集）。
-3. 线上空间名 `secondsight`、用户名 `XuYi137` **不能改**（提交表单里的链接会 404）。
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_*.py' -v
+node --test tests/*.test.cjs
+```
+
+自动测试验证软件行为，不是模型准确率或目标用户使用效果。真实复测包含辅具读参、补配置说明、换型号、铁路条件变化和真人语音；首次失败和复试分开留档。本轮证据与未完成项见 [V3.2 决赛交接](docs/v3.2-finals.md)，较早结果见 [V2 验证记录](docs/v2-verification.md)和 [V3.1 验证记录](docs/v3.1-mobile.md)。
+
+队友拉取仓库后可直接使用 [三任务验证包](docs/validation-pack/README.md)：六张原始素材已随仓库提供，逐轮提问与人工评分分开。只向模型提交对应图片和任务原话，不上传评分文件。
+
+`/eval-v2.html` 保留扩展评测与对照入口。v1提示词适配器不等于第一版整机体验；旧 `eval.html` 与历史“95%”报告不代表当前版本质量。
+
+## 代码和协作入口
+
+| 内容 | 入口 |
+| --- | --- |
+| 页面、图片与录音交互 | `web/index.html`、`web/app.js`、`web/style.css` |
+| 请求与取消控制 | `web/task-api.js`、`web/task-client.js` |
+| 模型网关、ASR/TTS | `server.py` |
+| 实时音视频连接 | `realtime_service.py`、`web/realtime.js` |
+| 对话状态、来源与回答组织 | `task_service.py` |
+| 已核验资料 | `data/sources.json` |
+| 团队同步和分支流程 | [协作指南](docs/团队协作指南.md) |
+| 四人任务、现场安排和验收要求 | [V3.2 决赛交接](docs/v3.2-finals.md) |
+| 当前测试记录与真机待验收 | [V3.2 验证记录](docs/v3.2-verification.md) |
+| 需求依据与引用边界 | [研究证据](docs/research-evidence.md) |
+| v1回退与隔离 | [回退说明](docs/v1-rollback.md) |
+
+任务与照片只保留在当前页面，刷新或新对话后清空；浏览器仅保存字号、语速和自动朗读偏好。任务状态由单个服务进程签名，服务重启后需要新建对话。联网问答、转写和实时互动使用云服务；安装OCR依赖的本机版可离线读字，手机线上版仍联网处理。当前不提供账号同步或系统级语音唤醒。
+
+仓库保持私有。队友从 `feat/secondsight-v3.2-finals` 开工作分支，由队长统一审核、合并和发布；推送源码不等于更新魔搭。V3.2 实施前回退点为 `v3.1.0-local-baseline-20261104`（`d98379e`），本机备份位置见决赛交接。初赛代码与资料保留在 `v1-finalist-20261028` 标签（`76aa96e`）及 Git 历史中。

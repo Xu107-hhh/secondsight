@@ -1,0 +1,123 @@
+/* Desktop message history only. Requests and speech remain in the shared app. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.SecondSightChat = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  function createChat({ container, onReplay = () => {}, onImage = () => {}, onFollowUp = () => {}, onChange = () => {}, onRetry = () => {} }) {
+    const doc = container.ownerDocument, view = doc.defaultView;
+    const rows = new Map(); let sequence = 0;
+    container.setAttribute('aria-live', 'off');
+    const node = (tag, className, text) => {
+      const element = doc.createElement(tag);
+      if (className) element.className = className;
+      if (text != null) element.textContent = String(text);
+      return element;
+    };
+    const button = (label, action) => {
+      const element = node('button', '', label); element.type = 'button';
+      element.addEventListener('click', () => action(element)); return element;
+    };
+    const nearBottom = () => Boolean(container.getClientRects().length && view &&
+      doc.documentElement.scrollHeight - view.scrollY - view.innerHeight < 140);
+    const followBottom = (row, follow) => {
+      if (follow && container.getClientRects().length) row.element.scrollIntoView({ block: 'end', behavior: 'auto' });
+    };
+    const copies = images => images.map(image => ({ ...image }));
+    function disableRetry() { for (const row of rows.values()) if (row.retryControl) row.retryControl.hidden = true; }
+    function begin({ text = '', images = [], label = '你' } = {}) {
+      disableRetry();
+      const follow = nearBottom(), id = ++sequence;
+      const savedImages = images.map(({ id, data_url, label, revision }) => ({ id, data_url, label, revision }));
+      const element = node('article', 'chat-turn'); element.setAttribute('data-chat-id', String(id));
+      const question = node('div', 'chat-question');
+      question.append(node('span', 'chat-author', label), node('p', 'chat-message-text', text || '请看看这张图片。'));
+      if (savedImages.length) {
+        const gallery = node('div', 'chat-images');
+        for (const image of savedImages) {
+          if (!/^data:image\/(?:jpeg|png|webp);base64,/.test(image.data_url || '')) continue;
+          const preview = node('img'); preview.src = image.data_url; preview.alt = image.label || '本轮图片';
+          const open = button('', () => onImage({ ...image }));
+          open.setAttribute('aria-label', `放大${preview.alt}`); open.append(preview); gallery.append(open);
+        }
+        question.append(gallery);
+      }
+      const answer = node('div', 'chat-answer');
+      const state = node('p', 'chat-state', '正在回答…');
+      const author = node('span', 'chat-author', '看见');
+      answer.append(author, state);
+      element.append(question, answer);
+      const row = { element, answer, author, state, status: 'pending', text, images: savedImages, retryControl: null };
+      rows.set(id, row); container.append(element); onChange(rows.size); followBottom(row, follow);
+      return id;
+    }
+    function complete(id, { answer = '', speech, evidence = [], warnings = [], local = false } = {}) {
+      const row = rows.get(id);
+      if (!row || row.status !== 'pending') return false;
+      if (!String(answer).trim()) return fail(id, '没有收到可用回答，请重试。');
+      const follow = nearBottom(); row.status = 'complete'; row.state.hidden = true;
+      row.answer.append(node('p', 'chat-message-text', answer));
+      const actions = node('div', 'chat-actions');
+      actions.append(button('重听', control => onReplay(speech || answer, control, { localOnly: local })));
+      if (row.images.length === 1) actions.append(button('问这张图', () => onFollowUp({ text: row.text, images: copies(row.images) })));
+      row.answer.append(actions);
+      if (warnings.length || evidence.length) {
+        const details = node('details', 'chat-evidence');
+        details.append(node('summary', '', '依据与提醒'));
+        if (warnings.length) {
+          const list = node('ul', 'chat-warnings');
+          for (const warning of warnings) list.append(node('li', '', warning));
+          details.append(list);
+        }
+        for (const source of evidence) {
+          const item = node('section', 'chat-source');
+          item.append(node('h3', '', source.title || '来源'));
+          if (source.location) item.append(node('p', 'small-note', source.location));
+          if (source.quote) item.append(node('blockquote', '', source.quote));
+          if (source.verified_on) item.append(node('p', 'small-note', `核对日期：${source.verified_on}`));
+          try {
+            const url = new URL(source.url);
+            if (['http:', 'https:'].includes(url.protocol)) {
+              const link = node('a', '', '打开来源原文');
+              link.href = url.href; link.target = '_blank'; link.rel = 'noopener noreferrer'; item.append(link);
+            }
+          } catch (_) { /* Image observations may have no external source. */ }
+          details.append(item);
+        }
+        row.answer.append(details);
+      }
+      followBottom(row, follow); return true;
+    }
+    function fail(id, message) {
+      const row = rows.get(id);
+      if (!row || row.status !== 'pending') return false;
+      const follow = nearBottom(); disableRetry();
+      row.status = 'failed'; row.state.hidden = false;
+      row.author.className = 'chat-author chat-error-label'; row.author.textContent = '请求未完成';
+      row.state.textContent = message || '这次请求失败，请重试。';
+      if (!row.retryControl) {
+        row.retryControl = button('重试这条消息', () => onRetry(id)); row.retryControl.className = 'chat-retry';
+        row.answer.append(row.retryControl);
+      }
+      row.retryControl.hidden = false; followBottom(row, follow); return true;
+    }
+    function retry(id) {
+      const row = rows.get(id);
+      if (!row || row.status !== 'failed') return false;
+      row.status = 'pending'; row.state.textContent = '正在重新回答…';
+      row.author.className = 'chat-author'; row.author.textContent = '看见'; row.retryControl.hidden = true; return true;
+    }
+    function cancel(id) {
+      const row = rows.get(id);
+      if (!row || row.status !== 'pending') return false;
+      row.status = 'cancelled'; row.state.textContent = '已停止这次请求。'; return true;
+    }
+    return {
+      begin, complete, fail, retry, cancel, disableRetry,
+      clear() { rows.clear(); container.replaceChildren(); onChange(0); },
+      get count() { return rows.size; }, get hasMessages() { return rows.size > 0; },
+    };
+  }
+  return { createChat };
+});

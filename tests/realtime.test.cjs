@@ -1,0 +1,205 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { createRealtime } = require('../web/realtime.js');
+const tick = () => new Promise(resolve => setImmediate(resolve));
+const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
+const track = kind => ({ kind, enabled: true, readyState: 'live', stop() { this.readyState = 'ended'; }, addEventListener() {} });
+const stream = (...tracks) => ({ getTracks: () => tracks, getAudioTracks: () => tracks.filter(t => t.kind === 'audio'), getVideoTracks: () => tracks.filter(t => t.kind === 'video') });
+function fixture(overrides = {}) {
+  const mic = track('audio'), camera = track('video'), canvas = track('video');
+  const sent = [], replacements = [], states = [], transcripts = [], marks = [], closed = [];
+  let timerId = 0; const timers = new Map();
+  const clock = { setTimeout(fn, ms) { timers.set(++timerId, { fn, ms }); return timerId; }, clearTimeout(id) { timers.delete(id); } };
+  const audio = { muted: true, plays: 0, pauses: 0, srcObject: null, play() { this.plays++; return Promise.resolve(); }, pause() { this.pauses++; } };
+  const dc = { readyState: 'open', send(value) { sent.push(JSON.parse(value)); }, close() { this.readyState = 'closed'; } };
+  const peer = { iceGatheringState: 'complete', connectionState: 'new', localDescription: null, closed: false, senders: [],
+    addTrack(t) { const s = { track: t, async replaceTrack(next) { this.track = next; replacements.push(next?.kind || null); }, async getStats() { return new Map([['audio', { type: 'outbound-rtp', kind: 'audio', packetsSent: 1 }]]); } }; this.senders.push(s); return s; },
+    createDataChannel(name) { assert.equal(name, 'oai-events'); return dc; }, async createOffer() { return { type: 'offer', sdp: 'v=0\r\no=offer\r\n' }; },
+    async setLocalDescription(value) { this.localDescription = value; }, async setRemoteDescription(value) { this.remoteDescription = value; }, close() { this.closed = true; }, ...overrides.peer };
+  const requests = [];
+  const realtime = createRealtime({
+    getUserMedia: overrides.getUserMedia || (async constraints => { requests.push(constraints); return stream(mic, camera); }),
+    createPeer: () => peer, createAudio: () => audio,
+    createVideo: () => ({ track: canvas, stream: stream(canvas), stop() { canvas.stop(); } }),
+    fetch: overrides.fetch || (async (url, options) => { requests.push([url, options]); return { ok: true, json: async () => ({ ok: true, configured: true }), text: async () => 'v=0\no=answer\n' }; }),
+    clock, onState: (...args) => states.push(args), onTranscript: (...args) => { transcripts.push(args); overrides.onTranscript?.(...args); },
+    onClose: value => closed.push(value), onTiming: (...args) => marks.push(args),
+  });
+  const event = data => dc.onmessage?.({ data: JSON.stringify(data) });
+  const ready = async () => { await realtime.start({ video: {} }); event({ type: 'session.created' }); event({ type: 'session.updated' }); await tick(); };
+  return { realtime, mic, camera, canvas, sent, replacements, states, transcripts, marks, peer, dc, audio, requests, closed, timers, event, ready };
+}
+test('media stays detached until session.created and session.updated; audio RTP precedes video', async () => {
+  const s = fixture(); await s.realtime.start({ video: {} });
+  assert.equal(s.mic.enabled, false); assert.equal(s.canvas.enabled, false);
+  assert.ok(s.peer.senders.every(sender => sender.track === null));
+  s.event({ type: 'session.updated' }); await tick();
+  assert.ok(s.peer.senders.every(sender => sender.track === null));
+  s.event({ type: 'session.created' });
+  assert.equal(s.sent[0].type, 'session.update');
+  assert.equal(s.sent[0].session.turn_detection.type, 'server_vad');
+  assert.ok(s.peer.senders.every(sender => sender.track === null));
+  s.event({ type: 'session.updated' }); await tick();
+  assert.deepEqual(s.replacements, [null, null, 'audio', 'video']);
+  assert.equal(s.realtime.state, 'listening');
+  assert.equal(s.requests[0].audio.echoCancellation, true);
+  assert.equal(s.requests[0].video.width.ideal, 1280); assert.equal(s.requests[0].video.height.ideal, 720);
+  assert.equal(s.peer.remoteDescription.sdp, 'v=0\r\no=answer\r\n');
+  s.realtime.stop();
+});
+test('ending while permission is pending stops late camera and mic without creating a session', async () => {
+  const pending = deferred(); const s = fixture({ getUserMedia: () => pending.promise });
+  const started = s.realtime.start({ video: {} }); await tick(); s.realtime.stop();
+  pending.resolve(stream(s.mic, s.camera)); await started;
+  assert.equal(s.mic.readyState, 'ended'); assert.equal(s.camera.readyState, 'ended');
+  assert.equal(s.peer.localDescription, null); assert.equal(s.realtime.state, 'idle');
+});
+test('normal end keeps preview but closes microphone, canvas, connection and remote playback', async () => {
+  const s = fixture(); await s.ready();
+  s.peer.ontrack({ streams: [stream(track('audio'))] });
+  s.event({ type: 'conversation.item.input_audio_transcription.completed', transcript: '描述这个物品。' });
+  s.event({ type: 'response.created', response: { id: 'r1' } }); await tick();
+  s.realtime.stop({ keepCamera: true });
+  assert.equal(s.mic.readyState, 'ended'); assert.equal(s.canvas.readyState, 'ended');
+  assert.equal(s.camera.readyState, 'live'); assert.equal(s.peer.closed, true);
+  assert.equal(s.dc.readyState, 'closed'); assert.equal(s.audio.srcObject, null); assert.equal(s.audio.muted, true);
+  assert.equal(s.timers.size, 0); assert.equal(s.realtime.state, 'idle');
+  assert.equal(s.closed.at(-1).cameraStream.getVideoTracks()[0], s.camera);
+});
+test('interrupt mutes old audio and ignores cancelled transcript until a fresh response', async () => {
+  const s = fixture(); await s.ready(); s.peer.ontrack({ streams: [stream(track('audio'))] });
+  s.event({ type: 'conversation.item.input_audio_transcription.completed', transcript: '这是什么物品？' });
+  s.event({ type: 'response.created', response: { id: 'old' } });
+  s.event({ type: 'response.audio_transcript.delta', response_id: 'old', delta: '旧回答' });
+  s.event({ type: 'input_audio_buffer.speech_started' });
+  assert.equal(s.audio.muted, true); assert.equal(s.audio.srcObject, null);
+  assert.ok(s.sent.some(e => e.type === 'response.cancel'));
+  const count = s.transcripts.length;
+  s.event({ type: 'response.audio_transcript.delta', response_id: 'old', delta: '不应出现' });
+  s.event({ type: 'response.done', response: { id: 'old' } });
+  assert.equal(s.transcripts.length, count); assert.equal(s.audio.muted, true);
+  s.event({ type: 'input_audio_buffer.speech_stopped' });
+  s.event({ type: 'conversation.item.input_audio_transcription.completed', transcript: '它是什么颜色？' });
+  s.event({ type: 'response.created', response: { id: 'new' } });
+  s.event({ type: 'response.audio_transcript.delta', response_id: 'new', delta: '新回答' });
+  assert.equal(s.audio.muted, false); assert.equal(s.transcripts.at(-1)[1], '新回答');
+  s.realtime.stop();
+});
+test('late signaling and track events cannot restart a stopped session', async () => {
+  const answer = deferred(); const s = fixture({ fetch: async url => url.endsWith('health') ? { ok: true, json: async () => ({ ok: true, configured: true }) } : answer.promise });
+  const started = s.realtime.start({ video: {} }); await tick();
+  const lateTrack = s.peer.ontrack, lateMessage = s.dc.onmessage;
+  s.realtime.stop(); answer.resolve({ ok: true, text: async () => 'v=0\n' }); await started;
+  lateTrack({ streams: [stream(track('audio'))] }); lateMessage({ data: JSON.stringify({ type: 'session.created' }) });
+  assert.equal(s.audio.plays, 0); assert.equal(s.peer.remoteDescription, undefined); assert.equal(s.sent.length, 0);
+});
+test('permission rejection and setup timeout return actionable errors and release media', async () => {
+  const s = fixture({ getUserMedia: async () => { throw Object.assign(new Error(), { name: 'NotAllowedError' }); } });
+  await s.realtime.start({ video: {} });
+  assert.equal(s.realtime.state, 'idle'); assert.match(s.states.at(-1)[1], /权限/);
+  const timeout = fixture(); await timeout.realtime.start({ video: {} });
+  const setupTimer = [...timeout.timers.values()].find(t => t.ms === 25000); setupTimer.fn();
+  assert.equal(timeout.realtime.state, 'idle'); assert.equal(timeout.mic.readyState, 'ended');
+  assert.match(timeout.states.at(-1)[1], /超时/);
+});
+test('camera or microphone disconnect ends realtime instead of leaving stale connection', async () => {
+  const s = fixture(); let ended;
+  s.mic.addEventListener = (_, fn) => { ended = fn; };
+  await s.ready(); ended();
+  assert.equal(s.realtime.state, 'idle'); assert.equal(s.peer.closed, true);
+});
+test('late ASR from the previous spoken item cannot replace the current turn question', async () => {
+  const s = fixture(); await s.ready();
+  s.event({ type: 'input_audio_buffer.speech_started', item_id: 'first' });
+  s.event({ type: 'input_audio_buffer.speech_stopped', item_id: 'first' });
+  s.event({ type: 'input_audio_buffer.speech_started', item_id: 'second' });
+  s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'first', transcript: '旧问题' });
+  assert.equal(s.transcripts.length, 0);
+  s.event({ type: 'input_audio_buffer.speech_stopped', item_id: 'second' });
+  s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'second', transcript: '新问题' });
+  assert.equal(s.transcripts[0][1], '新问题'); assert.equal(s.transcripts[0][3].itemId, 'second');
+  s.realtime.stop();
+});
+test('stopping while audio stats are pending cannot reattach the video sender', async () => {
+  const pending = deferred(), s = fixture();
+  await s.realtime.start({ video: {} }); s.peer.senders[0].getStats = () => pending.promise;
+  s.event({ type: 'session.created' }); s.event({ type: 'session.updated' }); await tick();
+  s.realtime.stop(); pending.resolve(new Map([['a', { type: 'outbound-rtp', kind: 'audio', packetsSent: 2 }]])); await tick();
+  assert.deepEqual(s.replacements, [null, null, 'audio']); assert.equal(s.canvas.readyState, 'ended');
+});
+test('native connection errors do not expose transport internals in the UI', async () => {
+  const s = fixture({ peer: { async createOffer() { throw new Error('internal SDP diagnostics'); } } });
+  await s.realtime.start({ video: {} });
+  assert.match(s.states.at(-1)[1], /请重试/); assert.doesNotMatch(s.states.at(-1)[1], /SDP|diagnostics/);
+});
+for (const doneFirst of [true, false]) test(`late ordinary ASR regenerates a complete response once, cancellation done first=${doneFirst}`, async () => {
+  const s = fixture(); await s.ready();
+  s.event({ type: 'input_audio_buffer.speech_started', item_id: 'one' });
+  s.event({ type: 'input_audio_buffer.speech_stopped', item_id: 'one' });
+  s.event({ type: 'response.created', response: { id: 'r1' } });
+  s.peer.ontrack({ streams: [stream(track('audio'))] });
+  s.event({ type: 'response.audio_transcript.delta', response_id: 'r1', delta: '这是蓝色杯子。' });
+  assert.equal(s.audio.plays, 0); assert.equal(s.audio.muted, true); assert.equal(s.transcripts.length, 0);
+  assert.equal(s.sent.filter(event => event.type === 'response.cancel').length, 1);
+  if (doneFirst) s.event({ type: 'response.done', response: { id: 'r1', status: 'cancelled' } });
+  assert.equal(s.sent.filter(event => event.type === 'response.create').length, 0);
+  s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'one', transcript: '这个杯子是什么颜色？' });
+  assert.equal(s.audio.plays, 0);
+  assert.equal(s.sent.filter(event => event.type === 'response.create').length, doneFirst ? 1 : 0);
+  if (!doneFirst) s.event({ type: 'response.done', response: { id: 'r1', status: 'cancelled' } });
+  s.event({ type: 'response.done', response: { id: 'r1', status: 'cancelled' } });
+  s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'one', transcript: '这个杯子是什么颜色？' });
+  assert.equal(s.sent.filter(event => event.type === 'response.create').length, 1);
+  assert.equal(s.transcripts.filter(item => item[0] === 'assistant').length, 0);
+  s.event({ type: 'response.created', response: { id: 'r2' } });
+  s.event({ type: 'response.audio_transcript.delta', response_id: 'r2', delta: '从头回答：这是蓝色杯子。' });
+  assert.equal(s.audio.plays, 1); assert.equal(s.audio.muted, false);
+  assert.equal(s.transcripts.at(-1)[1], '从头回答：这是蓝色杯子。'); assert.equal(s.realtime.state, 'speaking');
+  s.realtime.stop();
+});
+for (const asrFirst of [true, false]) test(`specialty handoff closes the turn before audio, ASR first=${asrFirst}`, async () => {
+  const s = fixture({ onTranscript(role) { if (role === 'user') { s.realtime.interrupt(); s.realtime.stop({ keepCamera: true }); } } });
+  await s.ready();
+  s.event({ type: 'input_audio_buffer.speech_started', item_id: 'one' });
+  s.event({ type: 'input_audio_buffer.speech_stopped', item_id: 'one' });
+  const answer = () => {
+    s.event({ type: 'response.created', response: { id: 'r1' } });
+    s.peer.ontrack({ streams: [stream(track('audio'))] });
+    s.event({ type: 'response.audio_transcript.delta', response_id: 'r1', delta: '重量是105克。' });
+  };
+  if (!asrFirst) { answer(); s.event({ type: 'response.done', response: { id: 'r1', status: 'cancelled' } }); }
+  s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'one', transcript: '请读屏幕尺寸和机身重量。' });
+  if (asrFirst) answer();
+  s.event({ type: 'response.done', response: { id: 'r1', status: 'cancelled' } });
+  s.peer.ontrack({ streams: [stream(track('audio'))] }); await tick();
+  assert.equal(s.audio.plays, 0); assert.equal(s.audio.muted, true); assert.equal(s.realtime.state, 'idle');
+  assert.equal(s.transcripts.filter(item => item[0] === 'assistant').length, 0);
+  assert.equal(s.camera.readyState, 'live');
+  assert.equal(s.sent.filter(event => event.type === 'response.create').length, 0);
+});
+test('the normal ASR-first conversation does not request an extra response', async () => {
+  const s = fixture(); await s.ready();
+  s.event({ type: 'input_audio_buffer.speech_started', item_id: 'one' });
+  s.event({ type: 'input_audio_buffer.speech_stopped', item_id: 'one' });
+  s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'one', transcript: '这是什么物品？' });
+  s.event({ type: 'response.created', response: { id: 'r1' } });
+  s.peer.ontrack({ streams: [stream(track('audio'))] });
+  assert.equal(s.audio.plays, 1); assert.equal(s.sent.filter(event => /response\.(create|cancel)/.test(event.type)).length, 0);
+  s.realtime.stop();
+});
+for (const action of ['next-turn', 'stop']) test(`deferred generation is cleared on ${action}`, async () => {
+  const s = fixture(); await s.ready();
+  s.event({ type: 'input_audio_buffer.speech_started', item_id: 'one' });
+  s.event({ type: 'input_audio_buffer.speech_stopped', item_id: 'one' });
+  s.event({ type: 'response.created', response: { id: 'r1' } });
+  if (action === 'stop') s.realtime.stop();
+  else s.event({ type: 'input_audio_buffer.speech_started', item_id: 'two' });
+  s.event({ type: 'response.done', response: { id: 'r1', status: 'cancelled' } });
+  s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'one', transcript: '旧问题' });
+  if (action === 'next-turn') {
+    s.event({ type: 'input_audio_buffer.speech_stopped', item_id: 'two' });
+    s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'two', transcript: '新问题' });
+  }
+  assert.equal(s.sent.filter(event => event.type === 'response.create').length, 0); assert.equal(s.audio.plays, 0);
+  s.realtime.stop();
+});

@@ -1,0 +1,31 @@
+{
+  "version": "2.0.0.1",
+  "code_commit": "f6e82d5",
+  "python_tests": 104,
+  "node_tests": 40,
+  "real_cases": 10,
+  "http_all_200": true,
+  "api_seconds": {
+    "min": 7.699,
+    "median": 9.067,
+    "max": 9.928
+  },
+  "answer_chars": {
+    "min": 76,
+    "max": 151
+  },
+  "human_voice": "Project owner confirmed recording/transcription in external Edge and Chrome; in-app browser captured silence; not target-user validation",
+  "recording_limit": "120 seconds; fake-clock boundary test, not a full 120-second human trial",
+  "working_tree_sha256": {
+    "server.py": "cd34468c1c073d7562ff4d1d555f87ed4cf1aa594f0d8b7209035c0cdac290ae",
+    "task_service.py": "3b0805103f83b894713b0f79230550e2783c895c8a580f495370065ecf791723",
+    "web/app.js": "fea3c6a98cfc12c7d94e4b13a2a4a1af0edced89aac90a444b97688b48cb4268",
+    "data/sources.json": "536ddb1c38dfc6e49df707e9238aa576b41ef8472f7c6ba12670e9cc84eff8e6"
+  },
+  "git_blob_sha256": {
+    "server.py": "530b97b2c251260f923e447d5cbd2d5f543b4f1aabaa2fd6abbf86b24c093593",
+    "task_service.py": "3b0805103f83b894713b0f79230550e2783c895c8a580f495370065ecf791723",
+    "web/app.js": "725d864cc220bd6fc3217130469234171f3bc09994f0a12dd94a2ad949b5d891",
+    "data/sources.json": "536ddb1c38dfc6e49df707e9238aa576b41ef8472f7c6ba12670e9cc84eff8e6"
+  }
+}

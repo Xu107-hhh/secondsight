@@ -1,0 +1,23 @@
+{
+  "environment": "Chromium synthetic media, real upstream WebRTC",
+  "events": [],
+  "failures": [
+    "No completed model response before observation deadline"
+  ],
+  "probe": {
+    "events": [],
+    "errors": [],
+    "audio": []
+  },
+  "ui": {
+    "state": "实时连接没有成功，请稍后重试或使用点按录音。",
+    "status": "实时连接没有成功，请稍后重试或使用点按录音。",
+    "answer": "",
+    "user": ""
+  },
+  "ended": {
+    "panelHidden": true,
+    "latePlaying": 0,
+    "cameraLive": false
+  }
+}

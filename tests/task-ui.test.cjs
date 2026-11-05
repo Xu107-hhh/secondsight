@@ -1,0 +1,1011 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const TaskClient = require('../web/task-client.js');
+const SceneObserver = require('../web/observe.js');
+const SecondSightChat = require('../web/desktop-chat.js');
+const tick = () => new Promise(resolve => setImmediate(resolve));
+const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { resolve, promise }; };
+const result = () => ({ state: { id: 'a', revision: 1, status: 'active', domain: 'aid', goal: '助视器比较' }, answer: '先确认使用距离', speech: '先确认使用距离', evidence: [], changes: [], warnings: [], missing: [], next_steps: [] });
+
+function fakeClock() {
+  let now = 0; let nextId = 0; const timers = new Map();
+  const schedule = (fn, delay, repeat) => { const id = ++nextId; timers.set(id, { fn, at: now + delay, repeat }); return id; };
+  return {
+    setTimeout: (fn, delay) => schedule(fn, delay, 0), clearTimeout: id => timers.delete(id),
+    setInterval: (fn, delay) => schedule(fn, delay, delay), clearInterval: id => timers.delete(id),
+    advance(ms) {
+      const end = now + ms;
+      while (true) {
+        const due = [...timers].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+        if (!due) break;
+        const [id, timer] = due; now = timer.at;
+        if (timer.repeat) timer.at += timer.repeat; else timers.delete(id);
+        timer.fn();
+      }
+      now = end;
+    },
+  };
+}
+
+function page(overrides = {}) {
+  let realtimeOptions; const realtimeCalls = [];
+  const realtime = { active: false, state: 'idle', start(value) { realtimeCalls.push(['start', value]); this.active = true; this.state = 'listening'; realtimeOptions.onState('listening', '已连接'); }, stop(value) { if (!this.active) return; realtimeCalls.push(['stop', value]); this.active = false; this.state = 'idle'; realtimeOptions.onState('idle'); }, interrupt() { realtimeCalls.push(['interrupt']); }, resumeAudio() {} };
+  const elements = new Map(); let doc; let recorder; const audios = []; const turns = []; const images = []; const offlineRenders = []; const documentEvents = new Map();
+  class Element {
+    get ownerDocument() { return doc; }
+    constructor(id = '') { this.id = id; this.hidden = false; this.open = false; this.disabled = false; this.value = ''; this.checked = false; this.children = []; this.listeners = {}; this.attributes = {}; this.style = { setProperty() {} }; this.classList = { toggle() {} }; }
+    addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
+    dispatch(type, properties = {}) { const event = { preventDefault() {}, target: this, ...properties }; for (const fn of this.listeners[type] || []) fn(event); }
+    append(...items) { this.children.push(...items); }
+    replaceChildren(...items) { this.children = items; }
+    setAttribute(name, value) { this.attributes[name] = value; }
+    removeAttribute(name) { delete this.attributes[name]; }
+    focus(options) { doc.activeElement = this; this.focusOptions = options; }
+    querySelectorAll() { return this.children; }
+    getClientRects() { return [1]; }
+    getBoundingClientRect() { return overrides.micBounds; }
+    showModal() { this.open = true; }
+    close() { this.open = false; this.dispatch('close'); }
+    click() { this.dispatch('click'); }
+    play() { return Promise.resolve(); }
+    pause() { this.pauseCalls = (this.pauseCalls || 0) + 1; }
+    load() {}
+    getContext() { return { drawImage() {} }; }
+    toDataURL() { return 'data:image/jpeg;base64,/9j/dGVzdA=='; }
+  }
+  const html = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8');
+  for (const [, id, tail] of html.matchAll(/id="([^"]+)"([^>]*)/g)) {
+    const element = new Element(id); elements.set(id, element);
+    const pressed = /aria-pressed="([^"]+)"/.exec(tail);
+    if (pressed) element.setAttribute('aria-pressed', pressed[1]);
+  }
+  doc = { getElementById: id => elements.get(id), body: new Element(), documentElement: new Element(), activeElement: new Element(), createElement: () => new Element(), querySelectorAll: () => [], addEventListener: (type, fn) => documentEvents.set(type, fn) };
+  const api = { turn: async body => { turns.push(body); return result(); }, synthesize: async () => new Blob(['audio']), transcribe: async () => '语音文本', health: async () => ({ ok: true }), ...overrides.api };
+  const tracks = [{ stop() {} }];
+  const saved = new Map([[TaskClient.PREFERENCES_KEY, JSON.stringify({ autoSpeak: overrides.autoSpeak || false })], ['ss_cfg', JSON.stringify({ rate: 1.2, legacy: true })]]);
+  const window = { localStorage: { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key) }, addEventListener() {}, AudioContext: class { async decodeAudioData() { if (overrides.decodeError) throw overrides.decodeError; return overrides.decodedAudio || { length: 1600, duration: 0.1, sampleRate: 16000, numberOfChannels: 1, getChannelData: () => new Float32Array(1600) }; } close() { return Promise.resolve(); } }, OfflineAudioContext: class {
+    constructor(channels, length, rate) { this.channels = channels; this.length = length; this.rate = rate; this.destination = {}; offlineRenders.push(this); }
+    createBufferSource() { this.source = { connect: target => { this.connectedTo = target; }, start: () => { this.started = true; } }; return this.source; }
+    startRendering() { return overrides.renderAudio ? overrides.renderAudio(this) : Promise.resolve({ getChannelData: () => new Float32Array(this.length).fill(0.25) }); }
+  } };
+  class Recorder {
+    static isTypeSupported() { return true; }
+    constructor(stream, options) { recorder = this; this.state = 'inactive'; this.mimeType = 'audio/webm'; this.options = options; }
+    start() { this.state = 'recording'; }
+    stop() { this.state = 'inactive'; this.ondataavailable?.({ data: new Blob(['audio']) }); this.onstop?.(); }
+  }
+  window.speechSynthesis = overrides.speechSynthesis;
+  window.matchMedia = () => ({ matches: Boolean(overrides.mobile), addEventListener() {} });
+  window.confirm = overrides.confirm || (() => true);
+  window.RTCPeerConnection = class {};
+  const context = { document: doc, window, navigator: { mediaDevices: { getUserMedia: overrides.getUserMedia || (async () => ({ getTracks: () => tracks })) } }, TaskClient, SceneObserver, TaskAPI: { createTaskAPI: () => api }, MediaRecorder: Recorder, Image: class { constructor() { images.push(this); this.naturalWidth = 100; this.naturalHeight = 100; } }, Blob, URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} }, Audio: class extends Element {
+    constructor() { super(); audios.push(this); }
+    play() { return overrides.playAudio ? overrides.playAudio(audios.length) : super.play(); }
+  }, SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } }, DOMException, AbortController, setTimeout, clearTimeout, setInterval, clearInterval, console, Float32Array, ...overrides.clock };
+  context.SecondSightRealtime = { createRealtime(options) { realtimeOptions = options; return realtime; } };
+  context.SecondSightChat = SecondSightChat;
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8'), context);
+  return { get: id => elements.get(id), turns, audios, images, saved, offlineRenders, realtime, realtimeCalls, realtimeOptions: () => realtimeOptions, active: () => doc.activeElement, recorder: () => recorder,
+    hide() { doc.visibilityState = 'hidden'; documentEvents.get('visibilitychange')?.(); } };
+}
+
+test('realtime requires its own consent and ordinary recording ends realtime', async () => {
+  const ui = page({ mobile: true });
+  ui.get('realtime-toggle').click();
+  assert.equal(ui.get('realtime-consent').open, true); assert.equal(ui.realtimeCalls.length, 0);
+  ui.get('realtime-confirm').click(); await tick();
+  assert.equal(ui.realtimeCalls[0][0], 'start'); assert.equal(ui.get('realtime-panel').hidden, false);
+  ui.get('tap-mic').click(); await tick();
+  assert.equal(ui.realtimeCalls.at(-1)[0], 'stop'); assert.equal(ui.recorder().state, 'recording');
+  ui.hide();
+});
+test('realtime handoff preserves prior photos and draft and prepares an evidence question', async () => {
+  const ui = page({ mobile: true }); await uploadPhotos(ui);
+  ui.get('question').value = '之前的补充';
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  ui.realtimeOptions().onTranscript('user', '这款到手就能朗读吗？', true);
+  ui.get('realtime-handoff').click();
+  assert.match(ui.get('question').value, /之前的补充/); assert.match(ui.get('question').value, /这款到手就能朗读吗/);
+  assert.equal(ui.get('photos').children.length, 1); assert.equal(ui.realtime.active, false);
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns[0].images.length, 1); assert.match(ui.turns[0].text, /依据/);
+});
+test('background and scene switches stop realtime while compare needs two known products', async () => {
+  const ui = page({ mobile: true });
+  ui.get('scene-aid').click();
+  assert.equal(ui.get('aid-compare').hidden, true);
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  ui.hide(); assert.equal(ui.realtime.active, false);
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  ui.get('scene-travel').click(); assert.equal(ui.realtime.active, false);
+});
+test('a new spoken turn hides handoff until its matching transcript arrives', async () => {
+  const ui = page({ mobile: true });
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  const rt = ui.realtimeOptions();
+  rt.onSpeechStart({ itemId: 'one' }); rt.onTranscript('user', '请把文字朗读给我听。', true, { itemId: 'one' });
+  assert.equal(ui.get('realtime-handoff').hidden, false);
+  rt.onSpeechStart({ itemId: 'two' });
+  assert.equal(ui.get('realtime-handoff').hidden, true);
+  rt.onTranscript('user', '旧朗读问题', true, { itemId: 'one' });
+  assert.equal(ui.get('realtime-handoff').hidden, true);
+  rt.onTranscript('user', '再朗读一下这段文字。', true, { itemId: 'two' });
+  ui.get('realtime-handoff').click();
+  assert.match(ui.get('question').value, /再朗读一下这段文字/); assert.doesNotMatch(ui.get('question').value, /旧朗读问题/);
+});
+test('full photo collection keeps realtime question and queues its frame until a slot is freed', async () => {
+  const ui = page({ mobile: true }); await uploadPhotos(ui, 4);
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  ui.get('camera-video').videoWidth = 640; ui.get('camera-video').videoHeight = 480;
+  const rt = ui.realtimeOptions(); rt.onSpeechStart({ itemId: 'one' }); rt.onSpeechEnd({ itemId: 'one' });
+  rt.onTranscript('user', '这款套餐包含朗读吗？', true, { itemId: 'one' });
+  ui.get('realtime-handoff').click();
+  assert.match(ui.get('question').value, /这款套餐/); assert.equal(ui.get('photos').children.length, 4);
+  assert.equal(ui.get('pending-realtime-note').hidden, false);
+  ui.get('task-form').dispatch('submit'); await tick(); assert.equal(ui.turns.length, 0);
+  ui.get('photos').children[0].children.at(-1).children[1].click();
+  assert.equal(ui.get('photos').children.length, 4); assert.equal(ui.get('pending-realtime-note').hidden, true);
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns[0].images.length, 4); assert.match(ui.turns[0].text, /这款套餐/);
+});
+test('explicit specs and specialty questions automatically become editable evidence drafts', async () => {
+  for (const question of ['请读一下屏幕尺寸和机身重量。', '这款到手就能朗读吗？', '请对比两款商品的参数。', '高铁还有四小时，怎么申请进站引导？']) {
+    const ui = page({ mobile: true }); ui.get('question').value = '已有补充';
+    ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+    ui.get('camera-video').videoWidth = 1280; ui.get('camera-video').videoHeight = 720;
+    const rt = ui.realtimeOptions(); rt.onSpeechStart({ itemId: 'one' }); rt.onSpeechEnd({ itemId: 'one' });
+    rt.onTranscript('user', question, true, { itemId: 'one' });
+    assert.equal(ui.realtime.active, false, question); assert.equal(ui.turns.length, 0, 'must wait for confirmation');
+    assert.ok(ui.get('question').value.includes(question)); assert.match(ui.get('question').value, /已有补充/);
+    assert.equal(ui.get('photos').children.length, 1); assert.match(ui.get('status').textContent, /核对/);
+    assert.ok(ui.realtimeCalls.some(call => call[0] === 'interrupt'));
+  }
+});
+test('ordinary object, color and general reading questions stay in realtime', async () => {
+  for (const question of ['这是什么物品？', '杯子是什么颜色？', '请读一下这张图上的文字。', '请把文字朗读给我听。']) {
+    const ui = page({ mobile: true }); ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+    const rt = ui.realtimeOptions(); rt.onSpeechStart({ itemId: 'one' }); rt.onSpeechEnd({ itemId: 'one' });
+    rt.onTranscript('user', question, true, { itemId: 'one' });
+    assert.equal(ui.realtime.active, true, question); assert.equal(ui.get('question').value, '');
+    rt.onTranscript('assistant', '可以，我来看看。', false); assert.equal(ui.get('realtime-answer').textContent, '可以，我来看看。');
+    ui.hide();
+  }
+});
+test('automatic handoff narrates only a safe transition when automatic reading is enabled', async () => {
+  const spoken = [];
+  const ui = page({ mobile: true, autoSpeak: true, api: { synthesize: async text => { spoken.push(text); return new Blob(['safe transition']); } } });
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  const rt = ui.realtimeOptions(); rt.onSpeechStart({ itemId: 'one' }); rt.onSpeechEnd({ itemId: 'one' });
+  rt.onTranscript('user', '请读机身重量。', true, { itemId: 'one' }); await tick();
+  assert.equal(ui.realtime.active, false); assert.match(spoken.join(''), /需要核对/);
+  assert.doesNotMatch(spoken.join(''), /105|123|重量是/); ui.get('stop-speech').click();
+});
+
+async function uploadPhotos(ui, count = 1) {
+  const start = ui.images.length;
+  ui.get('photo-files').files = Array.from({ length: count }, () => ({ type: 'image/png', size: 100 }));
+  ui.get('photo-files').dispatch('change');
+  for (let i = 0; i < count; i++) { ui.images[start + i].onload(); await tick(); }
+}
+
+test('inline composer swaps empty microphone for send and preserves its draft when closed', () => {
+  const ui = page({ mobile: true });
+  ui.get('type-question').click();
+  assert.equal(ui.active(), ui.get('question'));
+  assert.equal(ui.get('composer-mic').hidden, false);
+  assert.equal(ui.get('send').hidden, true);
+  const initialStatus = ui.get('status').textContent;
+  ui.get('question').value = '这款助视器能朗读吗？'; ui.get('question').dispatch('input');
+  assert.equal(ui.get('composer-mic').hidden, true);
+  assert.equal(ui.get('send').hidden, false);
+  assert.equal(ui.get('status').textContent, initialStatus, 'typing must not repeatedly announce input updates');
+  ui.get('close-editor').click();
+  assert.equal(ui.get('question').value, '这款助视器能朗读吗？');
+  ui.get('type-question').click();
+  ui.get('question').value = ' '; ui.get('question').dispatch('input');
+  assert.equal(ui.get('composer-mic').hidden, false);
+  assert.equal(ui.get('send').hidden, true);
+});
+
+test('inline composer does not submit a Chinese candidate while composition is active', async () => {
+  const ui = page({ mobile: true }); ui.get('type-question').click();
+  ui.get('question').dispatch('compositionstart');
+  ui.get('question').value = '助视器'; ui.get('question').dispatch('input');
+  ui.get('question').dispatch('keydown', { key: 'Enter', isComposing: true });
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns.length, 0);
+  ui.get('question').dispatch('compositionend');
+  ui.get('question').dispatch('keydown', { key: 'Enter', shiftKey: true }); await tick();
+  assert.equal(ui.turns.length, 0);
+  ui.get('question').dispatch('keydown', { key: 'Enter' }); await tick();
+  assert.equal(ui.turns.length, 1); assert.equal(ui.turns[0].text, '助视器');
+});
+
+test('inline microphone transcribes into the editor and waits for explicit send', async () => {
+  const ui = page({ mobile: true, api: { transcribe: async () => '我想了解这款助视器' } });
+  ui.get('type-question').click(); ui.get('composer-mic').click(); await tick();
+  assert.equal(ui.recorder().state, 'recording');
+  assert.equal(ui.get('composer-mic').attributes['aria-label'], '结束录音');
+  ui.get('composer-mic').click(); await tick();
+  assert.equal(ui.turns.length, 0);
+  assert.equal(ui.get('question').value, '我想了解这款助视器');
+  assert.equal(ui.get('send').hidden, false); assert.equal(ui.get('composer-mic').hidden, true);
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns[0].text, '我想了解这款助视器');
+});
+
+test('attachments are available on demand without losing the inline draft', async () => {
+  const ui = page({ mobile: true }); await uploadPhotos(ui);
+  ui.get('question').value = '这台的型号是什么？'; ui.get('type-question').click();
+  assert.equal(ui.get('materials-panel').open, false);
+  assert.equal(ui.get('attachment-summary').hidden, false);
+  ui.get('attachment-summary').click();
+  assert.equal(ui.get('materials-panel').open, true);
+  assert.equal(ui.active(), ui.get('materials-summary'));
+  ui.get('type-question').click();
+  assert.equal(ui.get('materials-panel').open, false);
+  assert.equal(ui.get('question').value, '这台的型号是什么？');
+  assert.equal(ui.get('photos').children.length, 1);
+});
+
+test('closing the aid camera returns focus to a visible control', async () => {
+  for (const mobile of [false, true]) {
+    const ui = page({ mobile }); ui.get('scene-aid').click();
+    await uploadPhotos(ui);
+    ui.get('type-question').click();
+    ui.get('open-camera').click(); await tick();
+    ui.get('close-camera').click();
+    assert.equal(ui.active(), ui.get(mobile ? 'question' : 'desktop-camera'));
+    assert.equal(ui.get('photos').children.length, 1);
+  }
+});
+
+test('mobile More opens secondary actions and returns focus when closed', () => {
+  const ui = page({ mobile: true });
+  const more = ui.get('more');
+  assert.ok(more, 'the compact dock needs a More control');
+  more.focus(); more.click();
+  assert.equal(ui.get('more-dialog').open, true);
+  ui.get('close-more').click();
+  assert.equal(ui.get('more-dialog').open, false);
+  assert.equal(ui.active(), more);
+  more.click(); ui.get('more-text').click();
+  assert.equal(ui.get('more-dialog').open, false);
+  assert.equal(ui.active(), ui.get('question'));
+});
+
+test('tap recording from More uses the main control to finish without reopening the dialog', async () => {
+  const ui = page({ mobile: true });
+  ui.get('more').click(); ui.get('more-tap').click(); await tick();
+  assert.equal(ui.get('more-dialog').open, false);
+  assert.equal(ui.get('mic-label').textContent, '结束录音');
+  assert.equal(ui.active(), ui.get('mic'));
+  ui.get('mic').dispatch('pointerdown', { pointerId: 1, button: 0 });
+  ui.get('mic').click(); await tick();
+  assert.equal(ui.turns.length, 1);
+  assert.equal(ui.get('mic-label').textContent, '按住说话');
+});
+
+test('local OCR exposes literal text and keeps the same attachment and draft for an explicit cloud turn', async () => {
+  let image;
+  const original = '型号 A\n<img src=x>';
+  const ui = page({ api: { localOCR: async data => { image = data; return { status: 'ok', text: original }; } } });
+  ui.get('question').value = '看这个型号'; ui.get('question').dispatch('input');
+  await uploadPhotos(ui);
+  assert.match(ui.get('status').textContent, /照片.*本机读字/);
+  assert.equal(ui.get('ocr-photo-field').hidden, true);
+  assert.equal(ui.get('ocr-continue').hidden, true);
+  ui.get('read-local').click(); await tick();
+  assert.equal(ui.get('ocr-text').textContent, original);
+  assert.equal(ui.get('ocr-continue').hidden, false);
+  assert.equal(ui.get('answer').hidden, true);
+  assert.equal(ui.turns.length, 0);
+  ui.get('ocr-continue').click();
+  assert.equal(ui.active(), ui.get('question'));
+  assert.equal(ui.get('question').value, '看这个型号');
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns[0].images[0].data_url, image);
+  assert.equal(ui.turns[0].focus_image_id, ui.turns[0].images[0].id);
+  assert.equal(ui.turns[0].text, '看这个型号');
+});
+
+test('capture announces that a photo is ready to read and makes it the current material', async () => {
+  const ui = page({ api: { localOCR: async () => ({ status: 'ok', text: '拍照识别原文' }) } });
+  ui.get('camera').click(); await tick();
+  ui.get('camera-video').videoWidth = 100; ui.get('camera-video').videoHeight = 100;
+  ui.get('capture').click();
+  assert.match(ui.get('status').textContent, /照片已拍好.*本机读字/);
+  assert.equal(ui.get('camera-dialog').open, false);
+  assert.equal(ui.get('ocr-photo').value, 'photo-1');
+  ui.get('read-local').click(); await tick();
+  assert.equal(ui.get('ocr-text').textContent, '拍照识别原文');
+});
+
+test('local stop and replay use only an explicitly local voice', async () => {
+  const spoken = []; let cloudSpeech = 0; let cancelled = 0;
+  const voice = { localService: true, lang: 'zh-CN' };
+  const ui = page({ autoSpeak: true, speechSynthesis: {
+    getVoices: () => [{ localService: false, lang: 'zh-CN', default: true }, voice],
+    speak: utterance => spoken.push(utterance), cancel: () => { cancelled++; },
+  }, api: { localOCR: async () => ({ status: 'ok', text: '原始型号' }), synthesize: async () => { cloudSpeech++; } } });
+  await uploadPhotos(ui);
+  ui.get('read-local').click(); await tick();
+  assert.equal(spoken[0].voice, voice);
+  assert.equal(spoken[0].text, '原始型号');
+  const beforeStop = cancelled;
+  ui.get('ocr-stop').focus(); ui.get('ocr-stop').click(); await tick();
+  assert.ok(cancelled > beforeStop);
+  assert.match(ui.get('ocr-status').textContent, /已停止/);
+  assert.equal(ui.get('ocr-text').textContent, '原始型号');
+  assert.equal(ui.active(), ui.get('ocr-replay'));
+  ui.get('ocr-replay').click(); await tick();
+  assert.equal(spoken[1].voice, voice);
+  ui.get('stop').click(); await tick();
+  assert.match(ui.get('ocr-status').textContent, /已停止/);
+  assert.equal(cloudSpeech, 0);
+});
+
+test('unavailable local speech retains the OCR text without invoking a remote voice', async () => {
+  let speeches = 0;
+  const ui = page({ autoSpeak: true, speechSynthesis: {
+    getVoices: () => [{ localService: false, lang: 'zh-CN' }], speak: () => { speeches++; }, cancel() {},
+  }, api: { localOCR: async () => ({ status: 'ok', text: '仍可阅读' }), synthesize: async () => { speeches++; } } });
+  await uploadPhotos(ui);
+  ui.get('read-local').click(); await tick();
+  assert.match(ui.get('ocr-status').textContent, /本地语音.*原文/);
+  assert.equal(ui.get('ocr-text').textContent, '仍可阅读');
+  assert.equal(speeches, 0);
+});
+
+test('changing the selected image or resetting a task rejects late local OCR results', async () => {
+  let pending = deferred(); let signal;
+  const ui = page({ api: { localOCR: (_data, options) => { signal = options.signal; return pending.promise; } } });
+  await uploadPhotos(ui, 2);
+  assert.equal(ui.get('ocr-photo-field').hidden, false);
+  ui.get('ocr-photo').value = 'photo-1'; ui.get('ocr-photo').dispatch('change');
+  ui.get('read-local').click();
+  assert.match(ui.get('ocr-status').textContent, /正在识别/);
+  ui.get('ocr-photo').value = 'photo-2'; ui.get('ocr-photo').dispatch('change');
+  assert.equal(signal.aborted, true);
+  pending.resolve({ status: 'ok', text: '迟到的第一张照片' }); await tick();
+  assert.equal(ui.get('ocr-text').hidden, true);
+  pending = deferred(); ui.get('read-local').click(); ui.get('new-task').click();
+  assert.equal(signal.aborted, true);
+  pending.resolve({ status: 'ok', text: '旧任务第二张照片' }); await tick();
+  assert.equal(ui.get('ocr-text').hidden, true);
+  assert.equal(ui.get('read-local').disabled, true);
+});
+
+test('full stop blocks a pending OCR response and removing the current image clears its result', async () => {
+  const pending = deferred(); let calls = 0;
+  const ui = page({ api: { localOCR: () => calls++ ? Promise.resolve({ status: 'ok', text: '重新识别原文' }) : pending.promise } });
+  await uploadPhotos(ui, 2);
+  ui.get('read-local').click(); ui.get('stop').click();
+  pending.resolve({ status: 'ok', text: '停止后迟到的原文' }); await tick();
+  assert.match(ui.get('ocr-status').textContent, /已停止等待识别结果/);
+  assert.equal(ui.get('ocr-text').hidden, true);
+  ui.get('read-local').click(); await tick();
+  assert.equal(ui.get('ocr-text').textContent, '重新识别原文');
+  const [, remove] = ui.get('photos').children[1].children[3].children;
+  remove.click();
+  assert.equal(ui.get('ocr-photo').value, 'photo-1');
+  assert.equal(ui.get('ocr-text').textContent, '');
+  assert.equal(ui.get('ocr-continue').hidden, true);
+  assert.equal(ui.active(), ui.get('question'));
+});
+
+test('a replacement clears the old OCR text, and no text and failure give separate recovery cues', async () => {
+  let response = { status: 'ok', text: '旧照片原文' };
+  const ui = page({ api: { localOCR: async () => {
+    if (response instanceof Error) throw response;
+    return response;
+  } } });
+  await uploadPhotos(ui);
+  ui.get('read-local').click(); await tick();
+  const [replace] = ui.get('photos').children[0].children[3].children;
+  replace.click(); await uploadPhotos(ui);
+  assert.equal(ui.get('ocr-photo').value, 'photo-1');
+  assert.equal(ui.get('ocr-text').hidden, true);
+  assert.equal(ui.get('ocr-text').textContent, '');
+  response = { status: 'no_text', text: '' };
+  ui.get('read-local').click(); await tick();
+  assert.match(ui.get('ocr-status').textContent, /没有识别到文字.*重拍/);
+  response = new Error('本机识别暂时不可用，请稍后重试。');
+  ui.get('read-local').click(); await tick();
+  assert.match(ui.get('ocr-status').textContent, /识别失败.*重试/);
+  assert.equal(ui.get('ocr-replay').hidden, true);
+});
+
+test('photo preparation blocks sending and survives editing the accompanying question', async () => {
+  const ui = page();
+  ui.get('photo-files').files = [{ type: 'image/png', size: 100 }];
+  ui.get('photo-files').dispatch('change');
+  ui.get('question').value = '帮我读重量'; ui.get('question').dispatch('input');
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns.length, 0);
+  assert.equal(ui.get('send').disabled, true);
+  assert.match(ui.get('status').textContent, /照片.*(读取|准备)/);
+  ui.images[0].onload(); await tick();
+  assert.equal(ui.get('photos').children.length, 1);
+  assert.equal(ui.get('send').disabled, false);
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns.length, 1);
+  assert.equal(ui.turns[0].images.length, 1);
+  assert.equal(ui.turns[0].text, '帮我读重量');
+});
+
+test('stopping photo preparation prevents late images from appearing and releases send', async () => {
+  const ui = page();
+  ui.get('photo-files').files = [{ type: 'image/png', size: 100 }];
+  ui.get('photo-files').dispatch('change');
+  ui.get('stop').click();
+  ui.images[0].onload(); await tick();
+  assert.equal(ui.get('photos').children.length, 0);
+  assert.equal(ui.get('send').disabled, false);
+  assert.match(ui.get('status').textContent, /已停止/);
+});
+
+test('new task cancels unfinished photo selection without restoring the old photo', async () => {
+  const ui = page();
+  ui.get('photo-files').files = [{ type: 'image/png', size: 100 }];
+  ui.get('photo-files').dispatch('change'); ui.get('new-task').click();
+  ui.images[0].onload(); await tick();
+  assert.equal(ui.get('photos').children.length, 0);
+  assert.equal(ui.get('send').disabled, false);
+});
+
+test('recognized speech remains editable and is only submitted after confirmation', async () => {
+  const ui = page({ api: { transcribe: async () => '这台注释器能朗读吗' } });
+  ui.get('mic').click(); await tick(); ui.get('mic').click(); await tick();
+  assert.equal(ui.turns.length, 0);
+  assert.equal(ui.get('question').value, '这台注释器能朗读吗');
+  assert.equal(ui.active(), ui.get('question'));
+  assert.match(ui.get('status').textContent, /确认.*发送/);
+  ui.get('question').value = '这台助视器能朗读吗'; ui.get('question').dispatch('input');
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns[0].text, '这台助视器能朗读吗');
+});
+
+test('recording uses the browser default microphone constraints and MediaRecorder format', async () => {
+  let requested;
+  const ui = page({ getUserMedia: async options => { requested = options; return { getTracks: () => [{ stop() {} }] }; } });
+  ui.get('mic').click(); await tick();
+  const options = ui.recorder().options;
+  ui.get('stop').click();
+  assert.deepEqual(JSON.parse(JSON.stringify(requested)), { audio: true });
+  assert.equal(options, undefined);
+});
+
+test('native offline audio rendering supplies the mono 16k PCM sent to ASR', async () => {
+  let wav;
+  const decoded = { length: 48000, duration: 1, sampleRate: 48000, numberOfChannels: 2, getChannelData: () => new Float32Array(48000).fill(0.8) };
+  const ui = page({ decodedAudio: decoded, api: { transcribe: async input => { wav = input; return '原生转换后的文本'; } } });
+  ui.get('mic').click(); await tick(); ui.get('mic').click(); await tick();
+  assert.equal(ui.offlineRenders.length, 1);
+  const render = ui.offlineRenders[0];
+  assert.equal(render.channels, 1); assert.equal(render.rate, 16000); assert.equal(render.length, 16000);
+  assert.equal(render.source.buffer, decoded); assert.equal(render.connectedTo, render.destination); assert.equal(render.started, true);
+  const view = new DataView(await wav.arrayBuffer());
+  assert.equal(view.getUint32(24, true), 16000); assert.equal(view.getUint32(40, true), 32000);
+  assert.equal(view.getInt16(44, true), 8191);
+  assert.equal(ui.get('question').value, '原生转换后的文本'); assert.equal(ui.turns.length, 0);
+});
+
+test('cancelling while native audio renders prevents stale recognition and preserves the new draft', async () => {
+  const rendered = deferred(); let transcripts = 0;
+  const ui = page({ renderAudio: () => rendered.promise, api: { transcribe: async () => { transcripts++; return '旧录音'; } } });
+  ui.get('mic').click(); await tick(); ui.get('mic').click(); await tick();
+  assert.equal(ui.offlineRenders.length, 1); assert.equal(transcripts, 0);
+  ui.get('new-task').click(); ui.get('question').value = '新的问题'; ui.get('question').dispatch('input');
+  rendered.resolve({ getChannelData: () => new Float32Array(1600).fill(0.25) }); await tick();
+  assert.equal(transcripts, 0); assert.equal(ui.turns.length, 0); assert.equal(ui.get('question').value, '新的问题');
+});
+
+test('recording remains active without a time counter or automatic stop', async () => {
+  const clock = fakeClock(); const gum = deferred(); let transcripts = 0;
+  const ui = page({ clock, getUserMedia: () => gum.promise, api: { transcribe: async () => { transcripts++; return '完整问题'; } } });
+  ui.get('mic').click(); clock.advance(30000);
+  assert.equal(ui.recorder(), undefined);
+  gum.resolve({ getTracks: () => [{ stop() {} }] }); await tick();
+  assert.equal(ui.get('record-clock'), undefined);
+  assert.match(ui.get('status').textContent, /麦克风已就绪/);
+  clock.advance(300000); await tick();
+  assert.equal(ui.recorder().state, 'recording'); assert.equal(transcripts, 0);
+  ui.get('mic').click(); await tick();
+  assert.equal(ui.recorder().state, 'inactive'); assert.equal(transcripts, 1);
+  assert.equal(ui.get('question').value, '完整问题'); assert.equal(ui.turns.length, 0);
+});
+
+test('manual recording stop transcribes once', async () => {
+  const clock = fakeClock(); let transcripts = 0;
+  const ui = page({ clock, api: { transcribe: async () => { transcripts++; return '短问题'; } } });
+  ui.get('mic').click(); await tick(); clock.advance(1000);
+  ui.get('mic').click(); await tick();
+  assert.equal(ui.recorder().state, 'inactive'); assert.equal(transcripts, 1);
+  clock.advance(120000); await tick();
+  assert.equal(transcripts, 1); assert.equal(ui.turns.length, 0);
+});
+
+test('mobile press and release keep the viewfinder open and send the release frame exactly once', async () => {
+  let cameraStops = 0; let micStops = 0; let transcriptCalls = 0;
+  const ui = page({ mobile: true, getUserMedia: async options => ({ getTracks: () => [{ stop() { if (options.audio) micStops++; else cameraStops++; } }] }),
+    api: { transcribe: async () => { transcriptCalls++; return '请读这一行文字'; } } });
+  ui.get('open-camera').click(); await tick();
+  const video = ui.get('camera-video'); video.videoWidth = 100; video.videoHeight = 100;
+  const stream = video.srcObject;
+  const mic = ui.get('mic');
+  mic.focus();
+  mic.dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true }); await tick();
+  assert.equal(ui.recorder().state, 'recording'); assert.equal(video.srcObject, stream);
+  assert.equal(ui.turns.length, 0);
+  mic.dispatch('pointerup', { pointerId: 1 }); mic.dispatch('click', { detail: 1 }); await tick();
+  assert.equal(ui.recorder().state, 'inactive'); assert.equal(video.srcObject, stream);
+  assert.equal(cameraStops, 0); assert.equal(micStops, 1); assert.equal(transcriptCalls, 1);
+  assert.equal(ui.turns.length, 1); assert.equal(ui.turns[0].text, '请读这一行文字');
+  assert.equal(ui.turns[0].images.length, 1); assert.equal(ui.turns[0].focus_image_id, ui.turns[0].images[0].id);
+  assert.equal(ui.get('photos').children.length, 0);
+  assert.equal(ui.active(), mic);
+});
+
+test('releasing a hold before permission resolves stops late microphone tracks without sending', async () => {
+  const gum = deferred(); let stops = 0;
+  const ui = page({ mobile: true, getUserMedia: () => gum.promise });
+  ui.get('mic').dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true });
+  ui.get('mic').dispatch('pointerup', { pointerId: 1 });
+  ui.get('mic').dispatch('click', { detail: 1 });
+  gum.resolve({ getTracks: () => [{ stop() { stops++; } }] }); await tick();
+  assert.equal(stops, 1); assert.equal(ui.recorder(), undefined); assert.equal(ui.turns.length, 0);
+  assert.match(ui.get('status').textContent, /点按录音/);
+});
+
+test('mobile hold accepts small finger drift but a deliberate drag away still cancels', async () => {
+  const ui = page({ mobile: true, micBounds: { left: 100, top: 200, right: 260, bottom: 260 } });
+  const mic = ui.get('mic');
+  mic.dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true }); await tick();
+  mic.dispatch('pointerup', { pointerId: 1, clientX: 263, clientY: 263 }); await tick();
+  assert.equal(ui.turns.length, 1);
+  mic.dispatch('pointerdown', { pointerId: 2, button: 0, isPrimary: true }); await tick();
+  mic.dispatch('pointerup', { pointerId: 2, clientX: 260, clientY: 155 }); await tick();
+  assert.equal(ui.turns.length, 1);
+  assert.match(ui.get('status').textContent, /取消/);
+});
+
+test('mobile tap recording keeps permission pending until granted and sends one question on the second tap', async () => {
+  const gum = deferred(); let calls = 0;
+  const ui = page({ mobile: true, getUserMedia: () => { calls++; return gum.promise; } });
+  const tap = ui.get('tap-mic');
+  assert.ok(tap, 'mobile voice must expose a real tap target');
+  tap.click();
+  assert.match(ui.get('status').textContent, /允许.*麦克风/);
+  gum.resolve({ getTracks: () => [{ stop() {} }] }); await tick();
+  assert.equal(tap.attributes['aria-pressed'], 'true');
+  assert.equal(tap.textContent, '结束录音');
+  tap.click(); await tick();
+  assert.equal(calls, 1);
+  assert.equal(tap.attributes['aria-pressed'], 'false');
+  assert.equal(ui.turns.length, 1);
+});
+
+test('mobile decode failure leaves camera and draft ready for a retry', async () => {
+  const ui = page({ mobile: true, decodeError: new DOMException('Unable to decode audio data', 'EncodingError') });
+  ui.get('open-camera').click(); await tick();
+  const stream = ui.get('camera-video').srcObject;
+  ui.get('question').value = '已有问题';
+  const mic = ui.get('mic');
+  mic.dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true }); await tick();
+  mic.dispatch('pointerup', { pointerId: 1 }); await tick();
+  assert.equal(ui.get('question').value, '已有问题');
+  assert.equal(ui.get('camera-video').srcObject, stream);
+  assert.equal(ui.turns.length, 0);
+  assert.match(ui.get('status').textContent, /录音无法读取.*点按录音/);
+});
+
+test('a mobile hold with a possible model error opens confirmation instead of submitting', async () => {
+  const ui = page({ mobile: true, api: { transcribe: async () => '这台注释器 Snow 21 能朗读吗' } });
+  ui.get('mic').dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true }); await tick();
+  ui.get('mic').dispatch('pointerup', { pointerId: 1 }); await tick();
+  assert.equal(ui.turns.length, 0);
+  assert.equal(ui.get('question').value, '这台注释器 Snow 21 能朗读吗');
+  assert.match(ui.get('status').textContent, /型号需要核对/);
+});
+
+test('an open camera permission prompt can resolve during a microphone hold', async () => {
+  const camera = deferred(); let stops = 0;
+  const stream = { getTracks: () => [{ stop() { stops++; } }] };
+  const ui = page({ mobile: true, getUserMedia: options => options.audio ? Promise.resolve({ getTracks: () => [{ stop() {} }] }) : camera.promise });
+  ui.get('open-camera').click();
+  ui.get('mic').dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true }); await tick();
+  camera.resolve(stream); await tick();
+  assert.equal(ui.get('camera-video').srcObject, stream); assert.equal(stops, 0);
+  assert.match(ui.get('status').textContent, /麦克风已就绪/);
+  ui.get('mic').dispatch('pointercancel', { pointerId: 1 }); await tick();
+  assert.equal(ui.get('camera-video').srcObject, stream); assert.equal(ui.recorder().state, 'inactive'); assert.equal(ui.turns.length, 0);
+});
+
+test('a hold released before camera permission resolves waits for text confirmation', async () => {
+  const camera = deferred();
+  const stream = { getTracks: () => [{ stop() {} }] };
+  const ui = page({ mobile: true, getUserMedia: options => options.audio ? Promise.resolve(stream) : camera.promise,
+    api: { transcribe: async () => '帮我读这张图' } });
+  ui.get('open-camera').click();
+  ui.get('mic').dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true }); await tick();
+  ui.get('mic').dispatch('pointerup', { pointerId: 1 }); await tick();
+  assert.equal(ui.turns.length, 0);
+  assert.equal(ui.get('question').value, '帮我读这张图');
+  assert.match(ui.get('status').textContent, /未取到当前画面/);
+  camera.resolve(stream); await tick();
+  assert.equal(ui.get('camera-video').srcObject, stream);
+});
+
+test('backgrounding while decoding a released hold prevents later transcription and questions', async () => {
+  const rendered = deferred(); let transcripts = 0;
+  const ui = page({ mobile: true, renderAudio: () => rendered.promise, api: { transcribe: async () => { transcripts++; return '旧录音'; } } });
+  ui.get('mic').dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true }); await tick();
+  ui.get('mic').dispatch('pointerup', { pointerId: 1 }); await tick();
+  assert.equal(ui.offlineRenders.length, 1);
+  ui.hide(); rendered.resolve({ getChannelData: () => new Float32Array(1600).fill(0.25) }); await tick();
+  assert.equal(transcripts, 0); assert.equal(ui.turns.length, 0);
+});
+
+test('camera voice keeps manually attached photos and an existing draft available', async () => {
+  const ui = page({ mobile: true, api: { transcribe: async () => '请读当前画面' } });
+  await uploadPhotos(ui, 4);
+  ui.get('type-question').click(); ui.get('question').value = '这是一段草稿';
+  ui.get('open-camera').click(); await tick();
+  ui.get('camera-video').videoWidth = 100; ui.get('camera-video').videoHeight = 100;
+  ui.get('mic').dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true }); await tick();
+  ui.get('mic').dispatch('pointerup', { pointerId: 1 }); await tick();
+  assert.equal(ui.turns.length, 0);
+  assert.equal(ui.get('question').value, '这是一段草稿\n请读当前画面');
+  assert.equal(ui.get('type-question').attributes['aria-expanded'], 'true');
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns[0].images.length, 1); assert.equal(ui.turns[0].focus_image_id, 'voice-frame');
+  assert.equal(ui.get('photos').children.length, 4);
+});
+
+test('long transcriptions and ambiguous terms without supporting evidence remain editable', async () => {
+  for (const [original, cue] of [['这台注释器可以朗读吗', /可能有词听错/], ['长'.repeat(4001), /较长.*缩短/]]) {
+    const ui = page({ mobile: true, api: { transcribe: async () => original } });
+    ui.get('mic').dispatch('pointerdown', { pointerId: 1, button: 0, isPrimary: true }); await tick();
+    ui.get('mic').dispatch('pointerup', { pointerId: 1 }); await tick();
+    assert.equal(ui.turns.length, 0); assert.equal(ui.get('question').value, original);
+    assert.match(ui.get('status').textContent, cue);
+  }
+});
+
+test('idle task does not claim microphone listening or show implementation changes', async () => {
+  const ui = page({ api: { turn: async () => ({ ...result(), changes: ['任务领域从general切换为aid。'] }) } });
+  ui.get('question').value = '读参数'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.doesNotMatch(ui.get('compose-title').textContent, /我在听/);
+  assert.equal(ui.get('changes-section').hidden, true);
+});
+
+test('failed follow-up labels its retained answer and retry clears the old error while busy', async () => {
+  let calls = 0; const retried = deferred();
+  const ui = page({ api: { turn: async () => { calls++; if (calls === 1) return result(); if (calls === 2) throw new Error('服务响应超时，请点击重试。'); return retried.promise; } } });
+  ui.get('question').value = '首轮'; ui.get('task-form').dispatch('submit'); await tick();
+  ui.get('question').value = '补充说明'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.match(ui.get('answer-indicator').textContent, /上一次/);
+  ui.get('retry').click(); await tick();
+  assert.equal(ui.get('error-panel').hidden, true);
+  assert.doesNotMatch(ui.get('status').textContent, /超时/);
+  assert.match(ui.get('status').textContent, /核对|重试/);
+  retried.resolve(result()); await tick();
+  assert.equal(ui.get('answer-indicator').textContent, '最新回答');
+});
+
+test('camera permission resolving after close always stops its tracks', async () => {
+  const gum = deferred(); let stops = 0;
+  const ui = page({ getUserMedia: () => gum.promise });
+  ui.get('camera').click(); assert.equal(ui.get('camera-dialog').open, false);
+  assert.equal(ui.get('close-camera').hidden, false);
+  ui.get('close-camera').click(); gum.resolve({ getTracks: () => [{ stop() { stops++; } }] });
+  await tick(); assert.equal(stops, 1); assert.equal(ui.get('camera-dialog').open, false);
+});
+
+test('desktop tap recording exposes its active main button and keeps inline camera on stop', async () => {
+  let cameraStops = 0; let micStops = 0;
+  const videoStream = { getTracks: () => [{ stop() { cameraStops++; } }] };
+  const ui = page({ getUserMedia: async constraints => constraints.video ? videoStream
+    : { getTracks: () => [{ stop() { micStops++; } }] } });
+  ui.get('open-camera').click(); await tick();
+  assert.equal(ui.get('camera-video').srcObject, videoStream);
+  ui.get('more').click(); ui.get('more-tap').click(); await tick();
+  assert.equal(ui.get('mic-label').textContent, '结束录音');
+  assert.equal(ui.get('mic').attributes['aria-pressed'], 'true');
+  assert.equal(cameraStops, 0);
+  ui.get('stop').click(); await tick();
+  assert.equal(ui.get('mic-label').textContent, '点击说话');
+  assert.equal(ui.get('camera-video').srcObject, videoStream);
+  assert.ok(micStops > 0); assert.equal(cameraStops, 0);
+  ui.get('close-camera').click();
+  assert.equal(cameraStops, 1);
+});
+
+test('desktop aid camera rejection returns focus to the visible photo entry', async () => {
+  const ui = page({ getUserMedia: async () => { throw new DOMException('Denied', 'NotAllowedError'); } });
+  ui.get('scene-aid').click(); ui.get('aid-start-camera').click(); await tick();
+  assert.equal(ui.active(), ui.get('desktop-camera'));
+  assert.match(ui.get('status').textContent, /权限未开启/);
+});
+
+test('late ASR cannot replace typed text or submit after an input edit', async () => {
+  const transcript = deferred(); let signal;
+  const ui = page({ api: { transcribe: (_wav, options) => { signal = options.signal; return transcript.promise; } } });
+  ui.get('mic').click(); await tick();
+  assert.equal(ui.recorder().state, 'recording');
+  ui.get('mic').click(); await tick();
+  ui.get('question').value = '保留这句'; ui.get('question').dispatch('input');
+  assert.equal(signal.aborted, true);
+  transcript.resolve('迟到的旧转写'); await tick();
+  assert.equal(ui.get('question').value, '保留这句'); assert.equal(ui.turns.length, 0);
+});
+
+test('TTS arriving after new task does not play or restore an old answer', async () => {
+  const audio = deferred(); const ui = page({ autoSpeak: true, api: { synthesize: () => audio.promise } });
+  ui.get('question').value = '比较助视器'; ui.get('task-form').dispatch('submit'); await tick();
+  ui.get('new-task').click(); audio.resolve(new Blob(['late audio'])); await tick();
+  assert.equal(ui.audios.length, 0); assert.equal(ui.get('answer').hidden, true);
+});
+
+test('late task response cannot survive ending or new task in actual UI', async () => {
+  const answer = deferred(); const ui = page({ api: { turn: () => answer.promise } });
+  ui.get('question').value = '旧问题'; ui.get('task-form').dispatch('submit');
+  ui.get('new-task').click(); answer.resolve(result()); await tick();
+  assert.equal(ui.get('answer').hidden, true);
+  assert.equal(ui.get('question').value, ''); assert.equal(ui.get('task-status').textContent, '尚未开始');
+});
+
+test('evidence and next query stored context without an unnecessary new photo turn', async () => {
+  const ui = page();
+  ui.get('question').value = '比较助视器'; ui.get('task-form').dispatch('submit'); await tick();
+  ui.get('question').value = '暂存的另一个问题'; ui.get('question').dispatch('input');
+  ui.get('query-evidence').click(); await tick();
+  assert.equal(ui.get('question').value, '暂存的另一个问题');
+  ui.get('query-next').click(); await tick();
+  assert.equal(ui.get('question').value, '暂存的另一个问题');
+  assert.equal(ui.turns[1].action, 'evidence'); assert.equal(ui.turns[1].text, '');
+  assert.deepEqual(Array.from(ui.turns[1].images), []);
+  assert.equal(ui.turns[2].action, 'next'); assert.equal(ui.turns[2].text, '');
+});
+
+test('explicitly selecting a different photo stops narration about the previous photo', async () => {
+  const ui = page({ autoSpeak: true });
+  await uploadPhotos(ui, 2);
+  ui.get('question').value = '读这张照片'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.audios.length, 1);
+  const audio = ui.audios[0];
+  ui.get('ocr-photo').value = 'photo-1'; ui.get('ocr-photo').dispatch('change');
+  assert.ok(audio.pauseCalls > 0);
+});
+
+test('server-ended task disables compose until the user starts a new task', async () => {
+  const ui = page({ api: { turn: async body => { const data = result(); if (body.action === 'end') data.state.status = 'ended'; return data; } } });
+  ui.get('question').value = '比较助视器'; ui.get('task-form').dispatch('submit'); await tick();
+  ui.get('end-task').click(); await tick();
+  assert.equal(ui.get('task-status').textContent, '已结束');
+  assert.equal(ui.get('send').disabled, true); assert.equal(ui.get('mic').disabled, true);
+  ui.get('new-task').click(); assert.equal(ui.get('send').disabled, false); assert.equal(ui.get('mic').disabled, false);
+});
+
+test('desktop reply preserves input focus and successful retry returns to input', async () => {
+  const ui = page();
+  ui.get('question').focus(); ui.get('question').value = '比较助视器'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.active(), ui.get('question'));
+  let calls = 0;
+  const retry = page({ api: { turn: async () => { if (!calls++) throw new Error('网络失败'); return result(); } } });
+  retry.get('task-form').dispatch('submit'); await tick();
+  retry.get('question').value = '比较助视器'; retry.get('task-form').dispatch('submit'); await tick();
+  retry.get('retry').focus(); retry.get('retry').click(); await tick();
+  assert.equal(retry.active(), retry.get('question'));
+});
+
+test('desktop next-step shortcut is absent when the answer has no next steps', async () => {
+  const ui = page();
+  ui.get('question').value = '遥控器在哪里'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.get('desktop-query-next').hidden, true);
+  assert.equal(ui.get('desktop-query-actions').hidden, true);
+});
+
+test('clear preferences preserves the v1 configuration on the same origin', () => {
+  const ui = page(); const legacy = ui.saved.get('ss_cfg');
+  ui.get('clear-storage').click();
+  assert.equal(ui.saved.has(TaskClient.PREFERENCES_KEY), false);
+  assert.equal(ui.saved.get('ss_cfg'), legacy);
+});
+
+test('initial unavailable health is actionable in the primary status', async () => {
+  const ui = page({ api: { health: async () => ({ ok: false }) } }); await tick();
+  assert.match(ui.get('status').textContent, /服务.*(尚未|暂|无法)/);
+  assert.match(ui.get('status').textContent, /稍后|联系/);
+});
+
+test('late initial health cannot overwrite an active task status', async () => {
+  const health = deferred(); const turn = deferred(); let checks = 0;
+  const ui = page({ api: { health: () => { checks++; return health.promise; }, turn: () => turn.promise } });
+  ui.get('question').value = '比较助视器'; ui.get('task-form').dispatch('submit');
+  const pending = ui.get('status').textContent;
+  health.resolve({ ok: false }); await tick();
+  assert.equal(checks, 1); assert.equal(ui.get('status').textContent, pending);
+  turn.resolve(result()); await tick();
+});
+
+test('mobile camera waits for permission, opens inline and releases when backgrounded', async () => {
+  let opens = 0; let stops = 0;
+  const ui = page({ mobile: true, getUserMedia: async options => {
+    opens++; assert.equal(options.video.facingMode.ideal, 'environment');
+    return { getTracks: () => [{ stop() { stops++; } }] };
+  } });
+  assert.equal(opens, 0);
+  assert.equal(ui.get('scene-look').attributes['aria-pressed'], 'true');
+  ui.get('open-camera').click(); await tick();
+  assert.equal(opens, 1); assert.equal(ui.get('camera-dialog').open, false);
+  assert.match(ui.get('status').textContent, /相机已就绪/);
+  ui.hide(); assert.equal(stops, 1); assert.equal(ui.get('camera-video').srcObject, null);
+});
+
+test('second camera frame becomes the current question focus and marks the previous answer', async () => {
+  const ui = page({ mobile: true });
+  for (const label of ['正面', '背面']) {
+    ui.get('open-camera').click(); await tick();
+    if (label === '背面') assert.match(ui.get('answer-indicator').textContent, /上一次回答.*当前取景/);
+    ui.get('camera-video').videoWidth = 100; ui.get('camera-video').videoHeight = 100;
+    ui.get('capture').click();
+    if (label === '背面') assert.match(ui.get('answer-indicator').textContent, /上一次/);
+    ui.get('question').value = `请读${label}`;
+    ui.get('task-form').dispatch('submit'); await tick();
+  }
+  assert.equal(ui.turns[0].focus_image_id, 'photo-1');
+  assert.equal(ui.turns[1].focus_image_id, 'photo-2');
+  assert.equal(ui.get('history-panel').hidden, false);
+});
+
+test('switching specialties confirms before resetting material and closes the camera for travel', async () => {
+  let accept = false; let confirms = 0; let stops = 0;
+  const ui = page({ mobile: true, confirm: () => { confirms++; return accept; },
+    getUserMedia: async () => ({ getTracks: () => [{ stop() { stops++; } }] }) });
+  ui.get('scene-aid').click();
+  await uploadPhotos(ui);
+  ui.get('open-camera').click(); await tick();
+  ui.get('scene-travel').click();
+  assert.equal(ui.get('scene-aid').attributes['aria-pressed'], 'true');
+  assert.equal(ui.get('photos').children.length, 1);
+  assert.equal(stops, 0);
+  accept = true; ui.get('scene-travel').click();
+  assert.equal(confirms, 2); assert.equal(stops, 1);
+  assert.equal(ui.get('scene-travel').attributes['aria-pressed'], 'true');
+  assert.equal(ui.get('photos').children.length, 0);
+  assert.equal(ui.get('question').placeholder, '请输入消息…');
+  ui.get('question').value = '高铁还有4小时出发'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns[0].state, null); assert.equal(ui.turns[0].images.length, 0);
+  assert.equal(ui.turns[0].text, '高铁还有4小时出发');
+});
+
+test('travel time shortcut prepares an editable question without submitting or inventing a ticket', async () => {
+  const ui = page({ mobile: true });
+  ui.get('scene-travel').click();
+  ui.get('travel-hours-24').click();
+  assert.match(ui.get('question').value, /24.*小时.*进站引导/);
+  assert.doesNotMatch(ui.get('question').value, /已.{0,2}(票|购)|低视力/);
+  assert.equal(ui.turns.length, 0);
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.get('question-echo').textContent, ui.turns[0].text);
+});
+
+test('aid configuration shortcut uses selected materials and preserves an unsent draft', async () => {
+  const ui = page({ mobile: true });
+  ui.get('scene-aid').click();
+  ui.get('aid-check-config').click();
+  assert.equal(ui.turns.length, 0);
+  await uploadPhotos(ui, 2);
+  ui.get('question').value = '我还想问续航';
+  ui.get('aid-check-config').click(); await tick();
+  assert.equal(ui.turns.length, 1);
+  assert.equal(ui.turns[0].images.length, 2);
+  assert.equal(ui.turns[0].focus_image_id, 'photo-2');
+  assert.match(ui.turns[0].text, /已选套餐/);
+  assert.equal(ui.get('question').value, '我还想问续航');
+});
+
+test('cloud-only read uses the selected image and preserves an unsent question', async () => {
+  const ui = page({ mobile: true, api: { health: async () => ({ ok: true, local_ocr: false }) } }); await tick();
+  await uploadPhotos(ui);
+  ui.get('question').value = '我下一轮想问重量'; ui.get('question').dispatch('input');
+  assert.equal(ui.get('read-local').textContent, '联网读图');
+  assert.equal(ui.get('camera-cloud-help').hidden, false);
+  assert.equal(ui.get('read-current').attributes['aria-describedby'], 'camera-cloud-help');
+  ui.get('read-local').click(); await tick();
+  assert.match(ui.turns[0].text, /文字.*原文/);
+  assert.equal(ui.turns[0].focus_image_id, 'photo-1');
+  assert.equal(ui.get('question').value, '我下一轮想问重量');
+});
+
+test('one-tap reading submits a live frame only, keeps the camera and uses that frame on explicit follow-up', async () => {
+  const calls = [];
+  const ui = page({ mobile: true, api: { health: async () => ({ ok: true, local_ocr: false }),
+    visual: async (kind, image) => { calls.push({ kind, image }); return { text: '包装正面\n型号 A', has_content: true }; },
+  } });
+  await tick(); await uploadPhotos(ui, 2);
+  ui.get('open-camera').click(); await tick();
+  const video = ui.get('camera-video'); video.videoWidth = 100; video.videoHeight = 100;
+  const stream = video.srcObject;
+  ui.get('question').value = '这是什么型号？';
+  ui.get('quick-read').focus(); ui.get('quick-read').click(); await tick();
+  assert.equal(calls.length, 1); assert.equal(calls[0].kind, 'read');
+  assert.equal(video.srcObject, stream);
+  assert.equal(ui.active(), ui.get('quick-read'));
+  assert.equal(ui.get('quick-result-full').textContent, '包装正面\n型号 A');
+  assert.equal(ui.turns.length, 0);
+  ui.get('stop-speech').click(); assert.equal(video.srcObject, stream);
+  ui.get('quick-follow-up').click(); ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.turns[0].text, '这是什么型号？');
+  assert.equal(ui.turns[0].images.length, 1);
+  assert.equal(ui.turns[0].focus_image_id, calls[0].image.id);
+});
+
+test('late one-tap results are dropped after a scene switch', async () => {
+  let signal;
+  const waiting = deferred();
+  const ui = page({ mobile: true, api: { visual: (_kind, _image, options) => { signal = options.signal; return waiting.promise; } } });
+  await uploadPhotos(ui);
+  ui.get('quick-describe').click();
+  ui.get('scene-travel').click();
+  assert.equal(signal.aborted, true);
+  waiting.resolve({ text: '旧场景', has_content: true }); await tick();
+  assert.equal(ui.get('quick-result').hidden, true);
+});
+
+test('OCR from the explicitly selected quick-read frame flags a conflicting spoken model before send', async () => {
+  const ui = page({ mobile: true, api: { localOCR: async () => ({ status: 'ok', text: 'Luna 6 电子助视器' }),
+    transcribe: async () => '这款 Snow 12 有多重？',
+  } });
+  await uploadPhotos(ui);
+  ui.get('quick-read').click(); await tick();
+  ui.get('quick-follow-up').click();
+  ui.get('tap-mic').click(); await tick();
+  ui.get('tap-mic').click(); await tick();
+  assert.equal(ui.turns.length, 0);
+  assert.match(ui.get('voice-suggestion-text').textContent, /型号.*核对/);
+});
+
+test('voice suggestions use known models and require an explicit choice while retaining the original', async () => {
+  const original = '我想了解这款注释器，型号是Snow12，另一款是Luna六。';
+  const ui = page({ api: { transcribe: async () => original } });
+  ui.get('mic').click(); await tick(); ui.get('mic').click(); await tick();
+  assert.equal(ui.get('question').value, original);
+  assert.equal(ui.get('voice-suggestion').hidden, false);
+  ui.get('apply-suggestion').click();
+  assert.equal(ui.get('question').value, '我想了解这款助视器，型号是Snow 12，另一款是Luna 6。');
+  assert.equal(ui.get('voice-original').textContent, original);
+  assert.equal(ui.turns.length, 0);
+  ui.get('restore-transcript').click();
+  assert.equal(ui.get('question').value, original);
+});
+
+test('a conflicting model number is flagged without inventing a correction', async () => {
+  const ui = page({ api: { localOCR: async () => ({ status: 'ok', text: '助视器 Snow 12' }), transcribe: async () => '这款Snow 21怎么样' } });
+  await uploadPhotos(ui); ui.get('read-local').click(); await tick();
+  ui.get('mic').click(); await tick(); ui.get('mic').click(); await tick();
+  assert.equal(ui.get('question').value, '这款Snow 21怎么样');
+  assert.equal(ui.get('apply-suggestion').hidden, true);
+  assert.match(ui.get('voice-suggestion-text').textContent, /型号.*核对/);
+});
+
+test('mobile answer keeps the current focus and manual replay uses already fetched audio after autoplay fails', async () => {
+  let syntheses = 0;
+  const ui = page({ mobile: true, autoSpeak: true,
+    playAudio: count => count === 1 ? Promise.reject(new DOMException('gesture required', 'NotAllowedError')) : Promise.resolve(),
+    api: { synthesize: async () => { syntheses++; return new Blob(['speech']); } },
+  });
+  ui.get('send').focus(); ui.get('question').value = '读这个型号'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(ui.active(), ui.get('send'));
+  assert.equal(ui.get('relisten').textContent, '播放回答');
+  assert.equal(ui.audios.length, 1);
+  ui.get('relisten').click();
+  assert.equal(ui.audios.length, 2);
+  assert.equal(syntheses, 1);
+  ui.get('stop').click(); await tick();
+});

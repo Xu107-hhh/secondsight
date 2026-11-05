@@ -1,0 +1,72 @@
+{
+  "thinking_probe": [
+    {
+      "label": "probe-baseline-r2-default-thinking",
+      "thinking": null,
+      "prompt_sha256": "f9f4e105e3e340bad6fbe864ced38baa347d872379f52d5ee3240166d7922c24",
+      "status": 200,
+      "usage": {
+        "completion_tokens": 3350,
+        "completion_tokens_details": {
+          "reasoning_tokens": 2716,
+          "text_tokens": 633
+        },
+        "prompt_tokens": 3347,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "image_tokens": 2631,
+          "text_tokens": 716
+        },
+        "total_tokens": 6697
+      },
+      "finish_reason": "stop",
+      "seconds": 42.87
+    },
+    {
+      "label": "probe-baseline-r2-no-thinking",
+      "thinking": false,
+      "prompt_sha256": "f9f4e105e3e340bad6fbe864ced38baa347d872379f52d5ee3240166d7922c24",
+      "status": 200,
+      "usage": {
+        "completion_tokens": 373,
+        "completion_tokens_details": {
+          "text_tokens": 373
+        },
+        "prompt_tokens": 3311,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "image_tokens": 2631,
+          "text_tokens": 680
+        },
+        "total_tokens": 3684
+      },
+      "finish_reason": "stop",
+      "seconds": 14.465
+    }
+  ],
+  "silence_probe": [
+    {
+      "port": 7864,
+      "input": "2s digital silence 16k mono PCM16",
+      "status": 200,
+      "response": {
+        "text": "助视器、电子助视器、盲杖、朗读、OCR、Snow 12、Luna 6、铁路、12306。"
+      },
+      "seconds": 8.409
+    },
+    {
+      "port": 7863,
+      "input": "2s digital silence 16k mono PCM16",
+      "status": 200,
+      "response": {
+        "text": "嗯。"
+      },
+      "seconds": 8.581
+    }
+  ],
+  "notes": [
+    "Thinking A/B was one sequence; second request reported 256 cached input tokens, so it is not a controlled aggregate benchmark.",
+    "Vocabulary context was removed after silent audio echoed it; do not attribute final ASR improvement to vocabulary.",
+    "Human raw audio was not retained. Wave duration and amplitude logs showed 1.5 seconds of digital silence in the in-app test."
+  ]
+}

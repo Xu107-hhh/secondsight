@@ -1,0 +1,155 @@
+{
+  "measurements": [
+    {
+      "width": 1440,
+      "height": 900,
+      "left": {
+        "x": 92,
+        "right": 738.640625,
+        "width": 646.640625
+      },
+      "composer": {
+        "x": 770.640625,
+        "width": 577.359375
+      },
+      "scene": "look"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "left": {
+        "x": 92,
+        "right": 738.640625,
+        "width": 646.640625
+      },
+      "composer": {
+        "x": 770.640625,
+        "width": 577.359375
+      },
+      "scene": "aid"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "left": {
+        "x": 92,
+        "right": 738.640625,
+        "width": 646.640625
+      },
+      "composer": {
+        "x": 770.640625,
+        "width": 577.359375
+      },
+      "scene": "travel"
+    },
+    {
+      "width": 1440,
+      "largest_text": true,
+      "double_text": true
+    },
+    {
+      "width": 1280,
+      "height": 720,
+      "left": {
+        "x": 32,
+        "right": 657.5,
+        "width": 625.5
+      },
+      "composer": {
+        "x": 689.5,
+        "width": 558.5
+      },
+      "scene": "look"
+    },
+    {
+      "width": 1280,
+      "height": 720,
+      "left": {
+        "x": 32,
+        "right": 657.5,
+        "width": 625.5
+      },
+      "composer": {
+        "x": 689.5,
+        "width": 558.5
+      },
+      "scene": "aid"
+    },
+    {
+      "width": 1280,
+      "height": 720,
+      "left": {
+        "x": 32,
+        "right": 657.5,
+        "width": 625.5
+      },
+      "composer": {
+        "x": 689.5,
+        "width": 558.5
+      },
+      "scene": "travel"
+    },
+    {
+      "width": 1280,
+      "largest_text": true,
+      "double_text": true
+    },
+    {
+      "width": 900,
+      "height": 700,
+      "left": {
+        "x": 20,
+        "right": 440,
+        "width": 420
+      },
+      "composer": {
+        "x": 460,
+        "width": 420
+      },
+      "scene": "look"
+    },
+    {
+      "width": 900,
+      "height": 700,
+      "left": {
+        "x": 20,
+        "right": 440,
+        "width": 420
+      },
+      "composer": {
+        "x": 460,
+        "width": 420
+      },
+      "scene": "aid"
+    },
+    {
+      "width": 900,
+      "height": 700,
+      "left": {
+        "x": 20,
+        "right": 440,
+        "width": 420
+      },
+      "composer": {
+        "x": 460,
+        "width": 420
+      },
+      "scene": "travel"
+    },
+    {
+      "width": 900,
+      "largest_text": true,
+      "double_text": true
+    }
+  ],
+  "submitted_questions": [
+    "请保留这张图的追问 1440",
+    "等待取消测试",
+    "请保留这张图的追问 1280",
+    "等待取消测试",
+    "请保留这张图的追问 900",
+    "等待取消测试"
+  ],
+  "errors": [],
+  "scope": "Desktop layout and mocked task/realtime flow; not real model, physical speech or TalkBack acceptance."
+}

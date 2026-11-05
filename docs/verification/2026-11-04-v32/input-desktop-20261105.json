@@ -1,0 +1,633 @@
+{
+  "date": "2026-11-05",
+  "baseline": "11b8e7e",
+  "deployment": "local only",
+  "node": {
+    "failed": 0,
+    "suites": [
+      "task-ui",
+      "realtime",
+      "task-client"
+    ],
+    "passed": 94
+  },
+  "browser": {
+    "desktop": {
+      "measurements": [
+        {
+          "width": 1440,
+          "height": 900,
+          "conversation": {
+            "x": 92,
+            "right": 828.796875,
+            "width": 736.796875
+          },
+          "composer": {
+            "x": 92,
+            "width": 736.796875
+          },
+          "materials": {
+            "x": 856.796875,
+            "width": 491.203125
+          },
+          "scene": "look"
+        },
+        {
+          "width": 1440,
+          "height": 900,
+          "conversation": {
+            "x": 92,
+            "right": 828.796875,
+            "width": 736.796875
+          },
+          "composer": {
+            "x": 92,
+            "width": 736.796875
+          },
+          "materials": {
+            "x": 856.796875,
+            "width": 491.203125
+          },
+          "scene": "aid"
+        },
+        {
+          "width": 1440,
+          "height": 900,
+          "conversation": {
+            "x": 92,
+            "right": 828.796875,
+            "width": 736.796875
+          },
+          "composer": {
+            "x": 92,
+            "width": 736.796875
+          },
+          "materials": {
+            "x": 856.796875,
+            "width": 491.203125
+          },
+          "scene": "travel"
+        },
+        {
+          "width": 1440,
+          "largest_text": true,
+          "double_text": true
+        },
+        {
+          "width": 1280,
+          "height": 720,
+          "conversation": {
+            "x": 32,
+            "right": 744.796875,
+            "width": 712.796875
+          },
+          "composer": {
+            "x": 32,
+            "width": 712.796875
+          },
+          "materials": {
+            "x": 772.796875,
+            "width": 475.203125
+          },
+          "scene": "look"
+        },
+        {
+          "width": 1280,
+          "height": 720,
+          "conversation": {
+            "x": 32,
+            "right": 744.796875,
+            "width": 712.796875
+          },
+          "composer": {
+            "x": 32,
+            "width": 712.796875
+          },
+          "materials": {
+            "x": 772.796875,
+            "width": 475.203125
+          },
+          "scene": "aid"
+        },
+        {
+          "width": 1280,
+          "height": 720,
+          "conversation": {
+            "x": 32,
+            "right": 744.796875,
+            "width": 712.796875
+          },
+          "composer": {
+            "x": 32,
+            "width": 712.796875
+          },
+          "materials": {
+            "x": 772.796875,
+            "width": 475.203125
+          },
+          "scene": "travel"
+        },
+        {
+          "width": 1280,
+          "largest_text": true,
+          "double_text": true
+        },
+        {
+          "width": 900,
+          "height": 700,
+          "conversation": {
+            "x": 20,
+            "right": 510,
+            "width": 490
+          },
+          "composer": {
+            "x": 20,
+            "width": 490
+          },
+          "materials": {
+            "x": 530,
+            "width": 350
+          },
+          "scene": "look"
+        },
+        {
+          "width": 900,
+          "height": 700,
+          "conversation": {
+            "x": 20,
+            "right": 510,
+            "width": 490
+          },
+          "composer": {
+            "x": 20,
+            "width": 490
+          },
+          "materials": {
+            "x": 530,
+            "width": 350
+          },
+          "scene": "aid"
+        },
+        {
+          "width": 900,
+          "height": 700,
+          "conversation": {
+            "x": 20,
+            "right": 510,
+            "width": 490
+          },
+          "composer": {
+            "x": 20,
+            "width": 490
+          },
+          "materials": {
+            "x": 530,
+            "width": 350
+          },
+          "scene": "travel"
+        },
+        {
+          "width": 900,
+          "largest_text": true,
+          "double_text": true
+        },
+        {
+          "desktop_example": "aid-device",
+          "attachment_preserved": true,
+          "automatic_submission": false
+        }
+      ],
+      "submitted_questions": [
+        "请保留这张图的追问 1440",
+        "等待取消测试",
+        "请保留这张图的追问 1280",
+        "等待取消测试",
+        "请保留这张图的追问 900",
+        "等待取消测试"
+      ],
+      "errors": [],
+      "scope": "Desktop layout and mocked task/realtime flow; not real model, physical speech or TalkBack acceptance."
+    },
+    "composer": {
+      "checks": [
+        {
+          "width": 390,
+          "height": 844,
+          "scene": "look",
+          "empty_mic_text_send_clear_mic": true,
+          "material_form_collapsed": true
+        },
+        {
+          "width": 390,
+          "height": 844,
+          "scene": "aid",
+          "empty_mic_text_send_clear_mic": true,
+          "material_form_collapsed": true
+        },
+        {
+          "width": 390,
+          "height": 844,
+          "scene": "travel",
+          "empty_mic_text_send_clear_mic": true,
+          "material_form_collapsed": true
+        },
+        {
+          "width": 320,
+          "height": 568,
+          "scene": "look",
+          "empty_mic_text_send_clear_mic": true,
+          "material_form_collapsed": true
+        },
+        {
+          "width": 320,
+          "height": 568,
+          "scene": "aid",
+          "empty_mic_text_send_clear_mic": true,
+          "material_form_collapsed": true
+        },
+        {
+          "width": 320,
+          "height": 568,
+          "scene": "travel",
+          "empty_mic_text_send_clear_mic": true,
+          "material_form_collapsed": true
+        },
+        {
+          "ime_candidate_not_sent": true,
+          "explicit_send_once": true,
+          "typing_status_changes": []
+        },
+        {
+          "failure_preserves_draft_photo": true,
+          "viewport_resize_preserves_draft_photo": true,
+          "keyboard_scope": "Viewport-size simulation only; no real soft keyboard."
+        }
+      ],
+      "desktop_always_visible_input": true,
+      "submitted_questions": [
+        "助视器 Snow 12 有朗读吗？",
+        "失败恢复：这台的所选套餐包含朗读吗？",
+        "电脑键盘发送"
+      ],
+      "errors": [],
+      "scope": "Mocked composer behavior and viewport layout; not real model, microphone transcription, phone keyboard or TalkBack acceptance."
+    },
+    "examples": {
+      "suite": "desktop-examples",
+      "cases": 6,
+      "requests": 6,
+      "sampleFailure": "recoverable",
+      "errors": []
+    },
+    "scenes": {
+      "measurements": [
+        {
+          "scene": "look",
+          "width": 390,
+          "height": 844,
+          "scrollWidth": 390,
+          "dockTop": 714,
+          "targets": [
+            {
+              "id": "mic",
+              "width": 246,
+              "height": 52,
+              "top": 776,
+              "bottom": 828,
+              "reachable": true
+            },
+            {
+              "id": "upload",
+              "width": 52,
+              "height": 52,
+              "top": 776,
+              "bottom": 828,
+              "reachable": true
+            },
+            {
+              "id": "type-question",
+              "width": 52,
+              "height": 52,
+              "top": 776,
+              "bottom": 828,
+              "reachable": true
+            }
+          ]
+        },
+        {
+          "scene": "aid",
+          "width": 390,
+          "height": 844,
+          "scrollWidth": 390,
+          "dockTop": 714,
+          "targets": [
+            {
+              "id": "mic",
+              "width": 246,
+              "height": 52,
+              "top": 776,
+              "bottom": 828,
+              "reachable": true
+            },
+            {
+              "id": "upload",
+              "width": 52,
+              "height": 52,
+              "top": 776,
+              "bottom": 828,
+              "reachable": true
+            },
+            {
+              "id": "type-question",
+              "width": 52,
+              "height": 52,
+              "top": 776,
+              "bottom": 828,
+              "reachable": true
+            }
+          ]
+        },
+        {
+          "scene": "travel",
+          "width": 390,
+          "height": 844,
+          "scrollWidth": 390,
+          "dockTop": 714,
+          "targets": [
+            {
+              "id": "mic",
+              "width": 246,
+              "height": 52,
+              "top": 776,
+              "bottom": 828,
+              "reachable": true
+            },
+            {
+              "id": "upload",
+              "width": 52,
+              "height": 52,
+              "top": 776,
+              "bottom": 828,
+              "reachable": true
+            },
+            {
+              "id": "type-question",
+              "width": 52,
+              "height": 52,
+              "top": 776,
+              "bottom": 828,
+              "reachable": true
+            }
+          ]
+        },
+        {
+          "scene": "travel",
+          "width": 390,
+          "height": 844,
+          "scrollWidth": 390,
+          "dockTop": 714,
+          "targets": [
+            {
+              "id": "mic",
+              "width": 246,
+              "height": 52,
+              "top": 776,
+              "bottom": 828,
+              "reachable": true
+            },
+            {
+              "id": "upload",
+              "width": 52,
+              "height": 52,
+              "top": 776,
+              "bottom": 828,
+              "reachable": true
+            },
+            {
+              "id": "type-question",
+              "width": 52,
+              "height": 52,
+              "top": 776,
+              "bottom": 828,
+              "reachable": true
+            }
+          ]
+        },
+        {
+          "scene": "look",
+          "width": 320,
+          "height": 568,
+          "scrollWidth": 320,
+          "dockTop": 438,
+          "targets": [
+            {
+              "id": "mic",
+              "width": 176,
+              "height": 52,
+              "top": 500,
+              "bottom": 552,
+              "reachable": true
+            },
+            {
+              "id": "upload",
+              "width": 52,
+              "height": 52,
+              "top": 500,
+              "bottom": 552,
+              "reachable": true
+            },
+            {
+              "id": "type-question",
+              "width": 52,
+              "height": 52,
+              "top": 500,
+              "bottom": 552,
+              "reachable": true
+            }
+          ]
+        },
+        {
+          "scene": "aid",
+          "width": 320,
+          "height": 568,
+          "scrollWidth": 320,
+          "dockTop": 438,
+          "targets": [
+            {
+              "id": "mic",
+              "width": 176,
+              "height": 52,
+              "top": 500,
+              "bottom": 552,
+              "reachable": true
+            },
+            {
+              "id": "upload",
+              "width": 52,
+              "height": 52,
+              "top": 500,
+              "bottom": 552,
+              "reachable": true
+            },
+            {
+              "id": "type-question",
+              "width": 52,
+              "height": 52,
+              "top": 500,
+              "bottom": 552,
+              "reachable": true
+            }
+          ]
+        },
+        {
+          "scene": "travel",
+          "width": 320,
+          "height": 568,
+          "scrollWidth": 320,
+          "dockTop": 438,
+          "targets": [
+            {
+              "id": "mic",
+              "width": 176,
+              "height": 52,
+              "top": 500,
+              "bottom": 552,
+              "reachable": true
+            },
+            {
+              "id": "upload",
+              "width": 52,
+              "height": 52,
+              "top": 500,
+              "bottom": 552,
+              "reachable": true
+            },
+            {
+              "id": "type-question",
+              "width": 52,
+              "height": 52,
+              "top": 500,
+              "bottom": 552,
+              "reachable": true
+            }
+          ]
+        },
+        {
+          "scene": "travel",
+          "width": 320,
+          "height": 568,
+          "scrollWidth": 320,
+          "dockTop": 438,
+          "targets": [
+            {
+              "id": "mic",
+              "width": 176,
+              "height": 52,
+              "top": 500,
+              "bottom": 552,
+              "reachable": true
+            },
+            {
+              "id": "upload",
+              "width": 52,
+              "height": 52,
+              "top": 500,
+              "bottom": 552,
+              "reachable": true
+            },
+            {
+              "id": "type-question",
+              "width": 52,
+              "height": 52,
+              "top": 500,
+              "bottom": 552,
+              "reachable": true
+            }
+          ]
+        }
+      ],
+      "submitted_questions": [
+        "这款辅具的已选套餐包含哪些功能？文字朗读是否需要另外开通？请核对图片并告诉我该怎么问卖家。",
+        "高铁还有 24 小时发车，我想申请重点旅客进站引导，现在怎么申请？",
+        "高铁还有 4 小时发车，我想申请重点旅客进站引导，现在怎么申请？",
+        "这款辅具的已选套餐包含哪些功能？文字朗读是否需要另外开通？请核对图片并告诉我该怎么问卖家。",
+        "高铁还有 24 小时发车，我想申请重点旅客进站引导，现在怎么申请？",
+        "高铁还有 4 小时发车，我想申请重点旅客进站引导，现在怎么申请？"
+      ],
+      "errors": []
+    },
+    "realtime": {
+      "kind": "mock protocol / Chromium media emulation",
+      "measurements": [
+        {
+          "width": 320,
+          "overflow": false,
+          "buttons": [
+            {
+              "id": "realtime-interrupt",
+              "width": 75.28125,
+              "height": 48,
+              "top": 494,
+              "bottom": 542,
+              "reachable": true
+            },
+            {
+              "id": "realtime-handoff",
+              "width": 101.921875,
+              "height": 48,
+              "top": 494,
+              "bottom": 542,
+              "reachable": true
+            },
+            {
+              "id": "realtime-end",
+              "width": 75.28125,
+              "height": 48,
+              "top": 494,
+              "bottom": 542,
+              "reachable": true
+            }
+          ]
+        },
+        {
+          "width": 390,
+          "overflow": false,
+          "buttons": [
+            {
+              "id": "realtime-interrupt",
+              "width": 75.28125,
+              "height": 48,
+              "top": 770,
+              "bottom": 818,
+              "reachable": true
+            },
+            {
+              "id": "realtime-handoff",
+              "width": 101.921875,
+              "height": 48,
+              "top": 770,
+              "bottom": 818,
+              "reachable": true
+            },
+            {
+              "id": "realtime-end",
+              "width": 75.28125,
+              "height": 48,
+              "top": 770,
+              "bottom": 818,
+              "reachable": true
+            }
+          ]
+        }
+      ],
+      "errors": []
+    }
+  },
+  "untested": [
+    "real phone keyboard",
+    "TalkBack",
+    "Safari",
+    "Lenovo tablet",
+    "designated Intel offline OCR"
+  ]
+}

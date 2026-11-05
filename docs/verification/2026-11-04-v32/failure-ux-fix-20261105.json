@@ -1,0 +1,573 @@
+{
+  "date": "2026-11-05",
+  "baseline": "1b9c88f",
+  "deployment": "local only",
+  "root_cause": "next action with valid signed state and empty next_steps fell through to missing input HTTP400",
+  "tests": {
+    "failures": 0,
+    "service": 108,
+    "node": 102,
+    "integration": 30
+  },
+  "live_endpoint": {
+    "first_status": 200,
+    "first_answer": "你好，可以给我一张照片帮你看，也可以问辅具或出行问题。",
+    "next_steps": [],
+    "state_signed": true,
+    "next_status": 200,
+    "next_answer": "当前回答没有额外的下一步。你可以继续提问，或补充想完成的事。",
+    "state_preserved": true
+  },
+  "results": {
+    "failureLayout": {
+      "measurements": [
+        {
+          "label": "1440: attached success",
+          "width": 1440,
+          "height": 900,
+          "footerHeight": 160.8125,
+          "composerTop": 721.078125,
+          "messageTop": 401.390625,
+          "messageBottom": 434.765625,
+          "messageHit": true,
+          "coveringElement": "chat-message-text",
+          "inputHeight": 50,
+          "actionWidth": 48,
+          "actionHeight": 48,
+          "actionHit": true,
+          "horizontalOverflow": false
+        },
+        {
+          "label": "1440: attached failure",
+          "width": 1440,
+          "height": 900,
+          "footerHeight": 133,
+          "composerTop": 749.421875,
+          "messageTop": 502.296875,
+          "messageBottom": 526.109375,
+          "messageHit": true,
+          "coveringElement": "chat-state",
+          "inputHeight": 50,
+          "actionWidth": 48,
+          "actionHeight": 48,
+          "actionHit": true,
+          "horizontalOverflow": false
+        },
+        {
+          "label": "1440: retry success",
+          "width": 1440,
+          "height": 900,
+          "footerHeight": 160.8125,
+          "composerTop": 721.515625,
+          "messageTop": 401.828125,
+          "messageBottom": 435.203125,
+          "messageHit": true,
+          "coveringElement": "chat-message-text",
+          "inputHeight": 50,
+          "actionWidth": 48,
+          "actionHeight": 48,
+          "actionHit": true,
+          "horizontalOverflow": false
+        },
+        {
+          "label": "1440: third reply",
+          "width": 1440,
+          "height": 900,
+          "footerHeight": 160.8125,
+          "composerTop": 720.953125,
+          "messageTop": 401.265625,
+          "messageBottom": 434.640625,
+          "messageHit": true,
+          "coveringElement": "chat-message-text",
+          "inputHeight": 50,
+          "actionWidth": 48,
+          "actionHeight": 48,
+          "actionHit": true,
+          "horizontalOverflow": false
+        },
+        {
+          "label": "1280: attached success",
+          "width": 1280,
+          "height": 720,
+          "footerHeight": 160.8125,
+          "composerTop": 541.078125,
+          "messageTop": 221.390625,
+          "messageBottom": 254.765625,
+          "messageHit": true,
+          "coveringElement": "chat-message-text",
+          "inputHeight": 50,
+          "actionWidth": 48,
+          "actionHeight": 48,
+          "actionHit": true,
+          "horizontalOverflow": false
+        },
+        {
+          "label": "1280: attached failure",
+          "width": 1280,
+          "height": 720,
+          "footerHeight": 133,
+          "composerTop": 569.421875,
+          "messageTop": 322.296875,
+          "messageBottom": 346.109375,
+          "messageHit": true,
+          "coveringElement": "chat-state",
+          "inputHeight": 50,
+          "actionWidth": 48,
+          "actionHeight": 48,
+          "actionHit": true,
+          "horizontalOverflow": false
+        },
+        {
+          "label": "1280: retry success",
+          "width": 1280,
+          "height": 720,
+          "footerHeight": 160.8125,
+          "composerTop": 541.515625,
+          "messageTop": 221.828125,
+          "messageBottom": 255.203125,
+          "messageHit": true,
+          "coveringElement": "chat-message-text",
+          "inputHeight": 50,
+          "actionWidth": 48,
+          "actionHeight": 48,
+          "actionHit": true,
+          "horizontalOverflow": false
+        },
+        {
+          "label": "1280: third reply",
+          "width": 1280,
+          "height": 720,
+          "footerHeight": 160.8125,
+          "composerTop": 540.953125,
+          "messageTop": 221.265625,
+          "messageBottom": 254.640625,
+          "messageHit": true,
+          "coveringElement": "chat-message-text",
+          "inputHeight": 50,
+          "actionWidth": 48,
+          "actionHeight": 48,
+          "actionHit": true,
+          "horizontalOverflow": false
+        },
+        {
+          "label": "900: attached success",
+          "width": 900,
+          "height": 700,
+          "footerHeight": 157.578125,
+          "composerTop": 524.515625,
+          "messageTop": 207.953125,
+          "messageBottom": 239.5625,
+          "messageHit": true,
+          "coveringElement": "chat-message-text",
+          "inputHeight": 48,
+          "actionWidth": 48,
+          "actionHeight": 48,
+          "actionHit": true,
+          "horizontalOverflow": false
+        },
+        {
+          "label": "900: attached failure",
+          "width": 900,
+          "height": 700,
+          "footerHeight": 131,
+          "composerTop": 550.96875,
+          "messageTop": 306.4375,
+          "messageBottom": 329.015625,
+          "messageHit": true,
+          "coveringElement": "chat-state",
+          "inputHeight": 48,
+          "actionWidth": 48,
+          "actionHeight": 48,
+          "actionHit": true,
+          "horizontalOverflow": false
+        },
+        {
+          "label": "900: retry success",
+          "width": 900,
+          "height": 700,
+          "footerHeight": 157.578125,
+          "composerTop": 524.109375,
+          "messageTop": 207.546875,
+          "messageBottom": 239.15625,
+          "messageHit": true,
+          "coveringElement": "chat-message-text",
+          "inputHeight": 48,
+          "actionWidth": 48,
+          "actionHeight": 48,
+          "actionHit": true,
+          "horizontalOverflow": false
+        },
+        {
+          "label": "900: third reply",
+          "width": 900,
+          "height": 700,
+          "footerHeight": 157.578125,
+          "composerTop": 524.703125,
+          "messageTop": 208.140625,
+          "messageBottom": 239.75,
+          "messageHit": true,
+          "coveringElement": "chat-message-text",
+          "inputHeight": 48,
+          "actionWidth": 48,
+          "actionHeight": 48,
+          "actionHit": true,
+          "horizontalOverflow": false
+        }
+      ],
+      "visible_error_copies": 1,
+      "retry_same_bubble": true,
+      "old_retry_disabled": true,
+      "history_scroll_preserved": true,
+      "requests": 15,
+      "errors": [],
+      "scope": "Mocked desktop layout/error recovery only; not live-model accuracy, real microphone, phone keyboard or TalkBack validation."
+    },
+    "liveModels": {
+      "rounds": [
+        {
+          "question": "请看看这张图，遥控器在哪里？用周围物品说明位置。",
+          "status": 200,
+          "elapsed_ms": 2169,
+          "answer": "遥控器夹在两个米色靠垫之间，位于画面中间偏左的位置。它的顶部露在外面，可以看到红色的电源键。",
+          "next_steps": []
+        },
+        {
+          "question": "请再用一句话告诉我遥控器在哪里，不需要操作建议。",
+          "status": 200,
+          "elapsed_ms": 1593,
+          "answer": "遥控器夹在两个米色靠垫之间。",
+          "next_steps": []
+        }
+      ],
+      "visible_turns": 2,
+      "errors": 0,
+      "scope": "Two live cloud-model requests via the local webpage; auto-speech disabled. No microphone, TalkBack or broad model accuracy claim."
+    },
+    "desktopLayout": {
+      "measurements": [
+        {
+          "width": 1440,
+          "height": 900,
+          "conversation": {
+            "x": 240,
+            "right": 1200,
+            "width": 960
+          },
+          "composer": {
+            "x": 240,
+            "width": 960
+          },
+          "scene": "look"
+        },
+        {
+          "width": 1440,
+          "height": 900,
+          "conversation": {
+            "x": 240,
+            "right": 1200,
+            "width": 960
+          },
+          "composer": {
+            "x": 240,
+            "width": 960
+          },
+          "scene": "aid"
+        },
+        {
+          "width": 1440,
+          "height": 900,
+          "conversation": {
+            "x": 240,
+            "right": 1200,
+            "width": 960
+          },
+          "composer": {
+            "x": 240,
+            "width": 960
+          },
+          "scene": "travel"
+        },
+        {
+          "width": 1440,
+          "largest_text": true,
+          "double_text": true
+        },
+        {
+          "width": 1280,
+          "height": 720,
+          "conversation": {
+            "x": 160,
+            "right": 1120,
+            "width": 960
+          },
+          "composer": {
+            "x": 160,
+            "width": 960
+          },
+          "scene": "look"
+        },
+        {
+          "width": 1280,
+          "height": 720,
+          "conversation": {
+            "x": 160,
+            "right": 1120,
+            "width": 960
+          },
+          "composer": {
+            "x": 160,
+            "width": 960
+          },
+          "scene": "aid"
+        },
+        {
+          "width": 1280,
+          "height": 720,
+          "conversation": {
+            "x": 160,
+            "right": 1120,
+            "width": 960
+          },
+          "composer": {
+            "x": 160,
+            "width": 960
+          },
+          "scene": "travel"
+        },
+        {
+          "width": 1280,
+          "largest_text": true,
+          "double_text": true
+        },
+        {
+          "width": 900,
+          "height": 700,
+          "conversation": {
+            "x": 24,
+            "right": 876,
+            "width": 852
+          },
+          "composer": {
+            "x": 24,
+            "width": 852
+          },
+          "scene": "look"
+        },
+        {
+          "width": 900,
+          "height": 700,
+          "conversation": {
+            "x": 24,
+            "right": 876,
+            "width": 852
+          },
+          "composer": {
+            "x": 24,
+            "width": 852
+          },
+          "scene": "aid"
+        },
+        {
+          "width": 900,
+          "height": 700,
+          "conversation": {
+            "x": 24,
+            "right": 876,
+            "width": 852
+          },
+          "composer": {
+            "x": 24,
+            "width": 852
+          },
+          "scene": "travel"
+        },
+        {
+          "width": 900,
+          "largest_text": true,
+          "double_text": true
+        },
+        {
+          "desktop_example": "aid-device",
+          "attachment_preserved": true,
+          "automatic_submission": false
+        }
+      ],
+      "submitted_questions": [
+        "请保留这张图的追问 1440",
+        "等待取消测试",
+        "请保留这张图的追问 1280",
+        "等待取消测试",
+        "请保留这张图的追问 900",
+        "等待取消测试"
+      ],
+      "errors": [],
+      "scope": "Desktop layout and mocked task/realtime flow; not real model, physical speech or TalkBack acceptance."
+    },
+    "chatFlow": {
+      "checks": [
+        {
+          "consecutive_turns": 3,
+          "history_visible": true,
+          "image_snapshots": true,
+          "focus_preserved": true,
+          "old_evidence_preserved": true
+        },
+        {
+          "retry_same_bubble": true,
+          "historical_image_dialog": true
+        },
+        {
+          "pending_visible": true,
+          "cancelled_late_reply_ignored": true,
+          "reset_clears_thread": true
+        }
+      ],
+      "submitted_questions": [
+        "请看看这张图，遥控器在哪里？用周围物品说明位置。",
+        "再说明一下右边有什么",
+        "第三个问题：请看新图片",
+        "请测试失败重试",
+        "请测试失败重试",
+        "等待中的问题"
+      ],
+      "errors": [],
+      "scope": "Desktop UI and mocked requests only; no live model, physical audio, real phone keyboard or TalkBack acceptance."
+    },
+    "mobileInput": {
+      "checks": [
+        {
+          "width": 390,
+          "height": 844,
+          "scene": "look",
+          "empty_mic_text_send_clear_mic": true,
+          "material_form_collapsed": true
+        },
+        {
+          "width": 390,
+          "height": 844,
+          "scene": "aid",
+          "empty_mic_text_send_clear_mic": true,
+          "material_form_collapsed": true
+        },
+        {
+          "width": 390,
+          "height": 844,
+          "scene": "travel",
+          "empty_mic_text_send_clear_mic": true,
+          "material_form_collapsed": true
+        },
+        {
+          "width": 320,
+          "height": 568,
+          "scene": "look",
+          "empty_mic_text_send_clear_mic": true,
+          "material_form_collapsed": true
+        },
+        {
+          "width": 320,
+          "height": 568,
+          "scene": "aid",
+          "empty_mic_text_send_clear_mic": true,
+          "material_form_collapsed": true
+        },
+        {
+          "width": 320,
+          "height": 568,
+          "scene": "travel",
+          "empty_mic_text_send_clear_mic": true,
+          "material_form_collapsed": true
+        },
+        {
+          "ime_candidate_not_sent": true,
+          "explicit_send_once": true,
+          "typing_status_changes": []
+        },
+        {
+          "failure_preserves_draft_photo": true,
+          "viewport_resize_preserves_draft_photo": true,
+          "keyboard_scope": "Viewport-size simulation only; no real soft keyboard."
+        }
+      ],
+      "desktop_always_visible_input": true,
+      "submitted_questions": [
+        "助视器 Snow 12 有朗读吗？",
+        "失败恢复：这台的所选套餐包含朗读吗？",
+        "电脑键盘发送"
+      ],
+      "errors": [],
+      "scope": "Mocked composer behavior and viewport layout; not real model, microphone transcription, phone keyboard or TalkBack acceptance."
+    },
+    "mobileRealtime": {
+      "kind": "mock protocol / Chromium media emulation",
+      "measurements": [
+        {
+          "width": 320,
+          "overflow": false,
+          "buttons": [
+            {
+              "id": "realtime-interrupt",
+              "width": 75.28125,
+              "height": 48,
+              "top": 494,
+              "bottom": 542,
+              "reachable": true
+            },
+            {
+              "id": "realtime-handoff",
+              "width": 101.921875,
+              "height": 48,
+              "top": 494,
+              "bottom": 542,
+              "reachable": true
+            },
+            {
+              "id": "realtime-end",
+              "width": 75.28125,
+              "height": 48,
+              "top": 494,
+              "bottom": 542,
+              "reachable": true
+            }
+          ]
+        },
+        {
+          "width": 390,
+          "overflow": false,
+          "buttons": [
+            {
+              "id": "realtime-interrupt",
+              "width": 75.28125,
+              "height": 48,
+              "top": 770,
+              "bottom": 818,
+              "reachable": true
+            },
+            {
+              "id": "realtime-handoff",
+              "width": 101.921875,
+              "height": 48,
+              "top": 770,
+              "bottom": 818,
+              "reachable": true
+            },
+            {
+              "id": "realtime-end",
+              "width": 75.28125,
+              "height": 48,
+              "top": 770,
+              "bottom": 818,
+              "reachable": true
+            }
+          ]
+        }
+      ],
+      "errors": []
+    }
+  },
+  "untested": [
+    "real microphone and playback",
+    "TalkBack",
+    "real phone keyboard",
+    "designated Intel device"
+  ]
+}
