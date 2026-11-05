@@ -1,0 +1,534 @@
+{
+  "schema_version": 1,
+  "prepared_on": "2026-11-05",
+  "release": "3.3.0-rc.8",
+  "base_commit": "a12f591f314c7addf55a26fe9aee9784c3deb836",
+  "reviewed_head_commit": "5d21063af9ae572532d94929d5c488977dd64cd8",
+  "evidence_kind": "sanitized_summary_of_existing_local_validation_records",
+  "fresh_execution_in_this_handoff_audit": false,
+  "environment": {
+    "project_python": "3.12.11",
+    "node": "25.2.1"
+  },
+  "automated": {
+    "python": {
+      "total": 331,
+      "passed": 321,
+      "skipped": 10,
+      "failed": 0,
+      "skip_reason": "optional_local_ocr_dependencies_unavailable"
+    },
+    "node": {
+      "total": 197,
+      "passed": 197,
+      "skipped": 0,
+      "failed": 0
+    },
+    "phone_pairing_subset": {
+      "total": 28,
+      "passed": 28,
+      "failed": 0,
+      "note": "Subset recorded separately; do not add to the full-suite total."
+    }
+  },
+  "browser": {
+    "source_catalogue": {
+      "checks": [
+        {
+          "width": 1280,
+          "textScale": 1,
+          "columns": 2,
+          "railCards": 5,
+          "airCards": 6,
+          "answerCards": 3,
+          "savedCards": 3,
+          "keyboard": true
+        },
+        {
+          "width": 390,
+          "textScale": 1,
+          "columns": 1,
+          "railCards": 5,
+          "airCards": 6,
+          "answerCards": 3,
+          "savedCards": 3,
+          "keyboard": true
+        },
+        {
+          "width": 320,
+          "textScale": 2,
+          "columns": 1,
+          "railCards": 5,
+          "airCards": 6,
+          "answerCards": 3,
+          "savedCards": 3,
+          "keyboard": true
+        }
+      ],
+      "page_error_count": 0
+    },
+    "travel_preparation": {
+      "checks": [
+        {
+          "width": 1280,
+          "height": 900,
+          "large": false,
+          "guide": true,
+          "keyboard": true,
+          "knowledge": true,
+          "noHorizontalOverflow": true
+        },
+        {
+          "width": 390,
+          "height": 844,
+          "large": false,
+          "guide": true,
+          "keyboard": true,
+          "knowledge": true,
+          "noHorizontalOverflow": true
+        },
+        {
+          "width": 320,
+          "height": 640,
+          "large": true,
+          "guide": true,
+          "keyboard": true,
+          "knowledge": true,
+          "noHorizontalOverflow": true
+        }
+      ],
+      "page_error_count": 0,
+      "retry": true,
+      "saved_topic_recheck": true
+    },
+    "save_refresh_export_recheck_delete": {
+      "checks": [
+        {
+          "width": 390,
+          "large": false,
+          "noForm": true,
+          "retry": true,
+          "saveRefreshExportRecheckDelete": true
+        },
+        {
+          "width": 1280,
+          "large": false,
+          "noForm": true,
+          "retry": true,
+          "saveRefreshExportRecheckDelete": true
+        },
+        {
+          "width": 320,
+          "large": true,
+          "noForm": true,
+          "retry": true,
+          "saveRefreshExportRecheckDelete": true
+        }
+      ],
+      "page_error_count": 0
+    },
+    "asr_retry": {
+      "checks": [
+        {
+          "width": 390,
+          "sameWavRetries": 2,
+          "recoveryToEditableText": true,
+          "reachable": true
+        },
+        {
+          "width": 1280,
+          "sameWavRetries": 2,
+          "recoveryToEditableText": true,
+          "reachable": true
+        },
+        {
+          "width": 320,
+          "sameWavRetries": 2,
+          "recoveryToEditableText": true,
+          "reachable": true
+        }
+      ],
+      "page_error_count": 0
+    },
+    "preview": {
+      "switching_preserves_application": true,
+      "touch_emulation": true,
+      "page_error_count": 0
+    },
+    "synthetic_voice_local": {
+      "transcriptionMs": 817,
+      "transcriptMatched": true,
+      "editableReview": true,
+      "answerReceived": true,
+      "audioPlaybackStarted": true,
+      "http_statuses": [
+        200,
+        200,
+        200
+      ],
+      "page_error_count": 0,
+      "input_kind": "synthetic_public_chinese_speech",
+      "physical_device_test": false
+    },
+    "synthetic_voice_temporary_https": {
+      "transcriptionMs": 27676,
+      "transcriptMatched": true,
+      "editableReview": true,
+      "answerReceived": true,
+      "audioPlaybackStarted": true,
+      "http_statuses": [
+        200,
+        200,
+        200
+      ],
+      "page_error_count": 0,
+      "input_kind": "synthetic_public_chinese_speech",
+      "physical_device_test": false,
+      "public_https": true,
+      "certificate_bypass": false,
+      "unpaired_blocked": true
+    },
+    "realtime_handshake": {
+      "http_statuses": [
+        200
+      ],
+      "audio_rtp_sent": true,
+      "resource_release": {
+        "panel_hidden": true,
+        "peers_closed": true,
+        "microphone_stopped": true
+      },
+      "simulated_microphone": true,
+      "real_spoken_recognition_or_model_audio_reply_verified": false
+    },
+    "explicit_pairing": {
+      "previewReadsDoNotConsume": true,
+      "explicitPairingButton": true,
+      "pairedReentryWorks": true,
+      "otherBrowserDenied": true,
+      "secureContext": true,
+      "certificateBypass": false
+    }
+  },
+  "physical_device_user_confirmation": {
+    "device": "iPhone Safari",
+    "basic_entry_and_speech_confirmed": true,
+    "source_titles_and_links_confirmed": true,
+    "evidence_type": "user_report_after_browser_validation",
+    "voiceover_verified": false,
+    "extended_multi_turn_and_all_networks_verified": false
+  },
+  "official_source_review": {
+    "registered_travel_entries": 19,
+    "supported_transport_modes": 8,
+    "official_document_urls": 11,
+    "core_time_claims_match_available_official_text": true,
+    "rail_online_hours": 6,
+    "rail_station_latest_minutes": 60,
+    "ceair_domestic_guide_dog_hours": 24,
+    "ceair_checkin_recommended_minutes": 120,
+    "airchina_visual_assistance_hours": 2,
+    "airchina_guide_dog_hours": 48,
+    "airchina_checkin_latest_minutes": 120,
+    "airchina_blnd_read_limit": "Full text corroborated via official-domain search cache; current dynamic page body was not retrieved again. Existing verification date retained.",
+    "classification": "National law and administrative regulation are distinct from operator service notices and transport conditions. Curated preparation steps are not verbatim provisions.",
+    "local_service_guarantees_verified": false,
+    "documents": [
+      {
+        "source_ids": [
+          "rail-12306-eligibility",
+          "rail-12306-appointment-time",
+          "rail-12306-transfer"
+        ],
+        "document_title": "重点旅客预约服务说明",
+        "issuer": "中国铁路12306（铁路官方服务平台）",
+        "level": "铁路官方服务说明，非法律法规",
+        "url": "https://kyfw.12306.cn/otn/view/icentre_qxyyInfo.html",
+        "read_status": "official_body_read_this_round"
+      },
+      {
+        "source_ids": [
+          "rail-12306-application-prep"
+        ],
+        "document_title": "重点旅客预约（官方申请表单）",
+        "issuer": "中国铁路12306（铁路官方服务平台）",
+        "level": "官方申请页面，非法律法规",
+        "url": "https://kyfw.12306.cn/otn/view/icentre_qxyy.html",
+        "read_status": "official_body_read_this_round"
+      },
+      {
+        "source_ids": [
+          "rail-12306-guide-dog-boarding"
+        ],
+        "document_title": "中国国家铁路集团有限公司铁路旅客运输规程",
+        "issuer": "中国国家铁路集团有限公司",
+        "level": "铁路企业运输规则，非交通运输部同名规章",
+        "url": "https://kyfw.12306.cn/otn/gonggao/saleTicketMeans.html",
+        "read_status": "official_body_read_this_round"
+      },
+      {
+        "source_ids": [
+          "air-ceair-visual-assistance"
+        ],
+        "document_title": "视觉/听觉障碍旅客服务须知",
+        "issuer": "中国东方航空股份有限公司",
+        "level": "航空公司官方服务须知，非法律法规",
+        "url": "https://global.ceair.com/global/static/Announcement/TravelTips/SpecialPassengerServiceNotice/Deafmuteblind/",
+        "read_status": "official_body_read_this_round"
+      },
+      {
+        "source_ids": [
+          "air-ceair-domestic-guide-dog"
+        ],
+        "document_title": "服务犬运输服务须知",
+        "issuer": "中国东方航空股份有限公司",
+        "level": "航空公司官方服务须知，非法律法规",
+        "url": "https://global.ceair.com/global/static/Announcement/TravelTips/SpecialPassengerServiceNotice/ServiceDogs/",
+        "read_status": "official_body_read_this_round"
+      },
+      {
+        "source_ids": [
+          "air-airchina-visual-assistance"
+        ],
+        "document_title": "视觉障碍（BLND）办理须知",
+        "issuer": "中国国际航空股份有限公司",
+        "level": "航空公司官方服务须知，非法律法规",
+        "url": "https://webresource.airchina.com.cn/zh-CN/content/service/special_traveller/blnd/",
+        "read_status": "official_url_shell_opened; full_body_available_in_official_domain_search_cache_only"
+      },
+      {
+        "source_ids": [
+          "air-airchina-guide-dog"
+        ],
+        "document_title": "中国国际航空股份有限公司残疾人及行动不便旅客运输规定（2026年4月版）",
+        "issuer": "中国国际航空股份有限公司",
+        "level": "航空公司运输规则，非民航局规章",
+        "url": "https://m.airchina.com.cn/c/invoke/ystjnextpage/disability@pgzhcn",
+        "read_status": "official_body_read_this_round"
+      },
+      {
+        "source_ids": [
+          "air-airchina-guide-dog-scope"
+        ],
+        "document_title": "携带客舱运输服务犬服务",
+        "issuer": "中国国际航空股份有限公司",
+        "level": "航空公司官方服务须知，非法律法规",
+        "url": "https://m.airchina.com.cn/c/invoke/specialService/transportationDogInstruction@pg",
+        "read_status": "official_body_read_this_round"
+      },
+      {
+        "source_ids": [
+          "air-airchina-cabin-aids"
+        ],
+        "document_title": "中国国际航空股份有限公司旅客行李运输总条件",
+        "issuer": "中国国际航空股份有限公司",
+        "level": "航空公司运输总条件，非法律法规",
+        "url": "https://m.airchina.com.cn/c/invoke/ystjnextpage/homebackpack06@pgzhcn",
+        "read_status": "official_body_read_this_round"
+      },
+      {
+        "source_ids": [
+          "travel-metro-preparation",
+          "travel-bus-preparation",
+          "travel-taxi-preparation",
+          "travel-coach-preparation",
+          "travel-ferry-preparation",
+          "travel-walk-preparation",
+          "travel-general-guide-dog"
+        ],
+        "document_title": "中华人民共和国无障碍环境建设法",
+        "issuer": "全国人民代表大会常务委员会",
+        "level": "法律",
+        "url": "https://zc.gjzwfw.gov.cn/art/2024/1/4/art_14_71932.html",
+        "read_status": "official_body_read_this_round"
+      },
+      {
+        "source_ids": [
+          "travel-urban-operation-info"
+        ],
+        "document_title": "城市公共交通条例",
+        "issuer": "国务院",
+        "level": "行政法规",
+        "url": "https://www.mee.gov.cn/zcwj/gwywj/202410/t20241024_1090023.shtml",
+        "read_status": "official_body_read_this_round"
+      }
+    ]
+  },
+  "pre_upload_audit": {
+    "scope": "Files changed from base to reviewed HEAD and added lines across all new commits; this sanitized handoff pair also screened.",
+    "changed_files_at_reviewed_head": 59,
+    "new_commits_scanned": 6,
+    "real_credential_findings": 0,
+    "private_key_findings": 0,
+    "pairing_token_findings": 0,
+    "personal_absolute_directory_findings": 0,
+    "personal_media_file_findings": 0,
+    "actual_temporary_tunnel_findings": 0,
+    "benign_matches": "Network range constants and fixed test addresses only; no runtime connection addresses included in this summary.",
+    "private_connection_outputs_git_ignored": true,
+    "does_not_certify_entire_preexisting_repository_history": true
+  },
+  "not_claimed": [
+    "GitHub CI success",
+    "VoiceOver or TalkBack acceptance",
+    "complete coverage of local transport rules or all airlines",
+    "real-time road navigation or obstacle avoidance",
+    "service booking or carrier approval",
+    "long-duration or all-device stability"
+  ],
+  "evidence_inventory": [
+    {
+      "kind": "python",
+      "local_relative_path": "outputs/travel-preparation/python-rc8.log",
+      "sha256": "9d23e7ef9d7cda192253bce885e0e54da478d8acfedf797d71b543135e964069",
+      "raw_artifact_included": false
+    },
+    {
+      "kind": "node",
+      "local_relative_path": "outputs/travel-preparation/node-rc8.log",
+      "sha256": "6534cfca3f0d3ead3b13446185c66021de40bcf6aa7de3c9fa261b3a3b18052f",
+      "raw_artifact_included": false
+    },
+    {
+      "kind": "pairing",
+      "local_relative_path": "outputs/phone-share/pairing-tests.log",
+      "sha256": "0b8a8781560199108be838a6649e97e04727ea0c984a3ec91f6743f3ce511b8e",
+      "raw_artifact_included": false
+    },
+    {
+      "kind": "sources",
+      "local_relative_path": "outputs/travel-preparation/browser-travel-sources-result.json",
+      "sha256": "eb0d019ffd49b439580028157928c19850bd7d460e79ed2344f261a671c5ecd4",
+      "raw_artifact_included": false
+    },
+    {
+      "kind": "travel",
+      "local_relative_path": "outputs/travel-preparation/browser-travel-preparation-result.json",
+      "sha256": "8031ad6b17211c6135d45d22b919b6aabebe497cf3a99487e3dcadb79c84479a",
+      "raw_artifact_included": false
+    },
+    {
+      "kind": "saved",
+      "local_relative_path": "outputs/travel-preparation/browser-v33-journey-saved-result.json",
+      "sha256": "1bb4e10cc8eb8557e048fe0f63fb4d43b86ab07aa8c40ea8770eaffcb1fb65a6",
+      "raw_artifact_included": false
+    },
+    {
+      "kind": "preview",
+      "local_relative_path": "outputs/travel-preparation/browser-device-preview-result.json",
+      "sha256": "43795d206e07529c4e3a08533dfa9fdaa54c3456cde97612efffcd14b845e34d",
+      "raw_artifact_included": false
+    },
+    {
+      "kind": "asr_retry",
+      "local_relative_path": "outputs/travel-preparation/browser-asr-retry-result.json",
+      "sha256": "1f269bf3433e12ec1f1a10a724175781f0e660479d556c817e2d3ecd6ac3fe98",
+      "raw_artifact_included": false
+    },
+    {
+      "kind": "voice_local",
+      "local_relative_path": "outputs/travel-preparation/browser-voice-live-result.json",
+      "sha256": "87208edc1280368a8c8d9feea153ea6116e00802c4911b8fa2e5ed30fef13ef3",
+      "raw_artifact_included": false
+    },
+    {
+      "kind": "voice_public",
+      "local_relative_path": "outputs/phone-share/public-voice-result.json",
+      "sha256": "67bf8972a978806cb9e340c44e719e279790a3acdacc1535e9499a9823f61dee",
+      "raw_artifact_included": false
+    },
+    {
+      "kind": "realtime",
+      "local_relative_path": "outputs/travel-preparation/browser-realtime-connect-result.json",
+      "sha256": "e121118fc41f1dcbf39e2f52f4a80ce050f8a5768906cf86f2c1006f427cd142",
+      "raw_artifact_included": false
+    },
+    {
+      "kind": "pairing_browser",
+      "local_relative_path": "outputs/phone-share/public-pairing-result.json",
+      "sha256": "3df78c92aa68ac92e00d91e4cf23e2976c6cfd8d65085b635e160f3236c44ab2",
+      "raw_artifact_included": false
+    },
+    {
+      "kind": "iphone_voice",
+      "local_relative_path": "outputs/phone-share/iphone-user-confirmation.json",
+      "sha256": "95577b0ebd31d316943e0558854129fc90f460b993405f38cf8ffa68cef61775",
+      "raw_artifact_included": false
+    },
+    {
+      "kind": "iphone_sources",
+      "local_relative_path": "outputs/travel-preparation/iphone-sources-confirmation-rc8.json",
+      "sha256": "3e7aa211ffa87333761a84cfffa45da6fdbddbe91a5f8e660de0be5213ecc905",
+      "raw_artifact_included": false
+    },
+    {
+      "kind": "source_review",
+      "local_relative_path": "outputs/travel-preparation/source-review-rc8.json",
+      "sha256": "689fe01d2d20acad95ed85f7bf59ee6d7dba3bc4ab14253eeed273cc40e5c6c8",
+      "raw_artifact_included": false
+    },
+    {
+      "kind": "runtime",
+      "local_relative_path": "outputs/travel-preparation/local-rc8-verification.json",
+      "sha256": "707d56b0c94b8e0646dab0d51c9994a7ea90ac87dfe65b5eab0461181c2df336",
+      "raw_artifact_included": false
+    }
+  ],
+  "validation_scope": "confirmed_rc8_before_upstream_master_integration",
+  "upstream_integration_validation": "pending_separate_record_for_new_commit",
+  "original_release_scope": "Approved rc.8 before upstream integration; top-level historical results retained.",
+  "integrated_delivery": {
+    "upstream_commit": "da6f1e7f5073e26f69cee103e9ce66f57ffede4b",
+    "performed_on": "2026-11-05",
+    "fresh_execution": true,
+    "python": {
+      "total": 335,
+      "passed": 325,
+      "skipped": 10,
+      "failed": 0
+    },
+    "node": {
+      "total": 223,
+      "passed": 223,
+      "failed": 0
+    },
+    "browser_checks": [
+      {
+        "name": "browser-travel-sources",
+        "passed": true,
+        "page_errors": [],
+        "sha256": "97dc6a74ae71845d811fec4da844bc2f056da1a99dc2f2020fc13b107622679d"
+      },
+      {
+        "name": "browser-travel-preparation",
+        "passed": true,
+        "page_errors": [],
+        "sha256": "d851522439ceed822422cf198112008495725fefedd6f52732ee21bce59c2a3e"
+      },
+      {
+        "name": "browser-device-preview",
+        "passed": true,
+        "page_errors": [],
+        "sha256": "a9c47ceccb6ed1d9baa7fb936f58e261b30442832c72bc9e1984bb8c4447e8b4"
+      },
+      {
+        "name": "browser-camera-framing",
+        "passed": true,
+        "page_errors": [],
+        "sha256": "3942ecb55f90db3e7be7f37d6ffb9b71ae8fd1230a179e6ecf3ccd7d0a41865a"
+      },
+      {
+        "name": "browser-asr-retry",
+        "passed": true,
+        "page_errors": [],
+        "sha256": "2b1d50ba4c87b884a328f010f08af298337b2ccf1805eb990795b287ebbaab47"
+      },
+      {
+        "name": "browser-realtime-connect",
+        "passed": true,
+        "page_errors": [],
+        "sha256": "f617a9c9c4f30183ae19809dc6c32630a4585895f40ab87c93564a7e3eff30ff"
+      }
+    ]
+  }
+}

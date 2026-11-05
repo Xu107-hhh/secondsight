@@ -15,6 +15,10 @@ FIELDS = {
 }
 SCOPE_FIELDS = {"service_type", "route_scope"}
 TIMING_FIELDS = {"deadline_hours", "deadline_event"}
+PREPARATION_FIELDS = {"preparation_steps"}
+AUTHORITY_FIELDS = {"issuer", "document_title", "source_level", "legal_level", "preparation_label"}
+GENERAL_IDS = {f"travel-{mode}-preparation" for mode in ("metro", "bus", "taxi", "coach", "ferry", "walk")} | {
+    "travel-general-guide-dog", "travel-urban-operation-info"}
 REQUIRED_IDS = {
     "aid-zoomax-snow12", "aid-zoomax-snow12-ocr-version",
     "aid-zoomax-snow12-manual-specs", "aid-zoomax-snow12-ocr-use",
@@ -25,10 +29,11 @@ REQUIRED_IDS = {
     "air-ceair-visual-assistance", "air-ceair-domestic-guide-dog",
     "air-airchina-visual-assistance", "air-airchina-guide-dog",
     "air-airchina-guide-dog-scope", "air-airchina-cabin-aids",
-}
+} | GENERAL_IDS
 OFFICIAL_HOSTS = {
     "zoomax.com", "ambutech.com", "kyfw.12306.cn", "global.ceair.com",
     "m.airchina.com.cn", "webresource.airchina.com.cn",
+    "zc.gjzwfw.gov.cn", "www.mee.gov.cn",
 }
 
 
@@ -43,7 +48,7 @@ class SourceCatalogueTests(unittest.TestCase):
         for source in self.sources:
             with self.subTest(source=source.get("id")):
                 self.assertTrue(FIELDS | SCOPE_FIELDS <= set(source))
-                self.assertTrue(set(source) <= FIELDS | SCOPE_FIELDS | TIMING_FIELDS)
+                self.assertTrue(set(source) <= FIELDS | SCOPE_FIELDS | TIMING_FIELDS | PREPARATION_FIELDS | AUTHORITY_FIELDS)
                 self.assertTrue(all(isinstance(source[field], str) for field in FIELDS | SCOPE_FIELDS))
                 self.assertRegex(source["id"], r"^[a-z][a-z0-9_-]+$")
                 for field in FIELDS - {"model", "effective_on"}:
@@ -52,9 +57,36 @@ class SourceCatalogueTests(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         self.assertTrue(REQUIRED_IDS <= set(ids), REQUIRED_IDS - set(ids))
 
+    def test_travel_authority_is_explicit_and_not_inferred_from_republishing_host(self):
+        for source in self.sources:
+            if source["domain"] != "travel":
+                continue
+            with self.subTest(source=source["id"]):
+                self.assertTrue(AUTHORITY_FIELDS <= set(source))
+                self.assertTrue(all(isinstance(source[key], str) and source[key].strip() for key in AUTHORITY_FIELDS))
+                self.assertIn(source["source_level"], {"national", "operator", "local"})
+                self.assertIn("非原文条款", source["preparation_label"])
+                if source["id"] in GENERAL_IDS:
+                    self.assertEqual(source["source_level"], "national")
+                    self.assertNotEqual(source["issuer"], source["provider"])
+                    self.assertNotIn("准备", source["document_title"])
+                    if source["id"] == "travel-urban-operation-info":
+                        self.assertEqual(source["issuer"], "国务院")
+                        self.assertEqual(source["legal_level"], "行政法规")
+                    else:
+                        self.assertEqual(source["issuer"], "全国人民代表大会常务委员会")
+                        self.assertEqual(source["legal_level"], "法律")
+                else:
+                    self.assertEqual(source["source_level"], "operator")
+                    self.assertIn("非法律法规", source["legal_level"])
+        rail = next(source for source in self.sources if source["id"] == "rail-12306-guide-dog-boarding")
+        self.assertEqual(rail["issuer"], "中国国家铁路集团有限公司")
+        self.assertIn("企业运输规则", rail["legal_level"])
+
     def test_every_category_has_an_official_source_with_specific_scope(self):
         self.assertEqual({source["category"] for source in self.sources},
-                         {"magnifier", "cane", "rail", "air"})
+                         {"magnifier", "cane", "rail", "air", "metro", "bus", "taxi", "coach", "ferry", "walk",
+                          "general_transport", "urban_transport"})
         for source in self.sources:
             with self.subTest(source=source["id"]):
                 parts = urlsplit(source["url"])
@@ -78,7 +110,7 @@ class SourceCatalogueTests(unittest.TestCase):
                 if source["id"] == "rail-12306-appointment-time":
                     self.assertEqual(verified, date(2026, 11, 4))
                 self.assertTrue(any(version in source["location"] + source["title"]
-                                    for version in ("未标版本", "2026年4月版", "V1.5", "V1.4")))
+                                    for version in ("未标版本", "2026年4月版", "V1.5", "V1.4", "2023年6月28日通过版本", "第793号")))
                 if source["effective_on"]:
                     date.fromisoformat(source["effective_on"])
                     self.assertIn("生效日期", source["location"])
@@ -169,7 +201,9 @@ class SourceCatalogueTests(unittest.TestCase):
                     self.assertEqual(source["route_scope"], "global_product")
                 else:
                     self.assertIn(source["service_type"], {"visual_assistance", "guide_dog", "cabin_aids"})
-                    self.assertEqual(source["route_scope"], "mainland_rail" if source["category"] == "rail" else "domestic_air")
+                    expected_scope = ("mainland_general" if source["id"] in GENERAL_IDS else
+                                      "mainland_rail" if source["category"] == "rail" else "domestic_air")
+                    self.assertEqual(source["route_scope"], expected_scope)
                 if source["id"] in expected_deadlines:
                     hours, event = expected_deadlines[source["id"]]
                     self.assertEqual(source.get("deadline_hours"), hours)
@@ -220,6 +254,108 @@ class SourceCatalogueTests(unittest.TestCase):
         prep = by_id["rail-12306-application-prep"]
         for fact in ("有效车票", "实际乘车站", "车次", "官方入口"):
             self.assertIn(fact, prep["text"])
+
+    def test_travel_preparation_steps_are_short_plain_independent_list_items(self):
+        for source in self.sources:
+            if source["domain"] != "travel":
+                continue
+            with self.subTest(source=source["id"]):
+                steps = source.get("preparation_steps")
+                self.assertIsInstance(steps, list)
+                self.assertGreaterEqual(len(steps), 1)
+                self.assertLessEqual(len(steps), 4)
+                for step in steps:
+                    self.assertIsInstance(step, str)
+                    self.assertTrue(step.strip())
+                    self.assertEqual(step, step.strip())
+                    self.assertLessEqual(len(step), 100)
+                    self.assertNotIn("\n", step)
+                    self.assertIsNone(re.search(r"<[^>]+>|https?://|javascript:", step, re.I))
+                self.assertEqual(len(steps), len(set(steps)))
+
+    def test_rail_preparation_steps_keep_channels_materials_and_transfer_actions(self):
+        by_id = {source["id"]: source for source in self.sources}
+        first = by_id["rail-12306-eligibility"]["preparation_steps"][0]
+        for fact in ("引导帮扶", "协助乘降", "提出"):
+            self.assertIn(fact, first)
+        eligibility = "".join(by_id["rail-12306-eligibility"]["preparation_steps"])
+        self.assertIn("由铁路确认", eligibility)
+        timing = by_id["rail-12306-appointment-time"]["preparation_steps"]
+        self.assertTrue(any("6小时" in step and "线上" in step for step in timing))
+        self.assertTrue(any(all(fact in step for fact in ("不足6小时", "实际乘车站", "现场", "60分钟"))
+                            for step in timing))
+        transfer = "".join(by_id["rail-12306-transfer"]["preparation_steps"])
+        for fact in ("中转", "每一段", "分别提交"):
+            self.assertIn(fact, transfer)
+        prep = "".join(by_id["rail-12306-application-prep"]["preparation_steps"])
+        for fact in ("有效车票", "实际乘车站", "到站", "车次", "所需服务", "对应旅客类型", "证明材料", "官方入口"):
+            self.assertIn(fact, prep)
+
+    def test_rail_dog_preparation_keeps_documents_distinct_from_booking_deadlines(self):
+        source = next(source for source in self.sources if source["id"] == "rail-12306-guide-dog-boarding")
+        steps = "".join(source["preparation_steps"])
+        for fact in ("进站、乘车", "残疾人证", "导盲犬工作证", "动物健康免疫证明", "使用者信息",
+                     "公安部门", "残联公章", "IGDF", "安全检查", "协助申请分开核对"):
+            self.assertIn(fact, steps)
+        self.assertNotRegex(steps, r"(?:6|24|48)小时")
+
+    def test_east_preparation_preserves_scope_dog_consent_and_checkin_distinction(self):
+        by_id = {source["id"]: source for source in self.sources}
+        for source_id in ("air-ceair-visual-assistance", "air-ceair-domestic-guide-dog"):
+            steps = "".join(by_id[source_id]["preparation_steps"])
+            with self.subTest(source=source_id):
+                for fact in ("国内", "东上航实际承运", "东上航航班号", "机场", "95530", "一式两份", "120分钟"):
+                    self.assertIn(fact, steps)
+        visual = "".join(by_id["air-ceair-visual-assistance"]["preparation_steps"])
+        for fact in ("始发和到达", "特殊旅客乘机申请书", "不是申请截止", "未列"):
+            self.assertIn(fact, visual)
+        self.assertNotRegex(visual, r"(?:24|48)小时")
+        dog = "".join(by_id["air-ceair-domestic-guide-dog"]["preparation_steps"])
+        for fact in ("两端机场", "先申请视觉或听觉障碍", "始发地时间", "24小时（含）", "订座时", "事先同意",
+                     "服务性动物运输申请书", "有效工作证明", "训练合格证明书", "工作证或身份证",
+                     "动物检疫合格证明", "原件", "不等于服务申请成功", "数量"):
+            self.assertIn(fact, dog)
+
+    def test_airchina_preparation_preserves_service_limits_and_product_scope(self):
+        by_id = {source["id"]: source for source in self.sources}
+        visual = "".join(by_id["air-airchina-visual-assistance"]["preparation_steps"])
+        for fact in ("国航实际承运", "国航航班号", "国内单段", "直达或经停", "2小时（含）", "国航热线",
+                     "120分钟", "分别核对", "未满16周岁", "年满18周岁", "完全民事行为能力", "数量限制",
+                     "未单列清单", "不套用服务犬材料", "先取消再重新办理"):
+            self.assertIn(fact, visual)
+        self.assertNotIn("48小时", visual)
+        dog = "".join(by_id["air-airchina-guide-dog"]["preparation_steps"])
+        for fact in ("48小时（含）", "国航热线", "普通视障协助不适用", "购票及乘机", "身份证明", "检疫证明",
+                     "120分钟", "年满16周岁", "工作衫", "牵引索", "不占座", "不任意跑动", "载运数量", "不等于已获确认"):
+            self.assertIn(fact, dog)
+        scope = "".join(by_id["air-airchina-guide-dog-scope"]["preparation_steps"])
+        for fact in ("国航实际承运", "直达航班（含经停）", "国内单段", "代码共享须另核",
+                     "没有要求必须挂CA航班号", "不是官方禁令", "数量限制", "健康、安全、秩序或法规", "可拒绝运输"):
+            self.assertIn(fact, scope)
+        aids = "".join(by_id["air-airchina-cabin-aids"]["preparation_steps"])
+        for fact in ("旅途中随时需要", "小型辅具", "盲杖", "助视器", "除安全原因外", "国航客舱",
+                     "没有存放设施或空间", "免费托运"):
+            self.assertIn(fact, aids)
+
+    def test_general_transport_sources_distinguish_national_principles_and_local_arrangements(self):
+        by_id = {source["id"]: source for source in self.sources}
+        for source_id in GENERAL_IDS:
+            source = by_id[source_id]
+            with self.subTest(source_id=source_id):
+                self.assertIn("全国性原则", source["region"])
+                self.assertIn("当地", source["region"])
+                self.assertEqual(source["route_scope"], "mainland_general")
+                self.assertFalse(TIMING_FIELDS & set(source))
+                self.assertTrue(source["effective_on"])
+                self.assertEqual(urlsplit(source["url"]).hostname,
+                                 "www.mee.gov.cn" if source_id == "travel-urban-operation-info" else "zc.gjzwfw.gov.cn")
+                self.assertNotRegex("".join(source["preparation_steps"]), r"(?:6|24|48)小时")
+        dog = by_id["travel-general-guide-dog"]
+        self.assertIn("明显识别装备", "".join(dog["preparation_steps"]))
+        self.assertIn("防护措施", dog["text"])
+        self.assertIn("不提供", by_id["travel-walk-preparation"]["text"])
+        self.assertIn("不能据此推定出租车", by_id["travel-urban-operation-info"]["text"])
+        self.assertIn("每艘船", by_id["travel-ferry-preparation"]["text"])
 
 
 if __name__ == "__main__":

@@ -9,6 +9,209 @@ import re
 
 CHINA_TZ = timezone(timedelta(hours=8))
 _PROVIDERS = {"CR": "中国铁路12306", "MU": "中国东方航空", "FM": "中国东方航空", "CA": "中国国际航空"}
+GENERAL_MODES = {"metro": "地铁", "bus": "公交", "taxi": "出租车／网约车", "coach": "长途客车",
+                 "ferry": "轮渡／客船", "walk": "步行／接驳"}
+
+
+def _registered_source(registry, source_id, mode, operator, service):
+    """Only expose text from a matching registered source, including its scope."""
+    item = registry.get(source_id)
+    if not (item and item.get("domain") == "travel" and item.get("category") == mode
+            and item.get("provider") == _PROVIDERS.get(operator)
+            and item.get("route_scope") == ("mainland_rail" if mode == "rail" else "domestic_air")
+            and item.get("service_type") == service
+            and isinstance(item.get("text"), str) and item["text"].strip()
+            and all(isinstance(item.get(key), str) for key in ("title", "url", "location", "verified_on"))
+            and item["url"].startswith("https://")):
+        return None
+    return item
+
+
+def source_evidence(item, quote=None):
+    """Public provenance always comes from the registry, never model references."""
+    evidence = dict(source_id=item["id"], quote=item["text"] if quote is None else quote,
+                    **{key: item[key] for key in ("title", "url", "location", "verified_on")})
+    for key in ("provider", "issuer", "document_title", "region", "source_level", "legal_level",
+                "effective_on", "service_type", "route_scope", "preparation_label"):
+        if isinstance(item.get(key), str):
+            evidence[key] = item[key]
+    steps = item.get("preparation_steps")
+    if isinstance(steps, list) and all(isinstance(step, str) and step.strip() for step in steps):
+        evidence["preparation_steps"] = list(steps)
+    return evidence
+
+
+def source_preparation_steps(item, label="准备事项"):
+    """Use the curated short checklist, retaining full text as a safe fallback."""
+    steps = item.get("preparation_steps")
+    if isinstance(steps, list) and steps and all(isinstance(step, str) and step.strip() for step in steps):
+        return list(dict.fromkeys(step.strip() for step in steps))
+    return [label + "：" + item["text"].replace("\n", "；")]
+
+
+def _general_transport_information(query, registry):
+    """Local arrangements remain questions, not inferred nationwide guarantees."""
+    mode, service = query["mode"], query["service"]
+    name = GENERAL_MODES[mode]
+    result = dict(title=name + ("：携带导盲犬" if service == "guide_dog" else "：出发前准备"),
+                  answer="", evidence=[], missing=[], next_steps=[], warnings=[
+                      "以下依据中国大陆全国性无障碍原则整理；当地线路、设施、材料和服务安排仍需确认。"
+                      "本页未实时查询当地情况，也未提交预约或安排接应。"])
+    if service not in ("visual_assistance", "guide_dog"):
+        result["answer"] = "这项准备信息暂未收录，请向当地实际运营方核对，不能套用铁路或航空要求。"
+        return result
+    specs = [(f"travel-{mode}-preparation", mode, "visual_assistance")]
+    if service == "guide_dog":
+        specs.insert(0, ("travel-general-guide-dog", "general_transport", "guide_dog"))
+    if mode in ("metro", "bus"):
+        specs.append(("travel-urban-operation-info", "urban_transport", "visual_assistance"))
+    for source_id, category, source_service in specs:
+        item = registry.get(source_id)
+        if not (item and item.get("domain") == "travel" and item.get("category") == category
+                and item.get("provider") == "国家无障碍服务规定"
+                and item.get("route_scope") == "mainland_general" and item.get("service_type") == source_service
+                and all(isinstance(item.get(key), str) and item[key].strip()
+                        for key in ("text", "title", "url", "location", "verified_on"))
+                and item["url"].startswith("https://")):
+            result["missing"].append("部分通用准备资料暂不可用，请向当地实际运营方或场所管理方核实。")
+            continue
+        result["evidence"].append(source_evidence(item))
+        result["next_steps"].extend(source_preparation_steps(item))
+    result["next_steps"] = list(dict.fromkeys(result["next_steps"]))
+    result["missing"] = list(dict.fromkeys(result["missing"]))
+    result["answer"] = result["title"] + "。\n" + "\n".join(
+        f"{index}．{step}" for index, step in enumerate(result["next_steps"], 1))
+    if result["missing"]:
+        result["answer"] += "\n" + "\n".join(result["missing"])
+    return result
+
+
+def travel_information(query, registry):
+    """Ticket-free general preparation, derived from the registered text itself.
+
+    No personal itinerary or remaining time is inferred. A source edit changes
+    the displayed advice; material lists are not duplicated in another template.
+    """
+    mode, service, operator = query["mode"], query["service"], query.get("operator")
+    if mode in GENERAL_MODES:
+        return _general_transport_information(query, registry)
+    result = dict(title="出行准备", answer="", evidence=[], missing=[], next_steps=[], warnings=[
+        "这是中国大陆境内出行的通用准备信息，尚未核对你的具体行程，也未提交或预约任何服务。"
+    ])
+    if mode == "rail" and operator in (None, "CR"):
+        operator = "CR"
+    if mode == "air" and operator not in ("MU", "FM", "CA"):
+        result["title"] = "飞机：确认实际承运航司"
+        result["answer"] = "坐飞机需要按实际承运的航空公司了解要求。还没买票也可以先选择准备乘坐的航司，查看通用信息。"
+        result["missing"] = ["选择东航／上航、国航，或向其他实际承运航司核实。"]
+        result["next_steps"] = ["在机票或行程单上找“实际承运”一栏；购票平台和航班号前缀不一定代表实际承运方。",
+                                "还不确定时，向售票渠道或航空公司确认实际承运方，再核对协助、导盲犬或辅具要求。"]
+        return result
+    if mode == "rail" and operator != "CR":
+        result["title"] = "铁路：确认运营方"
+        result["answer"] = "当前铁路资料只覆盖中国大陆国铁集团铁路，请向实际运营方核实其他线路的协助要求。"
+        result["next_steps"] = ["联系实际运营方，说明需要的引导、乘降协助或携犬服务。"]
+        return result
+
+    topics = {
+        ("rail", "visual_assistance"): ("高铁／火车：进站与乘降协助", [
+            ("什么时候申请", "rail-12306-appointment-time", "visual_assistance"),
+            ("准备哪些信息", "rail-12306-application-prep", "visual_assistance"),
+            ("可以获得哪些帮助", "rail-12306-eligibility", "visual_assistance")]),
+        ("rail", "guide_dog"): ("高铁／火车：携带导盲犬", [
+            ("进站前准备与核对", "rail-12306-guide-dog-boarding", "guide_dog")]),
+        ("rail", "transfer"): ("高铁／火车：中转换乘协助", [
+            ("每一段分别申请", "rail-12306-transfer", "visual_assistance"),
+            ("每一段的申请时间", "rail-12306-appointment-time", "visual_assistance"),
+            ("准备各段车票与需求", "rail-12306-application-prep", "visual_assistance")]),
+    }
+    if operator in ("MU", "FM"):
+        topics[("air", "visual_assistance")] = ("东航／上航：视障乘机协助", [
+            ("申请渠道、材料与到场安排", "air-ceair-visual-assistance", "visual_assistance")])
+        topics[("air", "guide_dog")] = ("东航／上航：携带导盲犬", [
+            ("先核对视障协助", "air-ceair-visual-assistance", "visual_assistance"),
+            ("携犬申请与材料", "air-ceair-domestic-guide-dog", "guide_dog")])
+    elif operator == "CA":
+        topics[("air", "visual_assistance")] = ("国航：视障乘机协助", [
+            ("申请、材料核对与到场安排", "air-airchina-visual-assistance", "visual_assistance")])
+        topics[("air", "guide_dog")] = ("国航：携带导盲犬", [
+            ("先核对适用航班", "air-airchina-guide-dog-scope", "guide_dog"),
+            ("申请、证件与乘机准备", "air-airchina-guide-dog", "guide_dog")])
+        topics[("air", "cabin_aids")] = ("国航：随身携带盲杖等辅具", [
+            ("携带与存放要求", "air-airchina-cabin-aids", "cabin_aids")])
+    title, sections = topics.get((mode, service), ("这项准备信息暂未收录", []))
+    result["title"] = title
+    if not sections:
+        result["answer"] = title + "。不能把另一家航司或另一种交通方式的要求直接套用。"
+        result["next_steps"] = ["向实际运营方说明具体辅具或中转需求，核对携带、存放和协助安排。"]
+        return result
+    for label, source_id, source_service in sections:
+        item = _registered_source(registry, source_id, mode, operator, source_service)
+        if item is None:
+            result["missing"].append(label + "的已核验资料暂不可用，请向实际运营方核实。")
+            continue
+        result["evidence"].append(source_evidence(item))
+        result["next_steps"].extend(source_preparation_steps(item, label))
+    result["next_steps"] = list(dict.fromkeys(result["next_steps"]))
+    result["answer"] = title + "。"
+    if mode == "rail":
+        result["warnings"][0] = (
+            "这是国铁集团中国大陆境内铁路的通用准备信息；具体接应地点和保障安排请向实际乘车站确认。"
+            "尚未核对你的具体行程，也未提交或预约任何服务。")
+    if result["next_steps"]:
+        result["answer"] += "\n" + "\n".join(f"{index}．{step}" for index, step in enumerate(result["next_steps"], 1))
+    if result["missing"]:
+        result["answer"] += "\n" + "\n".join(result["missing"])
+    return result
+
+
+def travel_source_catalogue(registry):
+    """List only sources reachable through a supported preparation topic.
+
+    Airline entries remain explicitly operator-scoped. The directory is useful
+    before asking a question and does not infer an itinerary or call a model.
+    """
+    modes = []
+    labels = {**GENERAL_MODES, "rail": "高铁／火车", "air": "飞机"}
+    general_note = "全国性无障碍原则；准备清单是应用整理的询问建议，具体线路、设施和服务仍向当地确认。"
+    for mode in ("metro", "bus", "taxi", "rail", "air", "coach", "ferry", "walk"):
+        if mode == "rail":
+            selections = [("CR", service) for service in ("visual_assistance", "guide_dog", "transfer")]
+            scope_note = "国铁集团中国大陆境内铁路的官方服务说明与运输规程；具体车站接应及受理安排仍需确认。"
+        elif mode == "air":
+            selections = [(operator, service) for operator in ("MU", "FM", "CA")
+                          for service in ("visual_assistance", "guide_dog", "cabin_aids")]
+            scope_note = "仅收录东航／上航、国航的有限国内服务规则，须按实际承运方和每条资料的覆盖范围核对；不代表所有航空公司。"
+        else:
+            selections = [(None, service) for service in (("visual_assistance",) if mode == "walk"
+                                                          else ("visual_assistance", "guide_dog"))]
+            scope_note = general_note
+            if mode == "walk":
+                scope_note += "仅用于出发前接驳准备，不提供实时过街或避障判断。"
+        sources = {}
+        for operator, service in selections:
+            result = travel_information(dict(mode=mode, operator=operator, service=service), registry)
+            for item in result["evidence"]:
+                sources[item["source_id"]] = item
+        modes.append(dict(mode=mode, label=labels[mode], scope_note=scope_note, sources=list(sources.values())))
+    return dict(modes=modes)
+
+
+def evaluate_journey(legs, registry, now):
+    """Evaluate each leg and surface the separate-application rule when relevant."""
+    views = [{**leg, "result": evaluate_leg(leg, registry, now)} for leg in legs]
+    rail = [view for view in views if view["mode"] == "rail" and view.get("operator") == "CR"
+            and view.get("scope") == "mainland_domestic" and "visual_assistance" in (view.get("services") or [])]
+    if len(rail) > 1:
+        item = _registered_source(registry, "rail-12306-transfer", "rail", "CR", "visual_assistance")
+        if item:
+            reminder = "这两段若涉及中转换乘：" + item["text"]
+            rail[0]["result"]["next_steps"].append(reminder)
+            rail[0]["result"]["evidence"].append(source_evidence(item))
+        else:
+            rail[0]["result"]["missing"].append("中转协助资料暂不可用，请向各段实际乘车站核实。")
+            rail[0]["result"]["status"] = "needs_info"
+    return views
 
 
 def parse_departure(value):
@@ -79,8 +282,7 @@ def evaluate_leg(leg, registry, now):
             missing.append("当前已核验资料不足，请向运营方核实相应服务要求")
             return None
         if not any(e["source_id"] == source_id for e in result["evidence"]):
-            result["evidence"].append(dict(source_id=source_id, quote=item["text"],
-                                            **{k: item[k] for k in ("title", "url", "location", "verified_on")}))
+            result["evidence"].append(source_evidence(item))
         return item
 
     def application_window(limit, name):

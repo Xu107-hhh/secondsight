@@ -66,3 +66,59 @@ test('saved result times are readable in Beijing time, including UTC date rollov
   assert.equal(saved.formatTime('2026-11-05T18:30:00+08:00'), '2026-11-05 18:30（北京时间）');
   assert.equal(saved.formatTime(''), '未提供');
 });
+
+test('saving general travel advice excludes previously confirmed trips and personal facts', () => {
+  const response = sample();
+  response.travel_info = { mode: 'air', operator: 'CA', service: 'cabin_aids' };
+  response.state.goal = '国航随身辅具准备';
+  response.state.facts = [{ key: 'weight', value: 12, unit: 'kg', origin: 'user' }];
+  response.answer = '请向国航核对辅具携带与存放安排。';
+  const snapshot = saved.project(response);
+  assert.deepEqual(snapshot.legs, []);
+  assert.deepEqual(snapshot.confirmed_inputs.legs, []);
+  assert.deepEqual(snapshot.confirmed_inputs.facts, []);
+  assert.equal(snapshot.title, '国航随身辅具准备');
+  assert.match(saved.toText(snapshot), /辅具携带/);
+  assert.doesNotMatch(saved.toText(snapshot), /2026-11-06T09:30|第 1 段|12 kg/);
+  assert.deepEqual(saved.recheckInputs(snapshot).legs, []);
+  assert.deepEqual(saved.recheckInputs(snapshot).travel_info, response.travel_info);
+});
+
+test('general text advice saves no unrelated old journey when current view is empty', () => {
+  const response = sample(); response.journey_view = { legs: [] };
+  const snapshot = saved.project(response);
+  assert.deepEqual(snapshot.confirmed_inputs.legs, []);
+  assert.equal(snapshot.confirmed_inputs.travel_info, null);
+});
+
+test('saved preparation query copies only whitelisted values and rejects unknown modes', () => {
+  const response = sample();
+  response.travel_info = { mode: 'air', operator: 'CA', service: 'guide_dog', state: { signature: 'SECRET' }, text: 'PRIVATE' };
+  const snapshot = saved.project(response);
+  assert.deepEqual(saved.recheckInputs(snapshot).travel_info, { mode: 'air', operator: 'CA', service: 'guide_dog' });
+  assert.doesNotMatch(JSON.stringify(snapshot), /SECRET|PRIVATE|signature/);
+  snapshot.confirmed_inputs.travel_info.mode = 'untrusted';
+  assert.equal(saved.recheckInputs(snapshot).travel_info, null);
+});
+
+
+test('new transport topics survive local saving and recheck without restoring an old itinerary', () => {
+  for (const mode of ['metro', 'bus', 'taxi', 'coach', 'ferry', 'walk']) {
+    const response = sample();
+    response.travel_info = { mode, operator: null, service: 'visual_assistance' };
+    const storage = memory(), store = saved.createStore(storage);
+    store.save(saved.project(response, { id: mode }));
+    const restored = saved.createStore(storage).get(mode);
+    assert.deepEqual(saved.recheckInputs(restored).travel_info, response.travel_info);
+    assert.deepEqual(saved.recheckInputs(restored).legs, []);
+  }
+});
+
+test('saved source metadata and preparation labels survive reload and readable export', () => {
+  const response = sample();
+  Object.assign(response.evidence[0], { document_title: '正式文件标题', issuer: '发布机构', provider: '路由标签', region: '仅限该运营方', source_level: 'operator', legal_level: '运营方服务规定', preparation_steps: ['提前询问接应位置'], preparation_label: '出发前询问建议（非原文条款）' });
+  const storage = memory(), store = saved.createStore(storage); store.save(saved.project(response, { id: 'source-meta' }));
+  const restored = saved.createStore(storage).get('source-meta'), entry = restored.sources[0];
+  assert.equal(entry.document_title, '正式文件标题'); assert.equal(entry.issuer, '发布机构'); assert.equal(entry.region, '仅限该运营方'); assert.equal(entry.source_level, 'operator');
+  const text = saved.toText(restored); assert.match(text, /正式文件标题/); assert.match(text, /发布／制定机构：发布机构/); assert.match(text, /适用范围：仅限该运营方/); assert.match(text, /非原文条款/);
+});

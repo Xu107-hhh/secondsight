@@ -153,3 +153,9 @@
   }
   @media (max-height: 600px) { .compose-panel { position: static; } }
 }
+
+@media (min-width: 781px) and (hover: hover), (min-width: 781px) and (pointer: fine), (min-width: 1025px) {
+  .travel-guide { order: 0; width: 100%; margin-top: 0; }
+  body[data-scene="travel"] .answer-panel { min-height: 0; }
+  body[data-scene="travel"] .chat-answer { max-width: 100%; }
+}

@@ -68,35 +68,49 @@ test('synthesis sends the quick flag only for the opted-in request', async () =>
   await api.synthesize('一个盒子。', 1.2, { quick: false });
   assert.deepEqual(sent, [{ text: '一个盒子。', rate: 1.2, quick: true }, { text: '一个盒子。', rate: 1.2 }]);
 });
-const ASR_LIMIT = 8 * 1024 * 1024;
-function longWav() {
+const ASR_LIMIT = 6 * 1024 * 1024;
+function longWav(totalBytes = 8 * 1024 * 1024) {
   const { encodeWav } = require('../web/task-client.js');
-  const samples = Float32Array.from({ length: ASR_LIMIT / 2 }, (_, i) => (i % 103 + 1) / 103);
+  const samples = Float32Array.from({ length: (totalBytes - 44) / 2 }, (_, i) => (i % 103 + 1) / 103);
   return new Blob([encodeWav(samples, 16000)], { type: 'audio/wav' });
 }
 
-test('long WAV is sent in order as complete sample-aligned requests', async () => {
-  const wav = longWav();
-  const parts = [];
-  const api = impl.createTaskAPI({ fetch: async (url, { body, headers }) => {
-    assert.equal(url, '/asr');
-    assert.equal(headers['Content-Type'], 'audio/wav');
-    assert.ok(body.size <= ASR_LIMIT && body.size >= 6444);
-    const bytes = Buffer.from(await body.arrayBuffer());
-    assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
-    assert.equal(bytes.readUInt32LE(4), bytes.length - 8);
-    assert.equal(bytes.toString('ascii', 8, 12), 'WAVE');
-    assert.equal(bytes.readUInt32LE(24), 16000);
-    assert.equal(bytes.toString('ascii', 36, 40), 'data');
-    assert.equal(bytes.readUInt32LE(40), bytes.length - 44);
-    assert.equal(bytes.length % 2, 0);
-    parts.push(bytes.subarray(44));
-    const text = parts.length === 1 ? '第一段。' : '第二段。';
-    return { ok: true, json: async () => ({ text }) };
+test('7–8 MiB WAVs split into provider-safe requests without losing or reordering samples', async () => {
+  for (const totalBytes of [ASR_LIMIT + 2, 7 * 1024 * 1024, 8 * 1024 * 1024]) {
+    const wav = longWav(totalBytes), parts = [];
+    assert.equal(wav.size, totalBytes);
+    const api = impl.createTaskAPI({ fetch: async (url, { body, headers }) => {
+      assert.equal(url, '/asr');
+      assert.equal(headers['Content-Type'], 'audio/wav');
+      assert.ok(body.size <= ASR_LIMIT && body.size >= 6444, 'balanced chunks stay within the WAV limit and avoid a tiny tail');
+      const bytes = Buffer.from(await body.arrayBuffer());
+      assert.ok(bytes.toString('base64').length + 1024 < 10_000_000, 'encoded audio leaves room for provider JSON metadata under 10 MB');
+      assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+      assert.equal(bytes.readUInt32LE(4), bytes.length - 8);
+      assert.equal(bytes.toString('ascii', 8, 12), 'WAVE');
+      assert.equal(bytes.readUInt32LE(24), 16000);
+      assert.ok((bytes.length - 44) / 2 / 16000 <= 300, 'each mono PCM16 chunk stays within the five-minute provider limit');
+      assert.equal(bytes.toString('ascii', 36, 40), 'data');
+      assert.equal(bytes.readUInt32LE(40), bytes.length - 44);
+      assert.equal(bytes.length % 2, 0);
+      parts.push(bytes.subarray(44));
+      const text = parts.length === 1 ? '第一段。' : '第二段。';
+      return { ok: true, json: async () => ({ text }) };
+    } });
+    assert.match(await api.transcribe(wav), /^第一段。\s*第二段。$/);
+    assert.equal(parts.length, 2);
+    assert.ok(Buffer.concat(parts).equals(Buffer.from(await wav.arrayBuffer()).subarray(44)));
+  }
+});
+
+test('a WAV exactly at the safe inline limit remains a single unchanged request', async () => {
+  const wav = longWav(ASR_LIMIT); let requests = 0;
+  const api = impl.createTaskAPI({ fetch: async (_url, { body }) => {
+    requests++; assert.equal(body, wav);
+    assert.ok(Buffer.from(await body.arrayBuffer()).toString('base64').length + 1024 < 10_000_000);
+    return { ok: true, json: async () => ({ text: '完整转写' }) };
   } });
-  assert.match(await api.transcribe(wav), /^第一段。\s*第二段。$/);
-  assert.equal(parts.length, 2);
-  assert.ok(Buffer.concat(parts).equals(Buffer.from(await wav.arrayBuffer()).subarray(44)));
+  assert.equal(await api.transcribe(wav), '完整转写'); assert.equal(requests, 1);
 });
 
 test('cancel stops long transcription before the next request even if fetch resolves', async () => {
@@ -166,4 +180,34 @@ test('local OCR distinguishes an empty image from unavailable recognition', asyn
   assert.deepEqual(await empty.localOCR(image), blank);
   const unavailable = impl.createTaskAPI({ fetch: async () => ({ ok: false, status: 503 }) });
   await assert.rejects(unavailable.localOCR(image), /本机识别.*稍后/);
+});
+
+test('ASR service failures name recognition and distinguish busy, connection and timeout without provider details', async () => {
+  for (const [status, expected] of [[429, /繁忙/], [502, /连接失败/], [503, /暂不可用/], [504, /超时/]]) {
+    const api = impl.createTaskAPI({ fetch: async () => ({ ok: false, status, json: async () => ({ detail: 'private-provider-token' }) }) });
+    await assert.rejects(api.transcribe(new Blob(['wav'])), error => error.status === status && error.retryable === true
+      && expected.test(error.message) && /语音识别/.test(error.message) && /重新识别或输入文字/.test(error.message) && !/private-provider|新建任务|照片/.test(error.message));
+  }
+  const offline = impl.createTaskAPI({ fetch: async () => { throw new TypeError('Failed to fetch'); } });
+  await assert.rejects(offline.transcribe(new Blob(['wav'])), error => error.retryable === true && /语音识别服务连接失败/.test(error.message));
+  const timeout = impl.createTaskAPI({ timeoutMs: 5, fetch: (_url, { signal }) => new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))) });
+  await assert.rejects(timeout.transcribe(new Blob(['wav'])), error => error.retryable === true && /语音识别等待超时/.test(error.message));
+});
+
+test('invalid or empty recording cannot be offered as a retryable service failure', async () => {
+  for (const status of [400, 413, 415, 422]) {
+    const api = impl.createTaskAPI({ fetch: async () => ({ ok: false, status }) });
+    await assert.rejects(api.transcribe(new Blob(['wav'])), error => error.retryable === false && /录音/.test(error.message));
+  }
+  const empty = impl.createTaskAPI({ fetch: async () => ({ ok: true, json: async () => ({ text: ' ' }) }) });
+  await assert.rejects(empty.transcribe(new Blob(['wav'])), error => error.retryable === false && /重录/.test(error.message));
+});
+
+test('travel source catalogue is a read-only request and keeps issuer and scope metadata', async () => {
+  let called;
+  const data = { modes: [{ mode: 'rail', sources: [{ issuer: '发布机关', region: '适用范围', document_title: '文件名称' }] }] };
+  const api = impl.createTaskAPI({ fetch: async (url, options) => { called = { url, options }; return { ok: true, json: async () => data }; } });
+  assert.deepEqual(await api.travelSources(), data); assert.equal(called.url, '/travel/sources'); assert.equal(called.options.body, undefined);
+  const bad = impl.createTaskAPI({ fetch: async () => ({ ok: true, json: async () => ({ modes: [{ mode: 'rail', sources: null }] }) }) });
+  await assert.rejects(bad.travelSources(), /来源目录格式/);
 });

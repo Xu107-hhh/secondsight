@@ -88,7 +88,11 @@ async (page) => {
       for (const id of ['scene-look', 'scene-aid', 'scene-travel', 'composer-mic']) await reachable(id);
       check(await byId('send').isHidden(), `${scene}: empty input should show microphone instead of send`);
       check(await byId('question').getAttribute('placeholder') === '请输入消息…', `${scene}: inconsistent input placeholder`);
-      check(await page.locator('#desktop-examples .desktop-example:visible').count() === 2, `${scene}: examples should match the selected scene`);
+      if (scene === 'travel') {
+        check(await byId('travel-guide').isVisible(), 'travel must start with the transport guide');
+        for (const id of ['travel-mode-metro', 'travel-mode-bus', 'travel-mode-taxi', 'travel-mode-rail', 'travel-mode-air', 'travel-mode-coach', 'travel-mode-ferry', 'travel-mode-walk']) await reachable(id);
+        check(await byId('journey-draft').count() === 0, 'travel landing must not require a ticket or confirmation form');
+      } else check(await page.locator('#desktop-examples .desktop-example:visible').count() === 2, `${scene}: examples should match the selected scene`);
       await reachable('desktop-upload');
       if (scene !== 'travel') await reachable('desktop-camera');
     }
@@ -114,7 +118,7 @@ async (page) => {
     check(submissions.at(-1).images.length > 0, 'follow-up lost its captured frame during resize');
     check(await byId('desktop-chat').isVisible(), 'desktop chat hidden');
     const latest = page.locator('#desktop-chat .chat-turn').last();
-    await latest.locator('.chat-evidence summary').click();
+    await latest.locator('.chat-evidence > summary').click();
     const source = latest.locator('.chat-evidence a');
     await source.scrollIntoViewIfNeeded();
     check(await source.isVisible(), 'source hidden after expanding evidence');

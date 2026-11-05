@@ -5,7 +5,8 @@
   else root.TaskAPI = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const MAX_ASR_BYTES = 8 * 1024 * 1024;
+  // The inline provider receives base64: 6 MiB WAV becomes 8 MiB, below its 10 MB request limit.
+  const MAX_ASR_BYTES = 6 * 1024 * 1024;
   const WAV_HEADER_BYTES = 44;
   const WAV_FRAME_BYTES = 2;
   const asciiSafeJSON = value => JSON.stringify(value).replace(/[\u0080-\uFFFF]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
@@ -35,8 +36,17 @@
             if (res.status === 429) throw new Error('本机读字正忙或已达次数上限，请稍后重试。');
             throw new Error('本机识别暂时不可用，请稍后重试。');
           }
-          if (url === '/asr' && [400, 422].includes(res.status)) {
-            throw new Error('录音没有有效声音或无法读取。请等“正在录音”后说话，再重新录音；当前对话仍保留。');
+          if (url === '/asr') {
+            const invalid = [400, 413, 415, 422].includes(res.status);
+            const message = invalid
+              ? res.status === 413 ? '录音太大，请缩短录音或直接输入文字；当前对话仍保留。' : '录音没有有效声音或无法读取。请等“正在录音”后说话，再重新录音；当前对话仍保留。'
+              : ({
+                429: '语音识别服务繁忙，请稍后点击重新识别或输入文字。',
+                502: '语音识别服务连接失败，请点击重新识别或输入文字。',
+                503: '语音识别服务暂不可用，请稍后点击重新识别或输入文字。',
+                504: '语音识别服务响应超时，请点击重新识别或输入文字。',
+              }[res.status] || '语音识别暂时失败，请点击重新识别或输入文字。');
+            throw Object.assign(new Error(message), { status: res.status, retryable: !invalid });
           }
           const messages = {
             400: '请求信息不完整，请检查文字或照片后再试。',
@@ -51,9 +61,9 @@
         }
         return binary ? await res.blob() : await res.json();
       } catch (error) {
-        if (timedOut) throw new Error('请求超时，请检查网络后点击重试。');
+        if (timedOut) throw Object.assign(new Error(url === '/asr' ? '语音识别等待超时，请点击重新识别或输入文字。' : '请求超时，请检查网络后点击重试。'), { retryable: true });
         if (controller.signal.aborted) throw new DOMException('请求已停止', 'AbortError');
-        if (error instanceof TypeError) throw new Error('网络连接失败，请检查网络后点击重试。');
+        if (error instanceof TypeError) throw Object.assign(new Error(url === '/asr' ? '语音识别服务连接失败，请检查网络后点击重新识别或输入文字。' : '网络连接失败，请检查网络后点击重试。'), { retryable: true });
         throw error;
       } finally {
         clearTimeout(timer);
@@ -65,11 +75,16 @@
       if (signal?.aborted) throw new DOMException('请求已停止', 'AbortError');
       const data = await request('/asr', { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav }, signal);
       if (signal?.aborted) throw new DOMException('请求已停止', 'AbortError');
-      if (typeof data?.text !== 'string' || !data.text.trim()) throw new Error('没有听清，请靠近麦克风重录，或直接输入文字。');
+      if (typeof data?.text !== 'string' || !data.text.trim()) throw Object.assign(new Error('没有听清，请靠近麦克风重录，或直接输入文字。'), { retryable: false });
       return data.text;
     }
     return {
       health: ({ signal } = {}) => request('/task/health', {}, signal),
+      async travelSources({ signal } = {}) {
+        const data = await request('/travel/sources', {}, signal);
+        if (!Array.isArray(data?.modes) || data.modes.some(mode => typeof mode.mode !== 'string' || !Array.isArray(mode.sources))) throw new Error('来源目录格式无法读取，请重新加载。');
+        return data;
+      },
       async localOCR(dataUrl, { signal } = {}) {
         const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
         if (!match) throw new Error('无法读取照片，请重拍或换一张再试。');
@@ -127,7 +142,7 @@
             transcripts.push((await transcribePart(part, signal)).trim());
           } catch (error) {
             if (error.name === 'AbortError') throw error;
-            throw new Error(`长录音未完整转写。${error.message}`);
+            throw Object.assign(new Error(`长录音未完整转写。${error.message}`), { retryable: error.retryable, status: error.status });
           }
         }
         return transcripts.join(' ');

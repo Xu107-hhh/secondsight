@@ -46,7 +46,7 @@ class RealtimeIntegrationTests(unittest.TestCase):
 
         self.provider = provider
         self.upstream = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: self.provider(request)))
-        self.pool = patch.object(server.app.state, 'model_client', self.upstream, create=True)
+        self.pool = patch.object(server.app.state, 'realtime_client', self.upstream, create=True)
         self.pool.start()
         self.addCleanup(self.pool.stop)
         self.addCleanup(lambda: asyncio.run(self.upstream.aclose()))
@@ -60,6 +60,7 @@ class RealtimeIntegrationTests(unittest.TestCase):
         self.assertIn('configured', response.json())
         self.assertIs(response.json()['configured'], True)
         self.assertEqual(response.json()['model'], 'qwen3.8-omni-flash-realtime')
+        self.assertIs(response.json()['connection_tested'], False)
         self.assertEqual(response.headers['cache-control'], 'no-store')
         self.assertEqual(self.requests, [])
 
@@ -70,7 +71,8 @@ class RealtimeIntegrationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertIn('业务空间', response.json()['detail'])
         self.assertIn('基础', response.json()['detail'])
-        self.assertEqual(health.json(), {'ok': False, 'configured': False, 'model': realtime.MODEL})
+        self.assertEqual(health.json(), {'ok': False, 'configured': False, 'model': realtime.MODEL,
+                                         'connection_tested': False})
         self.assertEqual(self.requests, [])
 
     def test_missing_key_and_invalid_server_config_do_not_send_requests(self):
@@ -81,9 +83,12 @@ class RealtimeIntegrationTests(unittest.TestCase):
                 self.assertEqual(self.post().status_code, 503)
         self.assertEqual(self.requests, [])
 
-    def test_success_uses_fixed_endpoint_model_key_and_shared_pool(self):
-        response = self.client.post('/realtime/session?model=attacker&url=https://attacker.invalid',
-                                    content=OFFER, headers=HEADERS)
+    def test_success_uses_fixed_endpoint_model_key_and_dedicated_pool(self):
+        ordinary_pool = SimpleNamespace(stream=AsyncMock(side_effect=AssertionError('Wrong pool')))
+        with patch.object(server.app.state, 'model_client', ordinary_pool, create=True):
+            response = self.client.post('/realtime/session?model=attacker&url=https://attacker.invalid',
+                                        content=OFFER, headers=HEADERS)
+        ordinary_pool.stream.assert_not_called()
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.content, ANSWER)
         self.assertEqual(response.headers['content-type'], 'application/sdp')
@@ -96,6 +101,14 @@ class RealtimeIntegrationTests(unittest.TestCase):
         self.assertEqual(request.content, OFFER)
         self.assertEqual(request.extensions['timeout']['connect'], 5)
         self.assertNotIn('test-secret', response.text)
+
+    def test_missing_pool_also_uses_direct_client_factory(self):
+        with patch.object(server.app.state, 'realtime_client', None), patch.object(
+            realtime, 'create_client', return_value=self.upstream
+        ) as factory:
+            self.assertEqual(self.post().status_code, 200)
+        factory.assert_called_once_with()
+        self.assertEqual(len(self.requests), 1)
 
     def test_singapore_endpoint_is_supported(self):
         with patch.object(realtime, 'REGION', 'ap-southeast-1'):
@@ -178,16 +191,23 @@ class RealtimeIntegrationTests(unittest.TestCase):
                 self.assertEqual(response.status_code, expected)
                 self.assertNotIn('test-secret', response.text)
                 self.assertNotIn('private-provider-error', response.text)
+                self.assertIn(response.headers['x-realtime-error'],
+                              {'upstream_auth', 'upstream_busy', 'upstream_rejected'})
 
     def test_network_errors_are_safe(self):
-        for error, expected in [(httpx.ReadTimeout('private-provider-error'), 504),
-                                (httpx.ConnectError('private-provider-error'), 502)]:
+        for error, expected, code in [(httpx.ReadTimeout('private-provider-error'), 504, 'upstream_timeout'),
+                                     (httpx.ConnectTimeout('private-provider-error'), 504, 'upstream_connect_timeout'),
+                                     (httpx.ConnectError('private-provider-error'), 502, 'upstream_network')]:
             def fail(request):
                 raise error
             self.provider = fail
-            response = self.post()
+            with self.assertLogs('secondsight.realtime', level='INFO') as logs:
+                response = self.post()
             self.assertEqual(response.status_code, expected)
+            self.assertEqual(response.headers['x-realtime-error'], code)
             self.assertNotIn('private-provider-error', response.text)
+            self.assertNotIn('private-provider-error', ' '.join(logs.output))
+            self.assertNotIn('test-secret', ' '.join(logs.output))
 
     def test_malformed_or_oversized_upstream_is_rejected_and_stream_closed(self):
         for content, content_type in [(b'private-provider-error', 'application/sdp'),
@@ -284,6 +304,13 @@ class RealtimeCancellationTests(unittest.IsolatedAsyncioTestCase):
         self.config.start()
         self.addCleanup(self.config.stop)
         self.request = SimpleNamespace(is_disconnected=AsyncMock(return_value=False))
+
+    async def test_direct_client_never_loads_system_or_environment_proxy(self):
+        # Regression: macOS system proxies are discovered even without *_PROXY
+        # variables; the shared model client previously sent TLS into that proxy.
+        with patch('httpx._client.get_environment_proxies', side_effect=AssertionError('Proxy lookup')):
+            async with realtime.create_client() as client:
+                self.assertIsInstance(client, httpx.AsyncClient)
 
     def slow_stream(self):
         class SlowStream(httpx.AsyncByteStream):

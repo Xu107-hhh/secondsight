@@ -141,7 +141,16 @@
     "effective_on": "",
     "text": "特殊重点旅客是指因年龄、行为、身体状况等原因，在旅行中依靠辅助器具才能行动等需特殊照顾的重点旅客。\n便利进出站、优先安检、优先验证、优先检票、引导帮扶、协助乘降\n第5条审核要求要点：铁路会核对证明文件及乘车信息；能否受理取决于是否符合服务条件，不符合条件的申请可能被拒绝。",
     "service_type": "visual_assistance",
-    "route_scope": "mainland_rail"
+    "route_scope": "mainland_rail",
+    "preparation_steps": [
+      "需要引导帮扶、协助乘降或便利进出站时，可提出重点旅客服务需求。",
+      "铁路会核对证明文件及乘车信息；是否符合服务条件、能否受理由铁路确认。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "operator",
+    "issuer": "中国铁路12306（铁路官方服务平台）",
+    "document_title": "重点旅客预约服务说明",
+    "legal_level": "官方服务说明（非法律法规）"
   },
   {
     "id": "rail-12306-appointment-time",
@@ -159,7 +168,16 @@
     "service_type": "visual_assistance",
     "route_scope": "mainland_rail",
     "deadline_hours": 6,
-    "deadline_event": "train_departure"
+    "deadline_event": "train_departure",
+    "preparation_steps": [
+      "乘车前6小时线上提交重点旅客服务申请。",
+      "不足6小时，到实际乘车站现场申请，最晚不迟于列车开车前60分钟。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "operator",
+    "issuer": "中国铁路12306（铁路官方服务平台）",
+    "document_title": "重点旅客预约服务说明",
+    "legal_level": "官方服务说明（非法律法规）"
   },
   {
     "id": "rail-12306-transfer",
@@ -175,7 +193,15 @@
     "effective_on": "",
     "text": "重点旅客预约中如涉及中转换乘列车，请分别为每一段行程提交重点旅客预约。",
     "service_type": "visual_assistance",
-    "route_scope": "mainland_rail"
+    "route_scope": "mainland_rail",
+    "preparation_steps": [
+      "中转换乘列车时，为每一段行程分别提交重点旅客预约。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "operator",
+    "issuer": "中国铁路12306（铁路官方服务平台）",
+    "document_title": "重点旅客预约服务说明",
+    "legal_level": "官方服务说明（非法律法规）"
   },
   {
     "id": "rail-12306-application-prep",
@@ -191,7 +217,17 @@
     "effective_on": "",
     "text": "铁路12306的重点旅客预约入口区分视觉障碍、听觉障碍、轮椅行动障碍及携带导盲犬等旅客类型。准备有效车票信息、实际乘车站及到站、车次、服务需求和对应证明材料，按官方表单所选类型核对。审核和保障由铁路方确认。证件材料通过官方入口提交即可。",
     "service_type": "visual_assistance",
-    "route_scope": "mainland_rail"
+    "route_scope": "mainland_rail",
+    "preparation_steps": [
+      "准备有效车票信息，包括实际乘车站、到站、车次和所需服务。",
+      "在12306重点旅客预约入口选择对应旅客类型，按官方表单核对证明材料。",
+      "证件材料通过官方入口提交，审核和服务保障由铁路方确认。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "operator",
+    "issuer": "中国铁路12306（铁路官方服务平台）",
+    "document_title": "重点旅客预约服务",
+    "legal_level": "官方申请页面（非法律法规）"
   },
   {
     "id": "rail-12306-guide-dog-boarding",
@@ -207,7 +243,17 @@
     "effective_on": "",
     "text": "视力残疾旅客可携带符合要求的导盲犬进站乘车。进站、乘车时应主动出示残疾人证、导盲犬工作证、动物健康免疫证明。工作证须载有使用者信息，并盖有公安部门或残疾人联合会公章，或带有国际导盲犬联盟IGDF标识。犬只须接受安全检查。上述是携犬进站要求，与另行申请重点旅客协助分开核对。",
     "service_type": "guide_dog",
-    "route_scope": "mainland_rail"
+    "route_scope": "mainland_rail",
+    "preparation_steps": [
+      "进站、乘车时，主动出示残疾人证、导盲犬工作证和动物健康免疫证明。",
+      "核对工作证：须载有使用者信息，并有公安部门或残联公章，或国际导盲犬联盟IGDF标识。",
+      "导盲犬须接受安全检查；携犬进站要求与重点旅客协助申请分开核对。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "operator",
+    "issuer": "中国国家铁路集团有限公司",
+    "document_title": "中国国家铁路集团有限公司铁路旅客运输规程",
+    "legal_level": "企业运输规则（非法律法规）"
   },
   {
     "id": "air-ceair-visual-assistance",
@@ -223,7 +269,17 @@
     "effective_on": "",
     "text": "本条覆盖国内普通视障协助。仅受理东、上航实际承运且挂东、上航航班号的航班，须确认始发、到达机场均开通此项服务。可向东航直属售票处、95530或官网/APP/M网站申请；提交《特殊旅客乘机申请书》，乘机时打印携带一式两份。页面建议预计起飞前120分钟办理乘机登记；该时间是到场登记建议，本页未列普通视障协助的统一提前申请小时数。",
     "service_type": "visual_assistance",
-    "route_scope": "domestic_air"
+    "route_scope": "domestic_air",
+    "preparation_steps": [
+      "先确认国内航班由东上航实际承运且挂东上航航班号，始发和到达机场均开通视障协助。",
+      "通过东航直属售票处、95530或官网、APP、M网站申请，提交《特殊旅客乘机申请书》，乘机时打印携带一式两份。",
+      "建议起飞前120分钟办理乘机登记；这是到场建议，不是申请截止时间，本页未列普通视障协助统一提前申请小时数。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "operator",
+    "issuer": "中国东方航空股份有限公司",
+    "document_title": "视觉/听觉障碍旅客服务须知",
+    "legal_level": "航空公司服务须知（非法律法规）"
   },
   {
     "id": "air-ceair-domestic-guide-dog",
@@ -241,7 +297,18 @@
     "service_type": "guide_dog",
     "route_scope": "domestic_air",
     "deadline_hours": 24,
-    "deadline_event": "flight_departure"
+    "deadline_event": "flight_departure",
+    "preparation_steps": [
+      "先确认国内航班由东上航实际承运且挂东上航航班号，并核对两端机场保障。",
+      "先申请视觉或听觉障碍旅客服务；按始发地时间，在起飞前24小时（含）之前通过直属售票处、95530或官网、APP、M网站申请导盲犬服务，订座时提出并取得事先同意。",
+      "提交《服务性动物运输申请书》、有效工作证明（训练合格证明书、工作证或身份证）和《动物检疫合格证明》；乘机时带申请书一式两份及证明原件。",
+      "建议提前120分钟登记；订单生成不等于服务申请成功，数量和机场保障仍可能限制受理。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "operator",
+    "issuer": "中国东方航空股份有限公司",
+    "document_title": "服务犬运输服务须知",
+    "legal_level": "航空公司服务须知（非法律法规）"
   },
   {
     "id": "air-airchina-visual-assistance",
@@ -259,7 +326,18 @@
     "service_type": "visual_assistance",
     "route_scope": "domestic_air",
     "deadline_hours": 2,
-    "deadline_event": "flight_departure"
+    "deadline_event": "flight_departure",
+    "preparation_steps": [
+      "本条限国航实际承运且挂国航航班号的国内单段直达或经停航班；在预计起飞2小时（含）前，通过国航网站、APP、国航热线、售票处或授权代理申请。",
+      "已办妥服务后，仍须最迟提前120分钟到柜台登记；服务申请与到场登记分别核对。",
+      "未满16周岁须由年满18周岁且有完全民事行为能力的成人陪同；服务受数量限制，以实际申请情况为准。",
+      "证明材料向官方渠道核对，本页未单列清单，不套用服务犬材料；变更航班及服务须先取消再重新办理。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "operator",
+    "issuer": "中国国际航空股份有限公司",
+    "document_title": "视觉障碍（BLND）办理须知",
+    "legal_level": "航空公司服务须知（非法律法规）"
   },
   {
     "id": "air-airchina-guide-dog",
@@ -277,7 +355,18 @@
     "service_type": "guide_dog",
     "route_scope": "domestic_air",
     "deadline_hours": 48,
-    "deadline_event": "flight_departure"
+    "deadline_event": "flight_departure",
+    "preparation_steps": [
+      "导盲犬服务须最迟在起飞48小时（含）前向国航热线、售票处或授权航空销售代理申请；普通视障协助不适用这项48小时要求。",
+      "购票及乘机时出示服务犬身份证明和检疫证明，携犬最迟提前120分钟到柜台登记。",
+      "单独携犬的视障旅客须年满16周岁；全程为犬穿工作衫、系牵引索，不占座、不任意跑动。",
+      "核对机型载运数量与承运方受理结果；提出申请不等于已获确认。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "operator",
+    "issuer": "中国国际航空股份有限公司",
+    "document_title": "残疾人及行动不便旅客运输规定（2026年4月版）",
+    "legal_level": "企业运输规则（非法律法规）"
   },
   {
     "id": "air-airchina-guide-dog-scope",
@@ -293,7 +382,17 @@
     "effective_on": "",
     "text": "国航服务犬办理页的首个国航区块说明，适用于国航实际承运的点到点直达航班（含经停）。该区块没有写必须挂CA航班号；本库仅核对CA航班号且国航实际承运的国内单段，其他代码共享须另核，不能把本库边界说成官方禁令。服务有数量限制，以实际申请情况为准；符合页面列出的健康、安全、秩序或法规情形时，国航可拒绝运输。",
     "service_type": "guide_dog",
-    "route_scope": "domestic_air"
+    "route_scope": "domestic_air",
+    "preparation_steps": [
+      "核对国航实际承运的点到点直达航班（含经停）；本库只覆盖挂CA航班号的国内单段，其他代码共享须另核。",
+      "官方此区块没有要求必须挂CA航班号；本库覆盖边界不是官方禁令。",
+      "服务受数量限制；符合官方页面列出的健康、安全、秩序或法规情形时，国航可拒绝运输。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "operator",
+    "issuer": "中国国际航空股份有限公司",
+    "document_title": "携带客舱运输服务犬服务",
+    "legal_level": "航空公司服务须知（非法律法规）"
   },
   {
     "id": "air-airchina-cabin-aids",
@@ -309,6 +408,221 @@
     "effective_on": "",
     "text": "除安全原因外，航班上残疾、伤、病等行动不便的旅客所持的拐杖、假肢、电子耳蜗、助听器、盲杖、盲镜、助视器、折叠手动轮椅等小型的在旅途中随时要用到的辅助设备，可带入客舱。客舱内没有存放设施或空间的，可免费托运。",
     "service_type": "cabin_aids",
-    "route_scope": "domestic_air"
+    "route_scope": "domestic_air",
+    "preparation_steps": [
+      "核对旅途中随时需要的小型辅具，如盲杖、盲镜、助视器、拐杖、假肢、电子耳蜗、助听器和折叠手动轮椅；除安全原因外，可带入国航客舱。",
+      "客舱没有存放设施或空间时，可免费托运这些辅助设备。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "operator",
+    "issuer": "中国国际航空股份有限公司",
+    "document_title": "旅客行李运输总条件",
+    "legal_level": "企业运输规则（非法律法规）"
+  },
+  {
+    "url": "https://zc.gjzwfw.gov.cn/art/2024/1/4/art_14_71932.html",
+    "domain": "travel",
+    "provider": "国家无障碍服务规定",
+    "region": "中国大陆全国性原则；具体城市、线路和现场服务另向当地确认",
+    "model": "",
+    "verified_on": "2026-11-05",
+    "effective_on": "2023-09-01",
+    "service_type": "visual_assistance",
+    "route_scope": "mainland_general",
+    "id": "travel-metro-preparation",
+    "title": "中华人民共和国无障碍环境建设法 · 地铁：进出站与换乘准备",
+    "category": "metro",
+    "location": "2023年6月28日通过版本，第四十二条、第二十五条，第七十二条生效日期为2023-09-01；官方中文转述，清单为出发前询问建议，不是地方细则",
+    "text": "交通运输运营单位应结合运输方式、设施设备和服务内容提供咨询引导、语音提示等无障碍服务；公共交通工具的无障碍设施按规定建设或改造。全国性原则不能证明某个地铁站当前有人接应、某个入口可用，具体进出站及换乘安排需向当地运营单位确认。",
+    "preparation_steps": [
+      "向当地地铁客服或车站询问：哪个入口便于到达，在哪里与工作人员会合，是否需要提前联系。",
+      "说明需要进站、安检、乘车或换乘引导，并询问到站后如何联系工作人员。",
+      "出发前核对线路运行、入口和电梯等设施变化；确认后再安排接驳。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "national",
+    "issuer": "全国人民代表大会常务委员会",
+    "document_title": "中华人民共和国无障碍环境建设法",
+    "legal_level": "法律"
+  },
+  {
+    "url": "https://zc.gjzwfw.gov.cn/art/2024/1/4/art_14_71932.html",
+    "domain": "travel",
+    "provider": "国家无障碍服务规定",
+    "region": "中国大陆全国性原则；具体城市、线路和现场服务另向当地确认",
+    "model": "",
+    "verified_on": "2026-11-05",
+    "effective_on": "2023-09-01",
+    "service_type": "visual_assistance",
+    "route_scope": "mainland_general",
+    "id": "travel-bus-preparation",
+    "title": "中华人民共和国无障碍环境建设法 · 公交：候车与上下车准备",
+    "category": "bus",
+    "location": "2023年6月28日通过版本，第四十二条、第二十五条，第七十二条生效日期为2023-09-01；官方中文转述，清单为出发前询问建议，不是地方细则",
+    "text": "交通运输运营单位应结合运输方式和实际条件提供咨询引导、报站及语音提示等无障碍服务；地方逐步建立无障碍公交导乘系统。该原则不意味着每辆公交车都有同样设备或每个站点都有人接应，具体线路服务需询问当地公交企业。",
+    "preparation_steps": [
+      "向当地公交客服核对线路、乘车方向、上车站和下车站，询问站点临时调整。",
+      "候车前询问怎样确认来车线路、在哪里安全候车；上车时向工作人员说明需要到站提醒。",
+      "若需要上下车协助，提前询问该线路能提供什么帮助，并确认下车后的接应安排。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "national",
+    "issuer": "全国人民代表大会常务委员会",
+    "document_title": "中华人民共和国无障碍环境建设法",
+    "legal_level": "法律"
+  },
+  {
+    "url": "https://zc.gjzwfw.gov.cn/art/2024/1/4/art_14_71932.html",
+    "domain": "travel",
+    "provider": "国家无障碍服务规定",
+    "region": "中国大陆全国性原则；具体城市、线路和现场服务另向当地确认",
+    "model": "",
+    "verified_on": "2026-11-05",
+    "effective_on": "2023-09-01",
+    "service_type": "visual_assistance",
+    "route_scope": "mainland_general",
+    "id": "travel-taxi-preparation",
+    "title": "中华人民共和国无障碍环境建设法 · 出租车／网约车：上车点与接应准备",
+    "category": "taxi",
+    "location": "2023年6月28日通过版本，第二十五条、第四十二条、第四十五条，第七十二条生效日期为2023-09-01；官方中文转述，清单为出发前询问建议，不是地方细则",
+    "text": "法律要求地方根据当地情况规划配置适量无障碍出租汽车，并规定交通服务相关无障碍便利原则。这不代表普通出租车或所有网约车平台都提供同样的预约、陪同或辅助服务；车型、上车点、平台流程和司机接应安排需逐项确认。",
+    "preparation_steps": [
+      "通过正规出租车调度或网约车平台，说明视障协助需求，询问可提供的接应方式。",
+      "约定清楚、便于停靠的上车点及电话联系方法；上车前核对车牌、司机和目的地。",
+      "说明需要的上下车协助，约定到达后的下车位置；不要把司机已接单当作协助安排已确认。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "national",
+    "issuer": "全国人民代表大会常务委员会",
+    "document_title": "中华人民共和国无障碍环境建设法",
+    "legal_level": "法律"
+  },
+  {
+    "url": "https://zc.gjzwfw.gov.cn/art/2024/1/4/art_14_71932.html",
+    "domain": "travel",
+    "provider": "国家无障碍服务规定",
+    "region": "中国大陆全国性原则；具体城市、线路和现场服务另向当地确认",
+    "model": "",
+    "verified_on": "2026-11-05",
+    "effective_on": "2023-09-01",
+    "service_type": "visual_assistance",
+    "route_scope": "mainland_general",
+    "id": "travel-coach-preparation",
+    "title": "中华人民共和国无障碍环境建设法 · 长途客车：客运站与乘降准备",
+    "category": "coach",
+    "location": "2023年6月28日通过版本，第四十二条、第三十三条，第七十二条生效日期为2023-09-01；官方中文转述，清单为出发前询问建议，不是地方细则",
+    "text": "交通运输设施和公共交通运营单位应按服务特点提供咨询引导等无障碍服务，客运站自助服务终端应具备相应无障碍功能。该原则未给出全国统一的长途客车协助预约提前量、证明材料或具体车型保障，需向实际客运站及承运企业确认。",
+    "preparation_steps": [
+      "向实际客运站或承运企业核对乘车站、班次、检票地点，说明需要进站或上下车协助。",
+      "询问会合地点、联系渠道、需要准备的车票或材料，以及该站自己的办理时间。",
+      "核对下车站和中途停靠安排，提前说明是否需要到站提醒与接应。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "national",
+    "issuer": "全国人民代表大会常务委员会",
+    "document_title": "中华人民共和国无障碍环境建设法",
+    "legal_level": "法律"
+  },
+  {
+    "url": "https://zc.gjzwfw.gov.cn/art/2024/1/4/art_14_71932.html",
+    "domain": "travel",
+    "provider": "国家无障碍服务规定",
+    "region": "中国大陆全国性原则；具体城市、线路和现场服务另向当地确认",
+    "model": "",
+    "verified_on": "2026-11-05",
+    "effective_on": "2023-09-01",
+    "service_type": "visual_assistance",
+    "route_scope": "mainland_general",
+    "id": "travel-ferry-preparation",
+    "title": "中华人民共和国无障碍环境建设法 · 轮渡／客船：码头与登离船准备",
+    "category": "ferry",
+    "location": "2023年6月28日通过版本，第二十五条、第四十二条，第七十二条生效日期为2023-09-01；官方中文转述，清单为出发前询问建议，不是地方细则",
+    "text": "新投入运营的客运船舶应确保一定比例符合无障碍标准，交通运输运营单位应结合实际设施和服务内容提供无障碍服务。这不代表每个码头或每艘船均有相同设施、接应或登船条件；具体航线、船舶、停航变化和协助安排需向运营方确认。",
+    "preparation_steps": [
+      "向码头或船公司核对航线、实际登船码头和船班，询问最新运行或停航信息。",
+      "说明需要登船、离船或船内引导，询问在哪里会合、现场由谁接应。",
+      "核对该船与码头的实际登离船条件、需要的材料及到场时间；不要套用铁路或航空时限。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "national",
+    "issuer": "全国人民代表大会常务委员会",
+    "document_title": "中华人民共和国无障碍环境建设法",
+    "legal_level": "法律"
+  },
+  {
+    "url": "https://zc.gjzwfw.gov.cn/art/2024/1/4/art_14_71932.html",
+    "domain": "travel",
+    "provider": "国家无障碍服务规定",
+    "region": "中国大陆全国性原则；具体城市、线路和现场服务另向当地确认",
+    "model": "",
+    "verified_on": "2026-11-05",
+    "effective_on": "2023-09-01",
+    "service_type": "visual_assistance",
+    "route_scope": "mainland_general",
+    "id": "travel-walk-preparation",
+    "title": "中华人民共和国无障碍环境建设法 · 步行／接驳：出发前确认",
+    "category": "walk",
+    "location": "2023年6月28日通过版本，第二十三条、第二十六条、第二十八条，第七十二条生效日期为2023-09-01；官方中文转述，清单为出发前询问建议，不是地方细则",
+    "text": "法律对相关区域盲道、过街音响提示设施以及无障碍设施维护、临时占用警示和替代措施作出规定。建设与维护要求不能证明某条道路当前畅通，也不能替代现场判断；本项目不提供实时导航、过街指令或避障保障。",
+    "preparation_steps": [
+      "出发前向目的地或接应人员确认入口、会合地点及从车站到入口的接驳安排。",
+      "询问途中是否有施工、临时封闭或无障碍设施故障，必要时另约接应地点。",
+      "路况不明时先在安全位置停下并寻求现场协助；本页不提供实时过街或避障指令。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "national",
+    "issuer": "全国人民代表大会常务委员会",
+    "document_title": "中华人民共和国无障碍环境建设法",
+    "legal_level": "法律"
+  },
+  {
+    "url": "https://zc.gjzwfw.gov.cn/art/2024/1/4/art_14_71932.html",
+    "domain": "travel",
+    "provider": "国家无障碍服务规定",
+    "region": "中国大陆全国性原则；具体城市、线路和现场服务另向当地确认",
+    "model": "",
+    "verified_on": "2026-11-05",
+    "effective_on": "2023-09-01",
+    "service_type": "guide_dog",
+    "route_scope": "mainland_general",
+    "id": "travel-general-guide-dog",
+    "title": "中华人民共和国无障碍环境建设法 · 携带导盲犬等服务犬",
+    "category": "general_transport",
+    "location": "2023年6月28日通过版本，第四十六条，第七十二条生效日期为2023-09-01；官方中文转述，不替代运输方式及地方办理细则",
+    "text": "公共场所经营管理单位、交通运输设施和公共交通运输工具运营单位应为残疾人携带导盲犬等服务犬提供便利。携犬使用公共场所、运输设施和公共交通工具，应遵守国家有关规定，为犬佩戴明显识别装备并采取必要防护措施。本条不提供各城市、线路或平台的统一证件清单和提前申请时间。",
+    "preparation_steps": [
+      "向当地运营方说明携带的是导盲犬，询问具体联系渠道、证件核验及现场接应安排。",
+      "依法为导盲犬佩戴明显识别装备并采取必要防护措施；具体材料按该运输方式和当地规定核对。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "national",
+    "issuer": "全国人民代表大会常务委员会",
+    "document_title": "中华人民共和国无障碍环境建设法",
+    "legal_level": "法律"
+  },
+  {
+    "url": "https://www.mee.gov.cn/zcwj/gwywj/202410/t20241024_1090023.shtml",
+    "domain": "travel",
+    "provider": "国家无障碍服务规定",
+    "region": "中国大陆全国性原则；具体城市、线路和现场服务另向当地确认",
+    "model": "",
+    "verified_on": "2026-11-05",
+    "effective_on": "2024-12-01",
+    "service_type": "visual_assistance",
+    "route_scope": "mainland_general",
+    "id": "travel-urban-operation-info",
+    "title": "城市公共交通条例 · 运营信息与服务反馈",
+    "category": "urban_transport",
+    "location": "国务院令第793号，第二、二十、二十二、二十五条；生效日期2024-12-01；官方中文转述，仅适用条例定义的城市公交和轨道交通",
+    "text": "条例所指城市公共交通包括按核定线路运营的公共汽电车和城市轨道交通等。运营企业应公开线路、站点、运营时间等信息；特定情况下临时调整应按规定公告。企业应公布运营服务质量投诉机制；乘客可向城市公共交通主管部门反映服务问题。不能据此推定出租车、长途客车或轮渡采用相同流程。",
+    "preparation_steps": [
+      "从当地运营企业公布的信息核对线路、站点和运营时间，并留意临时调整。",
+      "服务安排存在问题时，可使用运营企业公布的投诉渠道，或向当地城市公共交通主管部门反映。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "national",
+    "issuer": "国务院",
+    "document_title": "城市公共交通条例",
+    "legal_level": "行政法规"
   }
 ]

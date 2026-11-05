@@ -100,7 +100,53 @@ test('permission rejection and setup timeout return actionable errors and releas
   const timeout = fixture(); await timeout.realtime.start({ video: {} });
   const setupTimer = [...timeout.timers.values()].find(t => t.ms === 25000); setupTimer.fn();
   assert.equal(timeout.realtime.state, 'idle'); assert.equal(timeout.mic.readyState, 'ended');
-  assert.match(timeout.states.at(-1)[1], /超时/);
+  assert.match(timeout.states.at(-1)[1], /通道未连通/);
+});
+test('permission waiting does not consume the network connection timeout', async () => {
+  const permission = deferred(), s = fixture({ getUserMedia: () => permission.promise });
+  const started = s.realtime.start({ video: {} }); await tick();
+  assert.equal(s.timers.size, 0); assert.equal(s.realtime.state, 'connecting');
+  permission.resolve(stream(s.mic, s.camera)); await started;
+  assert.ok([...s.timers.values()].some(timer => timer.ms === 25000));
+  assert.equal(s.realtime.state, 'connecting');
+  assert.ok(!s.states.some(([state]) => state === 'listening'));
+  s.event({ type: 'session.created' }); s.event({ type: 'session.updated' }); await tick();
+  assert.equal(s.realtime.state, 'listening'); assert.equal(s.timers.size, 0);
+  s.realtime.stop();
+});
+for (const [status, code, expected] of [
+  [504, 'upstream_connect_timeout', /无法连到实时服务.*检查网络/],
+  [504, 'upstream_timeout', /响应超时/],
+  [503, 'upstream_auth', /权限验证/],
+  [429, 'upstream_busy', /暂时繁忙/],
+  [429, null, /本小时实时连接次数已达上限/],
+  [502, 'upstream_network', /网络连接失败/],
+  [502, 'toString', /实时连接没有成功/],
+]) test(`connection failure explains safe category ${code || status} and releases media`, async () => {
+  const s = fixture({ fetch: async url => url.endsWith('/health')
+    ? { ok: true, json: async () => ({ ok: true, configured: true, connection_tested: false }) }
+    : { ok: false, status, headers: { get: () => code },
+      json: async () => { throw new Error('Raw response must not be read'); },
+      text: async () => '凭据 private-secret v=0' } });
+  assert.equal(await s.realtime.start({ video: {} }), false);
+  assert.equal(s.realtime.state, 'idle'); assert.match(s.states.at(-1)[1], expected);
+  assert.doesNotMatch(s.states.at(-1)[1], /private-secret|v=0|toString/);
+  assert.equal(s.peer.remoteDescription, undefined);
+  assert.equal(s.mic.readyState, 'ended'); assert.equal(s.camera.readyState, 'ended');
+  assert.equal(s.peer.closed, true); assert.equal(s.timers.size, 0);
+});
+test('configuration check alone never reports an established media connection', async () => {
+  const answer = deferred();
+  const s = fixture({ fetch: async url => url.endsWith('/health')
+    ? { ok: true, json: async () => ({ ok: true, configured: true, connection_tested: false }) }
+    : answer.promise });
+  const started = s.realtime.start({ video: {} }); await tick();
+  assert.equal(s.realtime.state, 'connecting');
+  [...s.timers.values()].find(timer => timer.ms === 25000).fn();
+  assert.match(s.states.at(-1)[1], /连接超时/);
+  assert.ok(!s.states.some(([state]) => state === 'listening'));
+  answer.resolve({ ok: true, text: async () => 'v=0\n' }); await started;
+  assert.equal(s.realtime.state, 'idle');
 });
 test('camera or microphone disconnect ends realtime instead of leaving stale connection', async () => {
   const s = fixture(); let ended;

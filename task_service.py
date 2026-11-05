@@ -28,7 +28,7 @@ from typing import Any, Awaitable, Callable, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from PIL import Image, ImageOps
-from travel_rules import CHINA_TZ, evaluate_leg, parse_departure
+from travel_rules import CHINA_TZ, GENERAL_MODES, evaluate_journey, evaluate_leg, parse_departure, source_evidence, source_preparation_steps, travel_information
 
 
 class TaskError(Exception):
@@ -113,14 +113,21 @@ class TravelUpdate(StrictModel):
     remove_ids: list[str] = Field(default_factory=list, max_length=2)
 
 
+class TravelInfoRequest(StrictModel):
+    mode: Literal["rail", "air", "metro", "bus", "taxi", "coach", "ferry", "walk"]
+    service: Literal["visual_assistance", "guide_dog", "cabin_aids", "transfer"]
+    operator: Literal["CR", "MU", "FM", "CA", "OTHER"] | None = None
+
+
 class TaskTurnRequest(StrictModel):
     state: dict[str, Any] | None = None
     text: str = Field(default="", max_length=6000)
     images: list[TaskImage] = Field(default_factory=list, max_length=4)
-    action: Literal["turn", "evidence", "next", "end", "travel_draft"] = "turn"
+    action: Literal["turn", "evidence", "next", "end", "travel_draft", "travel_info"] = "turn"
     reuse_aid: bool = False
     focus_image_id: str | None = Field(default=None, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
     travel_update: TravelUpdate | None = None
+    travel_info: TravelInfoRequest | None = None
 
 
 class Fact(StrictModel):
@@ -172,6 +179,15 @@ _RAIL_APPOINTMENT_GOAL = "查询中国铁路重点旅客预约"
 _RAIL_TIME_SOURCE = "rail-12306-appointment-time"
 _RAIL_TIMING_QUOTES = ("须在乘车前6小时线上提交申请", "不晚于乘车站列车开车前60分钟")
 _NON_MAINLAND_RAIL = re.compile(r"日本|韩国|英国|美国|法国|德国|新加坡|香港|澳门|台湾|境外|海外|国际(?:列车|高铁|火车|动车)|跨境|新干线|台铁|欧铁|Japan|Europe", re.I)
+_GENERAL_MODE_WORDS = {
+    "metro": r"地铁|城市轨道|轻轨", "bus": r"公交|公共汽车|公共汽电车",
+    "taxi": r"出租车|出租汽车|网约车|打车", "coach": r"长途客车|长途汽车|大巴|公路客运",
+    "ferry": r"轮渡|客船|渡轮|渡船|客运船", "walk": r"步行|走路|步行接驳",
+}
+_LIVE_TRAVEL_REQUEST = re.compile(r"实时|导航|规划路线|怎么走|往哪|过马路|左转|右转|前面.{0,5}障碍|"
+                                  r"几号线|坐几路|多久到|还有几站|下一站|现在.{0,8}(?:哪里|哪儿|位置|到站|路况)")
+_AID_PRODUCT_QUESTION = re.compile(r"选购|买|推荐|适合|合适|哪款|哪种|选哪|比较|相比|参数|重量|续航|"
+                                   r"怎么用|怎样用|如何使用|使用方法", re.I)
 _NUMBER = r"(?:\d{1,5}(?:\.\d{1,3})?|[零一二两三四五六七八九十]{1,3})"
 _DURATION = re.compile(rf"(?<![+\-.\d零一二两三四五六七八九十])(?:"
                        rf"(?:(?P<half_hours>{_NUMBER})\s*个\s*)?半\s*个?\s*小时|"
@@ -299,9 +315,11 @@ def _domain(text: str, previous: str = "general") -> str:
     return previous
 
 
-def _current_route(text: str) -> str:
+def _current_route(text: str, *, preserve_transfers=False) -> str:
     """Explicit corrections supersede mentions of the discarded journey."""
-    current = re.split(r"改(?:为|成|坐|乘)?|换(?:成|坐|乘)?|而是", text)[-1]
+    changes = (r"改(?:为|成|坐|乘)|换(?:成|坐)|而是" if preserve_transfers
+               else r"改(?:为|成|坐|乘)?|换(?:成|坐|乘)?|而是")
+    current = re.split(changes, text)[-1]
     return "，".join(clause for clause in re.split(r"[，,。；;]", current)
                      if not re.search(r"不(?:再)?坐|不乘|不选|取消", clause))
 
@@ -533,8 +551,7 @@ class TaskService:
             if not source or not isinstance(quote, str) or not quote.strip() or quote not in source["text"]:
                 warnings.append("部分引用未通过核验，不能作为结论依据。")
                 continue
-            evidence.append({"source_id": source["id"], "quote": quote,
-                             **{k: source[k] for k in ("title", "url", "location", "verified_on")}})
+            evidence.append(source_evidence(source, quote))
         return evidence, list(dict.fromkeys(warnings))
 
     @staticmethod
@@ -590,21 +607,26 @@ class TaskService:
         return accepted, list(dict.fromkeys(warnings))
 
     @staticmethod
-    def _speech(answer: str, warnings: list[str], restrictions: list[str]) -> str:
+    def _speech(answer: str, warnings: list[str], restrictions: list[str], steps=()) -> str:
         # Answer first. Genuine user-facing limits remain audible, internal rules do not.
         notes = [note for note in _public_notes(warnings, restrictions)
                  if note.rstrip("。！？；") not in answer]
-        return answer + ("\n提醒：" + "；".join(notes) if notes else "")
+        spoken_steps = [step for step in dict.fromkeys(steps) if step.rstrip("。！？；") not in answer]
+        preparation = "\n接下来：" + "；".join(spoken_steps) if spoken_steps else ""
+        return answer + preparation + ("\n提醒：" + "；".join(notes) if notes else "")
 
     def _response(self, state, answer, changes, started, calls=0):
         response = dict(state=self._sign(state), answer=answer,
-                    speech=self._speech(answer, state["warnings"], state["restrictions"]),
+                    speech=self._speech(answer, state["warnings"], state["restrictions"],
+                                        state["next_steps"] if state["domain"] == "travel" else ()),
                     evidence=state["evidence"], missing=state["missing"], next_steps=state["next_steps"],
                     changes=changes, warnings=_public_notes(state["warnings"], state["restrictions"]),
                     comparisons=state["comparisons"],
                     meta=dict(model=self.model, latency_ms=round((time.monotonic() - started) * 1000), llm_calls=calls))
-        response["journey_view"] = dict(legs=[{**leg, "result": evaluate_leg(leg, self.sources, self.now())}
-                                             for leg in state.get("journey", {}).get("legs", [])], changed_leg_ids=[])
+        response["journey_view"] = dict(legs=[] if not state.get("journey_visible", False) else evaluate_journey(
+            state.get("journey", {}).get("legs", []), self.sources, self.now()), changed_leg_ids=[])
+        if state.get("travel_info"):
+            response["travel_info"] = state["travel_info"]
         return response
 
     @staticmethod
@@ -650,7 +672,8 @@ class TaskService:
             raise TaskError(409, "行程已变化，这份草稿已失效；请根据当前行程重新确认。")
         legs, changed = self._merge_travel(state, update.upserts, update.remove_ids)
         now = self.now()
-        views = [{**leg, "result": evaluate_leg(leg, self.sources, now)} for leg in legs]
+        views = evaluate_journey(legs, self.sources, now)
+        state.pop("travel_info", None)
         previous = state.get("journey_results", {})
         time_changed = any(leg["id"] not in changed and leg["id"] in previous
                            and previous[leg["id"]].get("answer") != leg["result"]["answer"] for leg in views)
@@ -659,7 +682,8 @@ class TaskService:
         if time_changed:
             answer = "时间已变化，未修改的行程段也按当前时间重新核对。\n" + answer
         evidence = {item["source_id"]: item for leg in views for item in leg["result"]["evidence"]}
-        state.update(schema_version=2, journey={"legs": legs}, journey_results={leg["id"]: leg["result"] for leg in views},
+        state.update(schema_version=2, journey={"legs": legs}, journey_visible=True,
+                     journey_results={leg["id"]: leg["result"] for leg in views},
                      revision=state["revision"] + 1, domain="travel", category="", provider="", goal="核对两段行程准备事项",
                      answer=answer, evidence=list(evidence.values()), selected_source_ids=list(evidence), comparisons=[],
                      missing=[f"第{index + 1}段：{item}" for index, leg in enumerate(views) for item in leg["result"]["missing"]],
@@ -670,6 +694,72 @@ class TaskService:
         response = self._response(state, answer, ["已更新行程条件"] if changed else [], started)
         response["journey_view"] = dict(legs=views, changed_leg_ids=changed)
         return response
+
+    def _travel_information(self, state, request, started):
+        if request.travel_info is None or request.images or request.travel_update is not None:
+            raise TaskError(422, "请选择交通方式与想了解的准备事项；个人行程请使用单独的核对入口。")
+        query = request.travel_info.model_dump()
+        if (query["mode"] == "rail" and query["operator"] not in (None, "CR", "OTHER")
+                or query["mode"] == "air" and query["operator"] == "CR"
+                or query["mode"] in GENERAL_MODES and query["operator"] not in (None, "OTHER")):
+            raise TaskError(422, "交通方式与实际运营方不匹配。")
+        result = travel_information(query, self.sources)
+        state.update(revision=state["revision"] + 1, domain="travel", category=query["mode"],
+                     provider={"CR": "中国铁路12306", "MU": "中国东方航空", "FM": "中国东方航空",
+                               "CA": "中国国际航空"}.get(query["operator"], "中国铁路12306" if query["mode"] == "rail" else ""),
+                     goal=result["title"], answer=result["answer"], evidence=result["evidence"],
+                     selected_source_ids=[item["source_id"] for item in result["evidence"]],
+                     missing=result["missing"], next_steps=result["next_steps"], warnings=result["warnings"],
+                     restrictions=[], comparisons=[], travel_info=query, journey_visible=False)
+        state["history"] = (state["history"] + [dict(role="user", text=request.text or "查看出行准备事项", domain="travel"),
+                                               dict(role="assistant", text=result["answer"], domain="travel")])[-24:]
+        response = self._response(state, result["answer"], [], started)
+        response["title"] = result["title"]
+        return response
+
+    def _general_travel_text(self, state, request, started):
+        """Route only explicit mode mentions; never infer live/local conditions."""
+        text = request.text.strip()
+        # A walking/bus context does not turn an aid comparison into a policy query.
+        if (_AID_PRODUCT_QUESTION.search(text)
+                and re.search(r"放大|盲杖|辅具|手杖|助视|magnifier|cane|Snow\s*12|Luna\s*6", text, re.I)):
+            return None
+        # Keep actual connections (公交换乘地铁); only explicit corrections discard modes.
+        route = _current_route(text, preserve_transfers=True)
+        modes = {mode for mode, pattern in _GENERAL_MODE_WORDS.items() if re.search(pattern, route)}
+        if not modes:
+            return None
+        # Explicit rail/air mentions also count when a question mixes modes.
+        if re.search(r"高铁|火车|铁路|动车|12306", route):
+            modes.add("rail")
+        if re.search(r"飞机|航班|航空|国航|东航|上航|南航", route):
+            modes.add("air")
+        local_or_mixed = len(modes) > 1
+        overseas = _NON_MAINLAND_RAIL.search(text)
+        live = _LIVE_TRAVEL_REQUEST.search(text)
+        if local_or_mixed or overseas or live:
+            if live:
+                answer = "本页不提供实时导航、过街指令、到站位置或路况判断。请向当地运营方或现场工作人员核实；路况不明时先在安全位置停下。"
+                steps = ["如需出发前准备清单，请选一种出行方式，或说明想了解的协助事项。"]
+            elif overseas:
+                answer = "当前清单依据中国大陆全国性无障碍原则整理，不能直接套用到境外或港澳台出行。"
+                steps = ["请向目的地的实际运营方核对当地视障协助和携犬要求。"]
+            else:
+                names = {**GENERAL_MODES, "rail": "高铁／火车", "air": "飞机"}
+                answer = "你提到了多种出行方式：" + "、".join(names[mode] for mode in sorted(modes)) + "。请先选择一种，我会分别说明准备事项。"
+                steps = ["选择或说出一种出行方式；不同方式的协助和携犬要求需要分别核对。"]
+            state.pop("travel_info", None)
+            state.update(revision=state["revision"] + 1, domain="travel", category="", provider="", journey_visible=False,
+                         goal="明确出行准备范围", answer=answer, evidence=[], selected_source_ids=[],
+                         missing=steps, next_steps=steps, warnings=[], restrictions=[], comparisons=[])
+            state["history"] = (state["history"] + [dict(role="user", text=text, domain="travel"),
+                                                   dict(role="assistant", text=answer, domain="travel")])[-24:]
+            return self._response(state, answer, [], started)
+        mode = next(iter(modes))
+        service = "guide_dog" if re.search(r"导盲犬|服务犬", text) else "visual_assistance"
+        info_request = request.model_copy(update={"action": "travel_info", "travel_info": TravelInfoRequest(
+            mode=mode, service=service, operator=None)})
+        return self._travel_information(state, info_request, started)
 
     async def _travel_draft(self, state, request, started):
         draft = dict(task_id=state["id"], base_revision=state["revision"], upserts=[], remove_ids=[], missing=[], summary="添加或修改行程条件后确认。")
@@ -848,13 +938,22 @@ class TaskService:
             all(quote in timing["text"] for quote in _RAIL_TIMING_QUOTES) else [], sources)
         minutes = _remaining_minutes(text)
         missing = []
+        preparation_steps = []
         if not evidence:
             next_step = "请联系铁路12306或实际乘车站核实当前预约时限和办理渠道。"
             answer = next_step
         elif minutes is None:
-            next_step = "请告诉我距实际乘车站列车开车还剩几小时几分钟。"
-            answer = next_step + "我可以据此核对线上或现场办理渠道。"
-            missing = ["距实际乘车站开车的准确剩余时间"]
+            general = travel_information(dict(mode="rail", operator="CR", service="visual_assistance"),
+                                         {item["id"]: item for item in sources})
+            answer = general["answer"]
+            evidence = general["evidence"]
+            preparation_steps = general["next_steps"]
+            next_step = "可先按通用规则准备；需要核对这趟行程是否来得及时，再提供出发时间。"
+            personal_time = re.search(r"来得及|还能|还[有剩]|只剩|剩下?|发车|开车|改签|改期|小时|分钟|时间.*(?:不确定|没确认)", text)
+            if personal_time:
+                next_step = "请告诉我距实际乘车站列车开车还剩几小时几分钟，再核对这趟行程的办理渠道。"
+                answer += "\n" + next_step
+                missing = ["距实际乘车站开车的准确剩余时间"]
         elif minutes >= 360:
             next_step = "现在可通过铁路12306线上申请重点旅客服务。"
             answer = next_step + "填写有效车票信息、实际乘车站、服务需求及相关证明材料。"
@@ -869,10 +968,17 @@ class TaskService:
             answer = next_step
         if evidence:
             answer += "办理时限见12306《重点旅客预约服务说明》第4条。能否受理以铁路核验为准。"
+            if minutes is not None:
+                general = travel_information(dict(mode="rail", operator="CR", service="visual_assistance"),
+                                             {item["id"]: item for item in sources})
+                prep = next((item for item in general["evidence"] if item["source_id"] == "rail-12306-application-prep"), None)
+                if prep:
+                    evidence.append(prep)
+                    preparation_steps.extend(source_preparation_steps(self.sources[prep["source_id"]], "准备材料与申请信息"))
         state.update(revision=state["revision"] + 1, domain="travel", category="rail",
                      provider="中国铁路12306", goal=_RAIL_APPOINTMENT_GOAL, answer=answer,
                      images=images, evidence=evidence, selected_source_ids=[e["source_id"] for e in evidence],
-                     missing=missing, next_steps=[next_step], warnings=[], restrictions=[], comparisons=[], reuse_aid=False)
+                     missing=missing, next_steps=[next_step, *preparation_steps], warnings=[], restrictions=[], comparisons=[], reuse_aid=False)
         state["history"] = (state["history"] + [dict(role="user", text=text, domain="travel"),
                                                dict(role="assistant", text=answer, domain="travel")])[-24:]
         return self._response(state, answer, [], started)
@@ -966,6 +1072,8 @@ class TaskService:
         text = request.text.strip()
         if request.travel_update is not None and request.action != "turn":
             raise TaskError(422, "行程确认只能使用普通确认动作。")
+        if request.travel_info is not None and request.action != "travel_info":
+            raise TaskError(422, "通用准备信息应使用独立查询动作。")
         if request.action == "end":
             state["status"] = "ended"
             return self._response(state, "本次任务已结束。可以开始一个新任务。", [], started)
@@ -973,9 +1081,14 @@ class TaskService:
             raise TaskError(422, "本次任务已结束，请开始新任务。")
         if request.travel_update is not None:
             return self._apply_travel(state, request, started)
-        if (request.action == "travel_draft" or (request.action == "turn" and text
-                and state["journey"]["legs"] and _domain(text, "travel") == "travel")):
+        if request.action == "travel_info":
+            return self._travel_information(state, request, started)
+        if request.action == "travel_draft":
             return await self._travel_draft(state, request, started)
+        if request.action == "turn" and text and not request.images:
+            general_response = self._general_travel_text(state, request, started)
+            if general_response is not None:
+                return general_response
         if request.action == "evidence" and not text and not request.images:
             # The signed selection already passed route/model/region checks on its turn.
             # Reconstructing from extracted facts would lose unextracted scope such as 国内.
@@ -987,7 +1100,11 @@ class TaskService:
             return self._response(state, answer or "当前没有已核验的引用依据。", [], started)
         if request.action == "next" and not text and not request.images:
             if state["next_steps"]:
-                return self._response(state, "下一步：" + state["next_steps"][0], [], started)
+                if state["domain"] != "travel":
+                    return self._response(state, "下一步：" + state["next_steps"][0], [], started)
+                steps = state["next_steps"]
+                return self._response(state, "准备步骤：\n" + "\n".join(
+                    f"{index}．{step}" for index, step in enumerate(steps, 1)), [], started)
             if request.state is not None:
                 return self._response(state, "当前回答没有额外的下一步。你可以继续提问，或补充想完成的事。", [], started)
         if not text and not request.images:
@@ -1000,6 +1117,11 @@ class TaskService:
             response.update(speech=answer, missing=[], next_steps=[], warnings=[], evidence=[])
             return response
 
+        state.pop("travel_info", None)
+        # Remember presentation independently from the confirmed inputs. General
+        # questions must not resurrect older personal cards or save them as the
+        # conditions of this answer; only an explicit confirmation shows them.
+        state["journey_visible"] = False
         old = copy.deepcopy(state)
         domain = _domain(text, state["domain"])
         changed_images = [{"id": i.id, "digest": hashlib.sha256(base64.b64decode(i.data_url.split(",", 1)[1])).hexdigest(), "label": i.label}

@@ -1,7 +1,9 @@
 """Server-side configuration and SDP negotiation for the optional realtime mode."""
 import asyncio
+import logging
 import os
 import re
+import time
 from urllib.parse import urlsplit
 
 import httpx
@@ -17,6 +19,19 @@ PUBLIC_ORIGIN = os.environ.get("REALTIME_PUBLIC_ORIGIN", "").strip()
 SDP_LIMIT = 64 * 1024
 BODY_TIMEOUT = 10
 HANDSHAKE_TIMEOUT = 20
+logger = logging.getLogger("secondsight.realtime")
+
+
+def create_client():
+    # HTTPX also discovers macOS system proxies, even without *_PROXY env vars.
+    # Keep this workspace endpoint on a dedicated direct TLS connection: a local
+    # proxy can accept CONNECT but stall TLS before authentication ever happens.
+    return httpx.AsyncClient(timeout=httpx.Timeout(HANDSHAKE_TIMEOUT, connect=5), trust_env=False)
+
+
+def connection_error(status, code, message):
+    # Only fixed codes/messages cross the browser boundary, never upstream bodies.
+    return HTTPException(status, message, headers={"X-Realtime-Error": code})
 
 
 def configuration_error():
@@ -44,8 +59,9 @@ def configuration_error():
 
 
 def health():
+    """Configuration check only; media readiness is confirmed in the browser."""
     configured = configuration_error() is None
-    return {"ok": configured, "configured": configured, "model": MODEL}
+    return {"ok": configured, "configured": configured, "model": MODEL, "connection_tested": False}
 
 
 async def read_offer(request):
@@ -123,26 +139,27 @@ async def exchange_offer(offer, client):
         timeout=httpx.Timeout(HANDSHAKE_TIMEOUT, connect=5), follow_redirects=False,
     ) as response:
         if response.status_code in {401, 403}:
-            raise HTTPException(503, "实时服务连接需要管理员检查配置，请先使用基础描述或阅读。")
+            raise connection_error(503, "upstream_auth", "实时服务未通过权限验证，请检查业务空间、区域和连接凭据；可以先使用拍照或点按录音。")
         if response.status_code == 429:
-            raise HTTPException(429, "实时服务暂时繁忙，请稍后重试。")
+            raise connection_error(429, "upstream_busy", "实时服务暂时繁忙，请稍后重试或使用拍照、点按录音。")
         if response.status_code != 200:
-            raise HTTPException(502, "实时连接协商失败，请重试或使用基础描述与阅读。")
+            raise connection_error(502, "upstream_rejected", "实时服务未能建立会话，请稍后重试或使用拍照、点按录音。")
         content_type = response.headers.get("content-type", "").partition(";")[0].strip().lower()
         if content_type not in {"application/sdp", "text/plain"}:
-            raise HTTPException(502, "实时服务返回的连接信息无效，请重试。")
+            raise connection_error(502, "invalid_answer", "实时服务返回的连接信息无效，请重新连接。")
         body = bytearray()
         async for chunk in response.aiter_bytes():
             if len(body) + len(chunk) > SDP_LIMIT:
-                raise HTTPException(502, "实时服务返回的连接信息过大，请重试。")
+                raise connection_error(502, "invalid_answer", "实时服务返回的连接信息无效，请重新连接。")
             body.extend(chunk)
         try:
             return normalize_sdp(bytes(body))
         except ValueError:
-            raise HTTPException(502, "实时服务返回的连接信息无效，请重试。") from None
+            raise connection_error(502, "invalid_answer", "实时服务返回的连接信息无效，请重新连接。") from None
 
 
 async def negotiate(offer, client, request):
+    started = time.monotonic()
     async def disconnected():
         while not await request.is_disconnected():
             await asyncio.sleep(0.1)
@@ -155,12 +172,24 @@ async def negotiate(offer, client, request):
         if disconnect in done:
             raise HTTPException(499, "连接已取消。")
         if exchange not in done:
-            raise HTTPException(504, "实时连接超时，请检查网络后重试。")
-        return await exchange
+            raise connection_error(504, "upstream_timeout", "实时服务响应超时，请稍后重试或使用拍照、点按录音。")
+        answer = await exchange
+        logger.info("realtime_signaling outcome=answer_received elapsed_ms=%d", (time.monotonic() - started) * 1000)
+        return answer
+    except httpx.ConnectTimeout:
+        logger.info("realtime_signaling outcome=connect_timeout elapsed_ms=%d", (time.monotonic() - started) * 1000)
+        raise connection_error(504, "upstream_connect_timeout", "暂时无法连到实时服务，请检查网络后重试；可以先使用拍照或点按录音。") from None
     except httpx.TimeoutException:
-        raise HTTPException(504, "实时连接超时，请检查网络后重试。") from None
+        logger.info("realtime_signaling outcome=response_timeout elapsed_ms=%d", (time.monotonic() - started) * 1000)
+        raise connection_error(504, "upstream_timeout", "实时服务响应超时，请稍后重试或使用拍照、点按录音。") from None
     except httpx.HTTPError:
-        raise HTTPException(502, "实时服务连接暂时不可用，请重试。") from None
+        logger.info("realtime_signaling outcome=network_error elapsed_ms=%d", (time.monotonic() - started) * 1000)
+        raise connection_error(502, "upstream_network", "实时服务网络连接失败，请检查网络后重试；可以先使用拍照或点按录音。") from None
+    except HTTPException as error:
+        logger.info("realtime_signaling outcome=%s status=%d elapsed_ms=%d",
+                    (error.headers or {}).get("X-Realtime-Error", "cancelled"), error.status_code,
+                    (time.monotonic() - started) * 1000)
+        raise
     finally:
         for task in (exchange, disconnect):
             if not task.done():

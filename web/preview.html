@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SecondSight · 手机与网页布局预览</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.6 system-ui, sans-serif; color: #2c2925; background: #eee9df; }
+    header { padding: 16px; text-align: center; }
+    h1 { margin: 0 0 8px; font-size: 21px; }
+    nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+    button, a { min-height: 48px; padding: 10px 18px; border: 1px solid #9e8d7d; border-radius: 12px; background: #fffdf8; color: inherit; font: inherit; cursor: pointer; text-decoration: none; }
+    button[aria-pressed="true"] { color: white; background: #803b25; border-color: #803b25; }
+    :focus-visible { outline: 3px solid #135fa5; outline-offset: 3px; }
+    p { margin: 8px 0 0; font-size: 14px; }
+    main { display: flex; justify-content: center; padding: 0 12px 20px; }
+    #stage { position: relative; overflow: hidden; border-radius: 18px; box-shadow: 0 12px 40px #3f302b30; background: #f8f3ea; outline: 4px solid #3b3832; }
+    iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: top left; background: #f8f3ea; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SecondSight · 双端布局预览</h1>
+    <nav aria-label="展示尺寸">
+      <button id="phone" type="button" aria-pressed="true">手机端</button>
+      <button id="desktop" type="button" aria-pressed="false">网页端</button>
+      <a href="/" target="_blank" rel="noopener">直接打开应用</a>
+    </nav>
+    <p id="size" role="status">手机布局 · 390 × 844，可直接操作</p>
+    <p>这里是当前电脑的布局模拟。实体手机请使用专用手机测试链接。</p>
+  </header>
+  <main><div id="stage"><iframe id="app" src="/" title="SecondSight 应用预览" allow="microphone; camera; autoplay"></iframe></div></main>
+  <script>
+    const frame = document.getElementById('app'), stage = document.getElementById('stage');
+    let mode = 'phone';
+    function fit() {
+      const [width, height] = mode === 'phone' ? [390, 844] : [1280, 800];
+      const availableHeight = Math.max(320, innerHeight - document.querySelector('header').offsetHeight - 28);
+      const scale = Math.min(1, (innerWidth - 32) / width, availableHeight / height);
+      frame.style.width = width + 'px'; frame.style.height = height + 'px'; frame.style.transform = `scale(${scale})`;
+      stage.style.width = width * scale + 'px'; stage.style.height = height * scale + 'px';
+      for (const name of ['phone', 'desktop']) document.getElementById(name).setAttribute('aria-pressed', String(name === mode));
+      document.getElementById('size').textContent = `${mode === 'phone' ? '手机布局' : '网页布局'} · ${width} × ${height}，可直接操作`;
+    }
+    for (const name of ['phone', 'desktop']) document.getElementById(name).addEventListener('click', () => { mode = name; fit(); });
+    frame.addEventListener('load', () => frame.contentDocument?.getElementById('scene-travel')?.click());
+    addEventListener('resize', fit); fit();
+  </script>
+</body>
+</html>

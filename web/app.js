@@ -3,7 +3,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const tapMic = $('tap-mic');
-  const { createTaskClient, loadPreferences, savePreferences, splitSpeech, encodeWav, PREFERENCES_KEY } = TaskClient;
+  const { createTaskClient, loadPreferences, savePreferences, splitSpeech, splitSpeechForPlayback, createSpeechQueue, encodeWav, PREFERENCES_KEY } = TaskClient;
   const api = TaskAPI.createTaskAPI();
   let storage;
   try { storage = window.localStorage; } catch (_) { storage = null; }
@@ -16,7 +16,7 @@
   const sceneHints = {
     look: '对准物品或文字，可以看一眼、读文字或开口问。',
     aid: '对准包装、铭牌或从相册选图，再提问。',
-    travel: '可整理最多两段国内铁路，或本版支持的国内航空行程（东航 MU、上航 FM、国航 CA）。先确认行程草稿，再核对规定。',
+    travel: '按市内、跨城或步行接驳选择出行方式，直接了解需要的协助、材料和办理方式。也可以说话或输入问题。',
   };
   let scene = 'look';
   let cameraStream = null; let cameraGeneration = 0; let cameraPending = false;
@@ -28,12 +28,12 @@
   let speechCache = null; let observationSpeech = false;
   let quickRequest = null; let quickResult = null; let quickRetry = null; let followUp = null;
   let frameCounter = 0; let cameraSampler = null; let observeConsent = false;
-  let asrController = null;
+  let asrController = null; let asrRecording = null;
   let healthGeneration = 0;
   let statusRevision = 0;
   let realtimeQuestion = ''; let realtimeFrame = null; let realtimeTurnId = null; let pendingRealtimeFrame = null;
   let activeChatTurn = null; let retryChatTurn = null;
-  let journeyUI = null; let selectedSaved = null;
+  let travelGuide = null; let selectedSaved = null; let lastEvidence = null;
   const savedResults = SecondSightSaved.createStore(storage);
   const client = createTaskClient(api, { onChange: render });
   const desktopChat = SecondSightChat.createChat({
@@ -145,6 +145,21 @@
     if (text != null) element.textContent = String(text);
     return element;
   };
+  // A failed recording is kept only in this page's memory, never in saved results or storage.
+  const asrRetryPanel = node('section', 'voice-review'); asrRetryPanel.id = 'asr-recovery'; asrRetryPanel.hidden = true;
+  asrRetryPanel.setAttribute('aria-label', '录音识别未完成');
+  const asrRetryNote = node('p', '', '这段录音暂存在当前页面，无需重新录音。');
+  const asrRetryButton = node('button', 'outline-button', '重新识别这段录音'); asrRetryButton.id = 'asr-retry'; asrRetryButton.type = 'button';
+  const asrTextButton = node('button', 'quiet-button', '改为输入文字'); asrTextButton.id = 'asr-use-text'; asrTextButton.type = 'button';
+  asrRetryButton.addEventListener('click', () => { if (asrRecording && !asrController) transcribeRecording(asrRecording); });
+  asrTextButton.addEventListener('click', () => { cancelAll({ keepPhotos: true, keepCamera: true }); focusQuestion(); status('请直接输入问题。原有文字与对话仍保留。'); });
+  asrRetryPanel.append(asrRetryNote, asrRetryButton, asrTextButton); $('message-editor').append(asrRetryPanel);
+  function renderAsrRecovery() {
+    asrRetryPanel.hidden = !asrRecording?.error;
+    asrRetryPanel.setAttribute('aria-busy', String(Boolean(asrRecording?.busy)));
+    asrRetryButton.disabled = Boolean(asrRecording?.busy);
+    asrRetryButton.textContent = asrRecording?.busy ? '正在重新识别…' : '重新识别这段录音';
+  }
   function status(text, error = false) {
     statusRevision++;
     $('status').textContent = text;
@@ -168,6 +183,7 @@
     renderComposer();
   }
   function renderComposer() {
+    renderAsrRecovery();
     const hasText = Boolean($('question').value.trim());
     document.body.classList.toggle('has-draft', hasText);
     const activeMic = Boolean(recordingTurn || micPending || asrController);
@@ -226,9 +242,7 @@
   }
   function render(snapshot) {
     const { state, result, busy, error, history } = snapshot;
-    journeyUI?.render(snapshot);
-    $('journey-tools').hidden = scene !== 'travel';
-    $('travel-manual').disabled = busy;
+    $('travel-guide').hidden = scene !== 'travel'; travelGuide?.setBusy(busy);
     $('result-save-actions').hidden = !result || Boolean(snapshot.travelDraft) || busy;
     const ended = state?.status === 'ended';
     document.body.classList.toggle('has-task', Boolean(state));
@@ -256,7 +270,7 @@
     $('end-task').disabled = !state || busy || state.status === 'ended';
     $('answer-empty').hidden = Boolean(result);
     $('answer').hidden = !result;
-    const latestQuestion = history.findLast(entry => entry.action === 'turn' && entry.text)?.text;
+    const latestQuestion = history.findLast(entry => ['turn', 'travel_info'].includes(entry.action) && entry.text)?.text;
     if ($('question-echo')) {
       $('question-echo').hidden = !latestQuestion;
       $('question-echo').textContent = latestQuestion || '';
@@ -266,7 +280,7 @@
       $('warnings-section').hidden = !result.warnings.length;
       $('changes-section').hidden = true;
       fillList('warnings', result.warnings, ''); $('changes').replaceChildren();
-      renderEvidence(result.evidence);
+      renderEvidence(result.evidence, Boolean(result.travel_info || result.state?.domain === 'travel'));
     }
     for (const id of ['question', 'mic', 'camera', 'upload', 'reuse-aid', 'continue', 'type-question']) $(id).disabled = ended;
     for (const id of ['mic', 'camera', 'upload']) $(id).disabled = ended || preparingPhotos;
@@ -295,29 +309,18 @@
       $('history').append(item);
     }
   }
-  function renderEvidence(evidence) {
+  function renderEvidence(evidence, travel = false) {
+    if (lastEvidence === evidence) return;
+    lastEvidence = evidence;
     $('evidence-list').replaceChildren();
-    $('evidence-summary').textContent = `查看依据与来源（${evidence.length}）`;
+    $('evidence-summary').textContent = `依据与来源（${evidence.length}）`;
+    $('evidence-details').open = travel;
+    if (travel) $('evidence-list').append(node('p', 'source-scope-note', '请按每条来源的适用范围核对。运营方规则不能直接用于其他公司；核验日期不代表生效日期。'));
     if (!evidence.length) {
-      $('evidence-list').append(node('p', 'help-text', '这次回答没有可引用的来源。可以点击“核对并朗读依据”继续确认。'));
+      $('evidence-list').append(node('p', 'help-text', '这次回答没有可引用的具体规则。请查看来源目录或向实际运营方确认，不能套用其他公司的规定。'));
       return;
     }
-    for (const source of evidence) {
-      const item = node('section', 'evidence-item');
-      item.append(node('h3', '', source.title || '来源'));
-      if (source.location) item.append(node('span', 'small-note', `所在位置：${source.location}`));
-      if (source.quote) item.append(node('blockquote', '', source.quote));
-      if (source.verified_on) item.append(node('span', 'small-note', `来源核对日期：${source.verified_on}`));
-      try {
-        const url = new URL(source.url);
-        if (['https:', 'http:'].includes(url.protocol)) {
-          const link = node('a', '', '打开来源原文（新窗口）');
-          link.href = url.href; link.target = '_blank'; link.rel = 'noopener noreferrer';
-          item.append(link);
-        }
-      } catch (_) { /* Model observations may intentionally have no public URL. */ }
-      $('evidence-list').append(item);
-    }
+    for (const source of evidence) $('evidence-list').append(SecondSightSources.createCard(document, source, { className: 'evidence-item' }));
   }
   function setMicUI(mode, phase) {
     const held = mode !== 'tap';
@@ -379,7 +382,7 @@
       photoGeneration++; preparingPhotos = false;
       stopOcrRequest();
     }
-    asrController?.abort(); asrController = null; client.cancel(); stopRecording(); stopSpeech();
+    asrController?.abort(); asrController = null; asrRecording = null; client.cancel(); stopRecording(); stopSpeech();
     if (!keepCamera) closeCamera();
   }
   function edited() {
@@ -399,12 +402,6 @@
     draftChanged = false; keepDraftOnRetry = preserveDraft;
     status(action === 'end' ? '正在结束当前任务…' : '正在核对信息，请稍等。');
     const images = action === 'turn' ? (frame ? [frame] : photos) : [];
-    if (action === 'turn' && scene === 'travel' && text && !frame) {
-      retryChatTurn = null; desktopChat.disableRetry();
-      const response = await client.submit({ action: 'travel_draft', text });
-      if (response?.travel_draft) showTravelDraft(response);
-      return;
-    }
     const chatTurn = desktopChat.begin({ text: text || ({ evidence: '核对当前对话的依据', next: '下一步怎么做', end: '结束当前对话' }[action] || '请看看这些图片。'), images });
     activeChatTurn = chatTurn; retryChatTurn = null;
     const result = await client.submit({ text, images, action, reuse_aid: $('reuse-aid').checked, focus_image_id: frame?.id || ocrPhotoId });
@@ -429,8 +426,9 @@
   function presentAnswer(result, shouldSpeak) {
     clearVisualResult();
     $('relisten').textContent = '重听回答';
-    $('answer-expand').setAttribute('aria-expanded', 'false');
-    $('answer-expand').textContent = '查看完整回答';
+    const preparation = Boolean(result.travel_info);
+    $('answer-expand').setAttribute('aria-expanded', String(preparation));
+    $('answer-expand').textContent = preparation ? '收起完整回答' : '查看完整回答';
     if (shouldSpeak) speak(result.speech);
   }
   function finishChatTurn(id, result) {
@@ -595,15 +593,14 @@
       speechCache = { text, rate: prefs.rate, quick: preferLocal, parts: new Map() };
     }
     const cache = speechCache.parts;
+    const parts = splitSpeechForPlayback(text);
+    const queue = createSpeechQueue({ parts, cache, signal: controller.signal,
+      synthesize: (part, signal) => api.synthesize(part, prefs.rate, { signal, quick: preferLocal }) });
     const language = /[\u3400-\u9fff]/.test(text) ? /^zh(?:-|_|$)/i : /^en(?:-|_|$)/i;
     let localVoice = (localOnly || preferLocal) && window.speechSynthesis?.getVoices?.().find(voice => voice.localService && language.test(voice.lang));
     if (localOnly && !localVoice) { finish(); status('没有可用的本地朗读语音，可以查看原文。'); return; }
     if (!quiet) status('正在准备朗读。');
-    const firstSentence = /^[\s\S]{1,69}?[。！？!?；;\n]/.exec(text)?.[0];
-    const parts = firstSentence ? [firstSentence, ...splitSpeech(text.slice(firstSentence.length))] : splitSpeech(text);
-    let fallback = false, prefetched = null;
-    const synthesizePart = part => api.synthesize(part, prefs.rate, { signal: controller.signal, quick: preferLocal })
-      .then(blob => ({ blob }), error => ({ error }));
+    let fallback = false;
     for (const [index, part] of parts.entries()) {
       if (!current()) return;
       try {
@@ -612,20 +609,15 @@
           catch (error) { if (!current() || localOnly) throw error; localVoice = null; }
         }
         if (!fallback) {
-          let blob = cache.get(part);
-          if (!blob) {
-            const prepared = await (prefetched?.part === part ? prefetched.promise : synthesizePart(part));
-            prefetched = null;
-            if (prepared.error) { if (!current() || prepared.error.name === 'AbortError') return; fallback = true; }
-            else blob = prepared.blob;
-          }
+          let blob;
+          try { blob = await queue.get(index); }
+          catch (error) { if (!current() || error.name === 'AbortError') return; fallback = true; }
           if (!current()) return;
           if (!fallback) {
-            cache.set(part, blob);
-            const next = parts[index + 1];
-            if (next && !cache.has(next)) prefetched = { part: next, promise: synthesizePart(next) };
             try { await audioPlayback(blob, controller.signal, () => {
               if (!current()) return;
+              // Start only after playback is allowed; prepare at most one chunk ahead.
+              queue.prefetch(index + 1);
               control.textContent = '重听回答';
               if (!quiet) status('正在朗读，可以随时停止。');
             }); }
@@ -652,6 +644,45 @@
       }
     }
     if (current()) { finish(); if (!quiet) status(fallback ? '浏览器朗读结束。可以继续补充信息。' : '朗读结束。可以继续补充信息。'); }
+  }
+  async function transcribeRecording(pending) {
+    if (pending !== asrRecording || pending.busy || !client.isCurrent(pending.token)) return;
+    const { wav, turn, token } = pending;
+    const controller = new AbortController(); asrController = controller; pending.busy = true;
+    status(pending.error ? '正在重新识别这段录音…' : '正在转写录音…');
+    try {
+      const text = await api.transcribe(wav, { signal: controller.signal });
+      if (!client.isCurrent(token) || controller.signal.aborted || pending !== asrRecording) return;
+      const draft = $('question').value.trimEnd();
+      if (draft !== voicePrefix + voiceOriginal) voicePrefix = draft ? `${draft}\n` : '';
+      voiceOriginal = text; voiceFrame = turn.frame; $('question').value = voicePrefix + text;
+      asrController = null; asrRecording = null; draftChanged = true; render(client.snapshot());
+      const review = reviewTranscript(text, voiceEvidence());
+      const overLength = $('question').value.length > 4000;
+      const frameUnavailable = turn.expectedFrame && !turn.frame;
+      if (turn.mode !== 'toggle' && turn.mode !== 'editor' && !review.conflict && !review.suggestion && !review.needsReview && !voicePrefix && !overLength && !frameUnavailable) {
+        await send();
+        return;
+      }
+      focusQuestion();
+      if (overLength) status('已转写。问题较长，请缩短后再发送。');
+      else if (frameUnavailable) status('已转写，但未取到当前画面。请重新按住说话，或确认文字后发送。', true);
+      else status(`${review.conflict ? '型号需要核对。' : review.suggestion ? '有转写建议，请核对。' : review.needsReview ? '可能有词听错。' : '已转写。'}请确认后发送，也可以修改。`);
+    } catch (error) {
+      if (!client.isCurrent(token) || controller.signal.aborted || pending !== asrRecording || error.name === 'AbortError') return;
+      const message = error.message || '语音识别暂时失败，请点击重新识别或输入文字。';
+      if (error.retryable === false) asrRecording = null;
+      else pending.error = message;
+      if (recordingTurn === turn) recordingTurn = null;
+      pending.busy = false; asrController = null;
+      showEditor(true); status(message, true);
+      if (asrRecording) asrRetryButton.focus({ preventScroll: true });
+      else focusQuestion();
+    } finally {
+      pending.busy = false;
+      if (asrController === controller) asrController = null;
+      renderActivity();
+    }
   }
   async function startRecording(mode = 'toggle') {
     if (preparingPhotos) { status('照片正在读取，请稍后再录音。'); return; }
@@ -680,7 +711,7 @@
         recorder = null; recorderStream = null; resetMicUI();
         if (!turn.finished) { recordingTurn = null; status('录音中断，请重录或输入文字。', true); return; }
         status('正在处理录音…');
-        let context; let controller;
+        let context;
         try {
           const AudioContextClass = window.AudioContext || window.webkitAudioContext;
           const OfflineAudioContextClass = window.OfflineAudioContext || window.webkitOfflineAudioContext;
@@ -699,26 +730,8 @@
           const rendered = await offline.startRendering();
           if (!client.isCurrent(token)) return;
           const wav = new Blob([encodeWav(rendered.getChannelData(0), rate)], { type: 'audio/wav' });
-          controller = new AbortController();
-          asrController = controller;
-          status('正在转写录音…');
-          const text = await api.transcribe(wav, { signal: controller.signal });
-          if (!client.isCurrent(token)) return;
-          const draft = $('question').value.trimEnd();
-          if (draft !== voicePrefix + voiceOriginal) voicePrefix = draft ? `${draft}\n` : '';
-          voiceOriginal = text; voiceFrame = turn.frame; $('question').value = voicePrefix + text;
-          asrController = null; draftChanged = true; render(client.snapshot());
-          const review = reviewTranscript(text, voiceEvidence());
-          const overLength = $('question').value.length > 4000;
-          const frameUnavailable = turn.expectedFrame && !turn.frame;
-          if (turn.mode !== 'toggle' && turn.mode !== 'editor' && !review.conflict && !review.suggestion && !review.needsReview && !voicePrefix && !overLength && !frameUnavailable) {
-            await send();
-            return;
-          }
-          focusQuestion();
-          if (overLength) status('已转写。问题较长，请缩短后再发送。');
-          else if (frameUnavailable) status('已转写，但未取到当前画面。请重新按住说话，或确认文字后发送。', true);
-          else status(`${review.conflict ? '型号需要核对。' : review.suggestion ? '有转写建议，请核对。' : review.needsReview ? '可能有词听错。' : '已转写。'}请确认后发送，也可以修改。`);
+          asrRecording = { wav, turn, token, error: '', busy: false };
+          await transcribeRecording(asrRecording);
         } catch (error) {
           if (client.isCurrent(token) && error.name !== 'AbortError') {
             const retry = phoneLayout.matches ? '请在“更多”里点按录音或输入文字。' : '请重新录音或输入文字。';
@@ -726,7 +739,6 @@
           }
         } finally {
           if (recordingTurn === turn) recordingTurn = null;
-          if (asrController === controller) asrController = null;
           renderActivity();
           if (context) context.close().catch(() => {});
         }
@@ -1090,7 +1102,7 @@
     finally { if (generation === photoGeneration) { preparingPhotos = false; render(client.snapshot()); } }
   }
   function showDialog(dialog) { dialog._returnFocus = document.activeElement; dialog.showModal(); }
-  for (const dialog of [$('camera-dialog'), $('settings-dialog'), $('observe-consent'), $('realtime-consent'), $('more-dialog'), $('chat-image-dialog')]) {
+  for (const dialog of [$('camera-dialog'), $('settings-dialog'), $('observe-consent'), $('realtime-consent'), $('more-dialog'), $('chat-image-dialog'), $('travel-sources-dialog')]) {
     dialog.addEventListener('keydown', event => {
       if (event.key !== 'Tab') return;
       const items = [...dialog.querySelectorAll('button:not(:disabled), input, select, textarea, a[href], summary')].filter(element => element.getClientRects().length && !element.hidden);
@@ -1143,7 +1155,7 @@
     cancelAll(); draftChanged = false; photos = []; photoCounter = 0; replacementId = null; clearVoiceDraft(); showEditor(false);
     desktopChat.clear(); retryChatTurn = null;
     followUp = null; clearVisualResult();
-    speechCache = null;
+    speechCache = null; travelGuide?.reset();
     $('question').value = ''; $('reuse-aid').checked = false; client.newTask(); renderPhotos();
     $('save-status').textContent = '';
   }
@@ -1158,7 +1170,7 @@
     const hasContent = snapshot.busy || snapshot.history.length || photos.length || preparingPhotos || $('question').value.trim();
     if (hasContent && !window.confirm('切换场景会开始新对话，并清空本次照片、草稿和回答。确定切换吗？')) return;
     resetTask(); scene = next;
-    $('journey-tools').hidden = next !== 'travel';
+    $('travel-guide').hidden = next !== 'travel';
     document.body.setAttribute('data-scene', next);
     for (const key of Object.keys(sceneHints)) $(`scene-${key}`).setAttribute('aria-pressed', String(scene === key));
     $('camera').hidden = scene === 'travel'; $('camera-help').textContent = sceneHints[scene];
@@ -1206,38 +1218,10 @@
       if (generation === photoGeneration) { preparingPhotos = false; render(client.snapshot()); }
     }
   }
-  function showTravelDraft(response) {
-    if (!response?.travel_draft || !client.snapshot().travelDraft) return;
-    $('question').value = ''; clearVoiceDraft(); showEditor(false); renderVoiceReview();
-    status('行程草稿已准备好。请逐项修改并确认条件，尚未查询或预约服务。');
-    journeyUI.focus();
-  }
-  async function manualTravel(seed) {
-    cancelAll(); draftChanged = false;
-    if (client.snapshot().state?.status === 'ended') client.newTask();
-    if (!client.snapshot().state) {
-      const response = await client.submit({ action: 'travel_draft' });
-      if (!response) return;
-    }
-    const legs = seed || client.snapshot().state?.journey?.legs || [];
-    client.setTravelDraft({ upserts: legs.length ? legs.map(SecondSightJourney.legInput) : [SecondSightJourney.legInput({ id: 'leg-1' })],
-      summary: seed ? '已在新对话填入上次确认的条件。请更新出发日期、运营方和所需服务后再次确认。旧结果不会作为当前依据。' : '可手动填写或修改行程，不需要等待语音或文字识别。' });
-    showTravelDraft({ travel_draft: client.snapshot().travelDraft });
-  }
-  async function confirmTravel(update) {
-    const { travelDraft, state } = client.snapshot();
-    if (!travelDraft || travelDraft.task_id !== state?.id || travelDraft.base_revision !== state?.revision) { status('行程草稿已失效，请重新填写。', true); return; }
-    stopSpeech(); stopRecording(); realtime.stop(); observer.pause();
-    const text = update.upserts.map(SecondSightJourney.describeLeg).join('\n\n') || '确认移除行程';
-    const chatTurn = desktopChat.begin({ text }); activeChatTurn = chatTurn; retryChatTurn = null;
-    const response = await client.confirmTravelDraft(update);
-    finishChatTurn(chatTurn, response);
-    if (!response) return;
-    $('save-status').textContent = '';
-    status('已按确认条件逐段核对。请分别查看待确认事项和下一步。');
-    presentAnswer(response, prefs.autoSpeak);
-    $('journey-results').scrollIntoView?.({ block: 'start' });
-    $('journey-results').tabIndex = -1; $('journey-results').focus();
+  function showTravelDraft() {
+    client.cancel();
+    status('请直接选择需要的出行帮助，或重新说出你的问题。');
+    travelGuide.focus();
   }
   function downloadResult(value) {
     const blob = new Blob(['\uFEFF', SecondSightSaved.toText(value)], { type: 'text/plain;charset=utf-8' });
@@ -1279,13 +1263,7 @@
     const sources = [...new Map(selectedSaved.sources.map(source => [JSON.stringify(source), source])).values()];
     if (sources.length) {
       const details = node('details', 'saved-sources'); details.append(node('summary', '', `来源与核验日期（${sources.length}）`));
-      for (const source of sources) {
-        const section = node('section', 'saved-source'); section.append(node('h4', '', source.title || '来源'), node('p', 'small-note', `来源核验日期：${source.verified_on || '未提供'}`));
-        if (source.location) section.append(node('p', '', `位置：${source.location}`));
-        if (source.quote) section.append(node('blockquote', 'saved-text', source.quote));
-        if (source.url) { const link = node('a', '', '打开来源原文（新窗口）'); link.href = source.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; section.append(link); }
-        details.append(section);
-      }
+      for (const source of sources) details.append(SecondSightSources.createCard(document, source, { heading: 4, className: 'saved-source' }));
       body.append(details);
     }
     $('saved-detail').focus(); $('saved-detail').scrollIntoView?.({ block: 'start' });
@@ -1313,14 +1291,49 @@
     document.body.setAttribute('data-scene', scene);
     for (const key of Object.keys(sceneHints)) $(`scene-${key}`).setAttribute('aria-pressed', String(scene === key));
     $('camera').hidden = scene === 'travel'; $('camera-help').textContent = sceneHints[scene]; render(client.snapshot());
-    if (inputs.legs.length) { await manualTravel(inputs.legs); return; }
+    if (inputs.travel_info) {
+      travelGuide.restoreSelection(inputs.travel_info);
+      await queryTravelInfo(inputs.travel_info, inputs.goal);
+      return;
+    }
+    if (inputs.legs.length) {
+      // Historical itinerary records remain readable; rechecking returns to transport topics only.
+      travelGuide.selectMode(inputs.legs[0].mode);
+      status('已打开对应出行方式。请选择现在需要的帮助；旧记录中的日期和行程没有用于本次查询。');
+      return;
+    }
     $('question').value = [inputs.goal, ...inputs.facts.map(fact => `${fact.subject} ${fact.key}：${fact.value} ${fact.unit}`.trim())].filter(Boolean).join('\n');
     edited(); focusQuestion(); status('已新建对话。请确认或修改上次条件，再发送重新核对；旧结果未作为当前依据。');
   }
-  journeyUI = SecondSightJourney.createUI({ draftContainer: $('journey-draft'), resultContainer: $('journey-results'),
-    onConfirm: confirmTravel, onCancel: () => { client.cancel(); status('已取消本次行程修改，已确认结果仍保留。'); $('travel-manual').focus(); },
-    onReplay: text => speak(text), onEdit: () => manualTravel(), onStatus: status });
-  $('travel-manual').addEventListener('click', () => manualTravel());
+  function cancelTravelQuery() {
+    cancelAll();
+    if (activeChatTurn !== null) desktopChat.cancel(activeChatTurn);
+    activeChatTurn = null; retryChatTurn = null; desktopChat.disableRetry();
+    draftChanged = true; status('');
+  }
+  async function queryTravelInfo(travel_info, label) {
+    cancelTravelQuery(); draftChanged = false;
+    if (client.snapshot().state?.status === 'ended') client.newTask();
+    const chatTurn = desktopChat.begin({ text: label, images: [] }); activeChatTurn = chatTurn;
+    const response = await client.submit({ action: 'travel_info', travel_info, text: label });
+    if (activeChatTurn !== chatTurn) return;
+    finishChatTurn(chatTurn, response); if (!response) return;
+    status('准备事项已更新。可以重听回答，或查看办理步骤与来源。');
+    presentAnswer(response, prefs.autoSpeak);
+    if (phoneLayout.matches) {
+      $('answer').scrollIntoView?.({ block: 'start' });
+      if (!prefs.autoSpeak) { $('answer-text').tabIndex = -1; $('answer-text').focus(); }
+    } else if (!prefs.autoSpeak) {
+      $('desktop-chat').tabIndex = -1; $('desktop-chat').focus();
+    }
+  }
+  const sourceCatalog = SecondSightSources.createCatalog({ container: $('travel-sources-content'), status: $('travel-sources-status'), modes: SecondSightTravelGuide.modes, load: options => api.travelSources(options) });
+  $('close-travel-sources').addEventListener('click', () => $('travel-sources-dialog').close());
+  $('travel-sources-dialog').addEventListener('close', () => sourceCatalog.close());
+  travelGuide = SecondSightTravelGuide.createUI({ container: $('travel-guide'),
+    onNavigate: cancelTravelQuery, onQuery: queryTravelInfo,
+    onSources: mode => { stopSpeech(); showDialog($('travel-sources-dialog')); sourceCatalog.open(mode); $('close-travel-sources').focus({ preventScroll: true }); },
+    onQuestion: () => { cancelTravelQuery(); focusQuestion(); status('可以直接提问，不需要先填写行程。'); } });
   $('save-result').addEventListener('click', () => {
     const snapshot = client.snapshot(); if (!snapshot.result || snapshot.travelDraft || snapshot.busy) return;
     const value = SecondSightSaved.project(snapshot.result);
@@ -1331,17 +1344,12 @@
   $('close-saved').addEventListener('click', () => $('saved-dialog').close());
   $('saved-export').addEventListener('click', () => { if (selectedSaved) downloadResult(selectedSaved); });
   $('saved-recheck').addEventListener('click', recheckSaved);
-  const travelExamples = {
-    rail: '我乘坐国内高铁，还有 24 小时发车，想申请重点旅客进站引导。请先整理行程草稿，供我确认。',
-    air: '我的国内航班原计划东航，现改成国航实际承运，航班号以 CA 开头，48 小时后出发，需要视障协助并携带导盲犬。请先整理改航司后的行程草稿，供我确认。',
-  };
   const examples = [
     ['example-look-find', '请看看这张图，遥控器在哪里？用周围物品说明位置。', 'scenes/s2-sofa-remote.jpg', '找物示例（AI 生成图片）'],
     ['example-look-read', '请读出这页说明里的文字，再用中文告诉我它主要说了什么。看不清的地方不要猜。', 'examples/snow12-versions.png', 'Snow 12 厂家手册第18页'],
     ['example-aid-device', '我在考虑买这款 Snow 12，在家看纸质书，看累了希望听朗读。这台买来就能把文字读给我听吗？', 'examples/snow12-device.webp', 'Snow 12 厂家场景图（非店铺所选套餐）'],
     ['example-aid-manual', '这页 Snow 12 说明中的不同版本有什么区别？朗读功能是否需要激活，还需要问卖家哪些信息？', 'examples/snow12-versions.png', 'Snow 12 厂家手册第18页'],
-    ['example-travel-24', travelExamples.rail],
-    ['example-travel-4', travelExamples.air],
+
   ];
   for (const [id, text, imagePath, label] of examples) $(id)?.addEventListener('click', () => loadExample(text, imagePath, label));
   function checkAidConfiguration() {
@@ -1359,11 +1367,8 @@
   for (const id of ['aid-start-upload', 'aid-add-photo']) $(id)?.addEventListener('click', () => $('upload').click());
   $('aid-check-config')?.addEventListener('click', checkAidConfiguration);
   $('aid-compare')?.addEventListener('click', () => { const products = knownProducts(); if (products.length === 2) chooseQuestion(`请对比 ${products.join(' 和 ')} 的功能、重量和使用条件，告诉我还需要向卖家确认什么。`); });
-  $('travel-start')?.addEventListener('click', () => chooseQuestion('我想申请高铁重点旅客进站引导，需要准备什么？'));
-  $('travel-hours-24')?.addEventListener('click', () => chooseQuestion(travelExamples.rail));
-  $('travel-hours-4')?.addEventListener('click', () => chooseQuestion(travelExamples.air));
-  $('travel-apply-window')?.addEventListener('click', () => chooseQuestion('高铁重点旅客进站引导的线上和现场申请时限分别是多少？'));
-  $('travel-follow-up')?.addEventListener('click', focusQuestion);
+  $('example-travel-24')?.addEventListener('click', () => travelGuide.selectMode('rail'));
+  $('example-travel-4')?.addEventListener('click', () => travelGuide.selectMode('air'));
   $('realtime-toggle').addEventListener('click', () => {
     if (realtime.active) { realtime.stop({ keepCamera: true }); status('实时互动已结束，麦克风已关闭。'); }
     else {
@@ -1513,7 +1518,10 @@
     const chatTurn = retryChatTurn;
     if (chatTurn !== null && desktopChat.retry(chatTurn)) activeChatTurn = chatTurn;
     const result = await client.retry();
-    if (result?.travel_draft) { if (chatTurn !== null) desktopChat.cancel(chatTurn); activeChatTurn = null; showTravelDraft(result); return; }
+    if (result?.travel_draft) {
+      if (chatTurn !== null) desktopChat.cancel(chatTurn);
+      activeChatTurn = null; showTravelDraft(result); return;
+    }
     finishChatTurn(chatTurn, result); if (!result) return;
     followUp = null;
     if (!keepDraftOnRetry) { $('question').value = ''; clearVoiceDraft(); showEditor(false); renderVoiceReview(); }
