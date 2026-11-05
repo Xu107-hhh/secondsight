@@ -1,16 +1,35 @@
-/* Playwright CLI run-code fixture. Open the local app with fake camera media.
-   Model replies are fixed here so this checks UI actions and focus independently. */
+/* Playwright CLI run-code fixture. This file supplies a canvas-backed synthetic
+   camera and fixed replies; it checks UI actions/focus, not physical devices. */
 async (page) => {
+  page.setDefaultTimeout(12000);
+  let step = 'setup';
+  try {
+  await page.unrouteAll({ behavior: 'wait' });
   const entry = page.url();
   const byId = id => page.locator(`#${id}`);
   const check = (ok, message) => { if (!ok) throw new Error(message); };
   const submissions = [];
   const measurements = [];
   const errors = [];
+  const waitForCamera = async () => {
+    try { await page.waitForFunction(() => document.querySelector('#camera-video').videoWidth > 0); }
+    catch (error) { throw new Error(`合成相机未就绪：${await byId('camera-help').innerText()}。本fixture需要浏览器支持canvas.captureStream。原错误：${error.message}`); }
+  };
   page.on('pageerror', error => errors.push(error.message));
   page.on('dialog', dialog => dialog.accept());
-  await page.addInitScript(() => localStorage.setItem('secondsight_v2_preferences',
-    JSON.stringify({ autoSpeak: false, font: 'normal', rate: 1 })));
+  await page.addInitScript(() => {
+    localStorage.setItem('secondsight_v2_preferences', JSON.stringify({ autoSpeak: false, font: 'normal', rate: 1 }));
+    const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async constraints => {
+      if (!constraints.video) return original(constraints);
+      const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 480;
+      const stream = canvas.captureStream(5), context = canvas.getContext('2d');
+      const draw = () => { context.fillStyle = '#d9cfc2'; context.fillRect(0, 0, 640, 480); context.fillStyle = '#2c2925'; context.fillRect(160, 120, 320, 240); };
+      draw();
+      const timer = setInterval(() => { if (stream.getVideoTracks()[0].readyState === 'ended') clearInterval(timer); else draw(); }, 200);
+      return stream;
+    };
+  });
   await page.route('**/task/health', route => route.fulfill({ json: { ok: true, local_ocr: false } }));
   await page.route('**/task/visual', route => route.fulfill({ json: {
     text: '画面里是一张辅具说明页，可以读文字或继续问这张图。', has_content: true,
@@ -87,11 +106,14 @@ async (page) => {
   };
 
   for (const [width, height] of [[390, 844], [320, 568]]) {
+    step = `${width}x${height}: look setup`;
     await page.setViewportSize({ width, height });
     await page.goto(entry);
     await layout('look', width, height);
+    step = `${width}x${height}: look camera`;
     await byId('open-camera').click();
-    await page.waitForFunction(() => document.querySelector('#camera-video').videoWidth > 0);
+    await waitForCamera();
+    step = `${width}x${height}: look realtime consent and quick description`;
     await byId('realtime-toggle').click();
     await byId('realtime-consent').waitFor();
     await byId('realtime-cancel').click();
@@ -99,13 +121,16 @@ async (page) => {
     await byId('quick-result-text').filter({ hasText: '辅具说明页' }).waitFor();
     check(await byId('camera-video').evaluate(el => el.srcObject?.active), 'quick look stopped the camera');
 
+    step = `${width}x${height}: aid setup`;
     await page.goto(entry);
     await byId('scene-aid').click();
     await layout('aid', width, height);
+    step = `${width}x${height}: aid camera`;
     await byId('aid-start-camera').click();
-    await page.waitForFunction(() => document.querySelector('#camera-video').videoWidth > 0);
+    await waitForCamera();
     check(await byId('aid-check-config').isVisible(), 'camera has no configuration action');
     await byId('close-camera').click();
+    step = `${width}x${height}: aid upload and answer`;
     await byId('photo-files').evaluate(input => input.addEventListener('click', event => {
       event.preventDefault();
       input.dataset.openRequested = 'true';
@@ -119,6 +144,7 @@ async (page) => {
     check(submissions.at(-1).images.length === 1, 'configuration action lost the uploaded image');
 
     for (const [example, pattern, mode] of [['24', /国内高铁.*24.*小时/, 'rail'], ['4', /国内航班.*现改成国航.*CA/, 'air']]) {
+      step = `${width}x${height}: travel ${mode} draft`;
       await page.goto(entry);
       await byId('scene-travel').click();
       await layout('travel', width, height);
@@ -133,6 +159,7 @@ async (page) => {
       check(submissions.at(-1).action === 'travel_draft' && submissions.length === before + 1, 'sending a travel example must only prepare a draft');
       check(await byId('answer').isHidden(), 'unconfirmed travel draft must not appear as an answer');
       check(await byId('journey-1-mode').inputValue() === mode, 'draft selected the wrong transport mode');
+      step = `${width}x${height}: travel ${mode} confirmation and source`;
       await byId('journey-confirm').click(); await byId('journey-results').waitFor();
       check(submissions.length === before + 2 && submissions.at(-1).travel_update, 'conditions must be explicitly confirmed before evaluation');
       await byId('journey-results').locator('summary').click();
@@ -143,4 +170,5 @@ async (page) => {
   }
   check(!errors.length, errors.join('\n'));
   return { measurements, submitted_questions: submissions.map(item => item.text), errors };
+  } catch (error) { throw new Error(`[unified-scenes ${step}] ${error.message}`); }
 }

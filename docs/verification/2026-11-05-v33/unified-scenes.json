@@ -1,0 +1,282 @@
+{
+  "measurements": [
+    {
+      "scene": "look",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "dockTop": 714,
+      "targets": [
+        {
+          "id": "mic",
+          "width": 246,
+          "height": 52,
+          "top": 776,
+          "bottom": 828,
+          "reachable": true
+        },
+        {
+          "id": "upload",
+          "width": 52,
+          "height": 52,
+          "top": 776,
+          "bottom": 828,
+          "reachable": true
+        },
+        {
+          "id": "type-question",
+          "width": 52,
+          "height": 52,
+          "top": 776,
+          "bottom": 828,
+          "reachable": true
+        }
+      ]
+    },
+    {
+      "scene": "aid",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "dockTop": 714,
+      "targets": [
+        {
+          "id": "mic",
+          "width": 246,
+          "height": 52,
+          "top": 776,
+          "bottom": 828,
+          "reachable": true
+        },
+        {
+          "id": "upload",
+          "width": 52,
+          "height": 52,
+          "top": 776,
+          "bottom": 828,
+          "reachable": true
+        },
+        {
+          "id": "type-question",
+          "width": 52,
+          "height": 52,
+          "top": 776,
+          "bottom": 828,
+          "reachable": true
+        }
+      ]
+    },
+    {
+      "scene": "travel",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "dockTop": 714,
+      "targets": [
+        {
+          "id": "mic",
+          "width": 246,
+          "height": 52,
+          "top": 776,
+          "bottom": 828,
+          "reachable": true
+        },
+        {
+          "id": "upload",
+          "width": 52,
+          "height": 52,
+          "top": 776,
+          "bottom": 828,
+          "reachable": true
+        },
+        {
+          "id": "type-question",
+          "width": 52,
+          "height": 52,
+          "top": 776,
+          "bottom": 828,
+          "reachable": true
+        }
+      ]
+    },
+    {
+      "scene": "travel",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "dockTop": 714,
+      "targets": [
+        {
+          "id": "mic",
+          "width": 246,
+          "height": 52,
+          "top": 776,
+          "bottom": 828,
+          "reachable": true
+        },
+        {
+          "id": "upload",
+          "width": 52,
+          "height": 52,
+          "top": 776,
+          "bottom": 828,
+          "reachable": true
+        },
+        {
+          "id": "type-question",
+          "width": 52,
+          "height": 52,
+          "top": 776,
+          "bottom": 828,
+          "reachable": true
+        }
+      ]
+    },
+    {
+      "scene": "look",
+      "width": 320,
+      "height": 568,
+      "scrollWidth": 320,
+      "dockTop": 438,
+      "targets": [
+        {
+          "id": "mic",
+          "width": 176,
+          "height": 52,
+          "top": 500,
+          "bottom": 552,
+          "reachable": true
+        },
+        {
+          "id": "upload",
+          "width": 52,
+          "height": 52,
+          "top": 500,
+          "bottom": 552,
+          "reachable": true
+        },
+        {
+          "id": "type-question",
+          "width": 52,
+          "height": 52,
+          "top": 500,
+          "bottom": 552,
+          "reachable": true
+        }
+      ]
+    },
+    {
+      "scene": "aid",
+      "width": 320,
+      "height": 568,
+      "scrollWidth": 320,
+      "dockTop": 438,
+      "targets": [
+        {
+          "id": "mic",
+          "width": 176,
+          "height": 52,
+          "top": 500,
+          "bottom": 552,
+          "reachable": true
+        },
+        {
+          "id": "upload",
+          "width": 52,
+          "height": 52,
+          "top": 500,
+          "bottom": 552,
+          "reachable": true
+        },
+        {
+          "id": "type-question",
+          "width": 52,
+          "height": 52,
+          "top": 500,
+          "bottom": 552,
+          "reachable": true
+        }
+      ]
+    },
+    {
+      "scene": "travel",
+      "width": 320,
+      "height": 568,
+      "scrollWidth": 320,
+      "dockTop": 438,
+      "targets": [
+        {
+          "id": "mic",
+          "width": 176,
+          "height": 52,
+          "top": 500,
+          "bottom": 552,
+          "reachable": true
+        },
+        {
+          "id": "upload",
+          "width": 52,
+          "height": 52,
+          "top": 500,
+          "bottom": 552,
+          "reachable": true
+        },
+        {
+          "id": "type-question",
+          "width": 52,
+          "height": 52,
+          "top": 500,
+          "bottom": 552,
+          "reachable": true
+        }
+      ]
+    },
+    {
+      "scene": "travel",
+      "width": 320,
+      "height": 568,
+      "scrollWidth": 320,
+      "dockTop": 438,
+      "targets": [
+        {
+          "id": "mic",
+          "width": 176,
+          "height": 52,
+          "top": 500,
+          "bottom": 552,
+          "reachable": true
+        },
+        {
+          "id": "upload",
+          "width": 52,
+          "height": 52,
+          "top": 500,
+          "bottom": 552,
+          "reachable": true
+        },
+        {
+          "id": "type-question",
+          "width": 52,
+          "height": 52,
+          "top": 500,
+          "bottom": 552,
+          "reachable": true
+        }
+      ]
+    }
+  ],
+  "submitted_questions": [
+    "这款辅具的已选套餐包含哪些功能？文字朗读是否需要另外开通？请核对图片并告诉我该怎么问卖家。",
+    "我乘坐国内高铁，还有 24 小时发车，想申请重点旅客进站引导。请先整理行程草稿，供我确认。",
+    "",
+    "我的国内航班原计划东航，现改成国航实际承运，航班号以 CA 开头，48 小时后出发，需要视障协助并携带导盲犬。请先整理改航司后的行程草稿，供我确认。",
+    "",
+    "这款辅具的已选套餐包含哪些功能？文字朗读是否需要另外开通？请核对图片并告诉我该怎么问卖家。",
+    "我乘坐国内高铁，还有 24 小时发车，想申请重点旅客进站引导。请先整理行程草稿，供我确认。",
+    "",
+    "我的国内航班原计划东航，现改成国航实际承运，航班号以 CA 开头，48 小时后出发，需要视障协助并携带导盲犬。请先整理改航司后的行程草稿，供我确认。",
+    ""
+  ],
+  "errors": [],
+  "scope": "Synthetic camera and fixed API responses; actual DOM, not real phone or model acceptance"
+}

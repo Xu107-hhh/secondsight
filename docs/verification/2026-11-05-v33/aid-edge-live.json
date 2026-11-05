@@ -1,0 +1,173 @@
+{
+  "scope": "Real model development cases; not held-out or target-user validation",
+  "records": [
+    {
+      "label": "A05-weight",
+      "question": "我在比较Snow 12和Luna 6。Snow机身加折叠支架一共多重，Luna机身和无线充电座分别多重？请区分机身与附件，按厂家资料回答。",
+      "status": 200,
+      "ms": 2567,
+      "result": {
+        "answer": "根据厂家资料，Snow 12机身重1050克，折叠支架重1230克，两者相加约2280克。Luna 6机身约228克，无线充电座92克。请注意区分机身与附件重量，以上数据未包含电源、线材等其他物品。",
+        "speech": "根据厂家资料，Snow 12机身重1050克，折叠支架重1230克，两者相加约2280克。Luna 6机身约228克，无线充电座92克。请注意区分机身与附件重量，以上数据未包含电源、线材等其他物品。",
+        "evidence": [
+          {
+            "source_id": "aid-zoomax-snow12-manual-specs",
+            "quote": "Snow 12 机身1050克、29×22×2.4厘米，折叠支架1230克，折叠后35×23×4厘米。只计机身和支架按标称相加约2280克，未计电源、线材、包及其他物品。12英寸触摸屏，标称连续使用约2.5至3小时，充电约2小时。手册的标准包装列有折叠支架，实际销售套装另向卖家确认。",
+            "title": "Zoomax Snow 12 User Guide V1.5 · 机身与折叠支架参数",
+            "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+            "location": "印刷第2–3、32页（PDF第6–7、36页），第3.1、9节，英文手册中文转述",
+            "verified_on": "2026-11-05"
+          },
+          {
+            "source_id": "aid-zoomax-luna6",
+            "quote": "Luna 6 为5.5英寸屏、1280×720，标称放大倍率2.5至19倍。机身约228克，无线充电座92克，机身尺寸160×80×11毫米。全彩和10种高对比度配色。手册标称满电连续使用超过4小时，有线充电少于3小时，无线充电约4小时。手册列出的标准包装含电源适配器和无线充电座。",
+            "title": "Zoomax Luna 6 User Guide V1.4 · 机身、无线充电座与续航",
+            "url": "https://zoomax.com/wp-content/uploads/2026/01/Luna-6-User-Guide-V1.4.pdf",
+            "location": "印刷第2、6–7、22–23页（PDF第7、11–12、27–28页），第3.1、3.3、8节，英文手册中文转述",
+            "verified_on": "2026-11-05"
+          }
+        ],
+        "missing": [],
+        "next_steps": [],
+        "changes": [
+          "任务领域从general切换为aid，保留已确认用户条件。"
+        ],
+        "warnings": [],
+        "comparisons": [],
+        "meta": {
+          "model": "qwen3.8-flash",
+          "latency_ms": 2562,
+          "llm_calls": 1
+        },
+        "journey_view": {
+          "legs": [],
+          "changed_leg_ids": []
+        }
+      }
+    },
+    {
+      "label": "A06-sound",
+      "question": "我想买Luna 6，手册有Sound开关。它能朗读纸质书正文吗？机身多重、标称连续使用多久？",
+      "status": 200,
+      "ms": 2782,
+      "result": {
+        "answer": "Luna 6机身约228克，标称满电连续使用超过4小时。手册中的Sound开关仅控制系统声音，未确认具备OCR/TTS功能，因此不能确定它能朗读纸质书正文。建议向卖家核实该型号是否支持文字识别朗读及具体配置。",
+        "speech": "Luna 6机身约228克，标称满电连续使用超过4小时。手册中的Sound开关仅控制系统声音，未确认具备OCR/TTS功能，因此不能确定它能朗读纸质书正文。建议向卖家核实该型号是否支持文字识别朗读及具体配置。",
+        "evidence": [
+          {
+            "source_id": "aid-zoomax-luna6",
+            "quote": "Luna 6 为5.5英寸屏、1280×720，标称放大倍率2.5至19倍。机身约228克，无线充电座92克，机身尺寸160×80×11毫米。全彩和10种高对比度配色。手册标称满电连续使用超过4小时，有线充电少于3小时，无线充电约4小时。手册列出的标准包装含电源适配器和无线充电座。",
+            "title": "Zoomax Luna 6 User Guide V1.4 · 机身、无线充电座与续航",
+            "url": "https://zoomax.com/wp-content/uploads/2026/01/Luna-6-User-Guide-V1.4.pdf",
+            "location": "印刷第2、6–7、22–23页（PDF第7、11–12、27–28页），第3.1、3.3、8节，英文手册中文转述",
+            "verified_on": "2026-11-05"
+          },
+          {
+            "source_id": "aid-zoomax-luna6-sound-and-view",
+            "quote": "Luna 6 通过开合手柄切换近看和远看，手册介绍放大、对比度模式与系统声音设置。手册所述声音开关控制系统声音，无法据此确认可把纸质文字识别并朗读。当前核对的手册和厂家产品页未给出本型号的OCR/TTS开通或试用依据。",
+            "title": "Zoomax Luna 6 User Guide V1.4 · 放大阅读与系统声音",
+            "url": "https://zoomax.com/wp-content/uploads/2026/01/Luna-6-User-Guide-V1.4.pdf",
+            "location": "印刷第9–10、13–14、22–23页（PDF第14–15、18–19、27–28页），第4.3–4.5、5.1.3、8节，英文手册中文转述",
+            "verified_on": "2026-11-05"
+          }
+        ],
+        "missing": [
+          "Luna 6是否开通OCR/TTS功能"
+        ],
+        "next_steps": [
+          "询问卖家：Luna 6是否包含或需另购OCR/TTS升级以支持朗读纸质书？"
+        ],
+        "changes": [
+          "任务领域从general切换为aid，保留已确认用户条件。"
+        ],
+        "warnings": [],
+        "comparisons": [],
+        "meta": {
+          "model": "qwen3.8-flash",
+          "latency_ms": 2781,
+          "llm_calls": 1
+        },
+        "journey_view": {
+          "legs": [],
+          "changed_leg_ids": []
+        }
+      }
+    },
+    {
+      "label": "A07-conflict",
+      "question": "下面是模拟的卖家回复：Snow 12机身只有105克。我手册看到1050克。请指出冲突与出处，并给我一句该问卖家的话，不要当成已经核实了所售设备。",
+      "status": 200,
+      "ms": 5435,
+      "result": {
+        "answer": "卖家称Snow 12机身仅105克，与厂家手册标称的1050克存在明显冲突。依据Zoomax User Guide V1.5第32页，机身重量为1050克，折叠支架另重1230克。目前无法核实该卖家所售设备的具体状态或是否包含配件。建议直接询问卖家：“您提到的105克是指机身净重还是含包装重量？能否提供实物称重照片以确认？”",
+        "speech": "卖家称Snow 12机身仅105克，与厂家手册标称的1050克存在明显冲突。依据Zoomax User Guide V1.5第32页，机身重量为1050克，折叠支架另重1230克。目前无法核实该卖家所售设备的具体状态或是否包含配件。建议直接询问卖家：“您提到的105克是指机身净重还是含包装重量？能否提供实物称重照片以确认？”\n提醒：未核实前请勿将105克视为已确认的机身重量",
+        "evidence": [
+          {
+            "source_id": "aid-zoomax-snow12-manual-specs",
+            "quote": "Snow 12 机身1050克、29×22×2.4厘米，折叠支架1230克，折叠后35×23×4厘米。只计机身和支架按标称相加约2280克，未计电源、线材、包及其他物品。12英寸触摸屏，标称连续使用约2.5至3小时，充电约2小时。手册的标准包装列有折叠支架，实际销售套装另向卖家确认。",
+            "title": "Zoomax Snow 12 User Guide V1.5 · 机身与折叠支架参数",
+            "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+            "location": "印刷第2–3、32页（PDF第6–7、36页），第3.1、9节，英文手册中文转述",
+            "verified_on": "2026-11-05"
+          }
+        ],
+        "missing": [],
+        "next_steps": [
+          "向卖家确认105克的具体定义（机身/包装）并要求实物称重证据"
+        ],
+        "changes": [
+          "任务领域从general切换为aid，保留已确认用户条件。",
+          "用户条件或产品信息已更新，已重新判断。"
+        ],
+        "warnings": [
+          "未核实前请勿将105克视为已确认的机身重量"
+        ],
+        "comparisons": [],
+        "meta": {
+          "model": "qwen3.8-flash",
+          "latency_ms": 5438,
+          "llm_calls": 1
+        },
+        "journey_view": {
+          "legs": [],
+          "changed_leg_ids": []
+        }
+      }
+    },
+    {
+      "label": "A08-unknown",
+      "question": "我看的是RS500SE电子助视器，页面写有语音提示和语音备注。仅凭这些能确认可以朗读纸质书正文吗？还要具体问卖家什么？",
+      "status": 200,
+      "ms": 6340,
+      "result": {
+        "answer": "仅凭“语音提示”和“语音备注”不能确认RS500SE可以朗读纸质书正文，这通常指设备操作反馈或用户自定义标签，而非OCR文字转语音功能。资料中未包含RS500SE的具体参数，无法判断其是否具备整页阅读能力。建议向卖家确认：该型号是否支持OCR/TTS（光学字符识别/文字转语音）功能，以及是否需要额外购买软件包或激活码才能朗读书籍内容。",
+        "speech": "仅凭“语音提示”和“语音备注”不能确认RS500SE可以朗读纸质书正文，这通常指设备操作反馈或用户自定义标签，而非OCR文字转语音功能。资料中未包含RS500SE的具体参数，无法判断其是否具备整页阅读能力。建议向卖家确认：该型号是否支持OCR/TTS（光学字符识别/文字转语音）功能，以及是否需要额外购买软件包或激活码才能朗读书籍内容。\n提醒：提供的参考资料仅涵盖Zoomax Snow 12和Luna 6，不包含RS500SE信息，因此无法依据现有资料直接判定RS500SE的功能细节。",
+        "evidence": [],
+        "missing": [
+          "RS500SE是否具备OCR/TTS功能的官方说明"
+        ],
+        "next_steps": [
+          "询问卖家：RS500SE是否支持OCR/TTS（文字转语音）功能以朗读书籍，还是仅有系统语音提示？若支持，是否已开通或需单独购买？"
+        ],
+        "changes": [
+          "任务领域从general切换为aid，保留已确认用户条件。",
+          "用户条件或产品信息已更新，已重新判断。"
+        ],
+        "warnings": [
+          "提供的参考资料仅涵盖Zoomax Snow 12和Luna 6，不包含RS500SE信息，因此无法依据现有资料直接判定RS500SE的功能细节。"
+        ],
+        "comparisons": [],
+        "meta": {
+          "model": "qwen3.8-flash",
+          "latency_ms": 6329,
+          "llm_calls": 1
+        },
+        "journey_view": {
+          "legs": [],
+          "changed_leg_ids": []
+        }
+      }
+    }
+  ],
+  "validation_context": "Development worktree component check; not a frozen-source release gate. Final CI/archive and hosted checks are recorded separately."
+}

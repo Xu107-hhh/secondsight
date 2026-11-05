@@ -1,0 +1,8 @@
+{
+  "suite": "desktop-examples",
+  "cases": 6,
+  "requests": 8,
+  "sampleFailure": "recoverable",
+  "errors": [],
+  "validation_context": "Development worktree component check; not a frozen-source release gate. Final CI/archive and hosted checks are recorded separately."
+}
