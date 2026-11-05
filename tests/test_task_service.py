@@ -543,6 +543,13 @@ class TaskServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["state"]["facts"][0]["origin"], "image")
         self.assertIn("模型观察", result["answer"])
 
+    async def test_general_visual_answer_keeps_observation_origin_without_repeating_boilerplate(self):
+        service = self.service(reply(domain="general", answer="这是一个杯子。", missing=[], next_steps=[],
+                                     facts=[fact("condition", "杯子", "杯子", origin="image", image_id="photo-1")]))
+        result = await service.process_turn({"text": "眼前是什么？", "images": [image()]})
+        self.assertEqual(result["answer"], "这是一个杯子。")
+        self.assertEqual(result["state"]["facts"][0]["origin"], "image")
+
     async def test_follow_up_focus_targets_selected_photo_and_preserves_other_images(self):
         service = self.service(reply())
         await service.process_turn({"text": "这张放大器照片上型号是什么？", "focus_image_id": "photo-2",

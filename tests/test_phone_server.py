@@ -25,6 +25,7 @@ ORIGIN = "https://" + HOST + ":7895"
 NOW = datetime(2026, 11, 5, tzinfo=timezone.utc)
 
 
+@unittest.skipUnless(hasattr(os, "fchmod"), "phone certificates require POSIX file permissions (os.fchmod)")
 class PhoneCertificateTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -263,6 +264,7 @@ class PairedApplicationTests(unittest.TestCase):
 
 
 class PhoneLauncherTests(unittest.TestCase):
+    @unittest.skipUnless(hasattr(os, "fchmod"), "phone launcher writes require POSIX file permissions (os.fchmod)")
     def test_launcher_loads_config_privately_and_closes_both_services_on_exit(self):
         with tempfile.TemporaryDirectory() as folder:
             directory = Path(folder)

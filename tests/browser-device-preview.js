@@ -5,6 +5,9 @@ async (page, { outputDir } = {}) => {
   await page.setViewportSize({ width: 1440, height: 1050 });
   await page.goto(entry);
   const app = page.frameLocator('#app');
+  await app.locator('#scene-look').waitFor();
+  if (await app.locator('body').getAttribute('data-scene') !== 'look') throw new Error('Preview forced another scene');
+  await app.locator('#scene-travel').click();
   await app.locator('#travel-mode-metro').waitFor();
   if (await app.locator('#journey-tools, #travel-apply-window').count()) throw new Error('Retired controls in preview');
   if (!await app.locator('body').evaluate(() => matchMedia('(max-width:780px)').matches)) throw new Error('Phone frame did not activate mobile layout');

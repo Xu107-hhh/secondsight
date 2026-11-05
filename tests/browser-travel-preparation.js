@@ -71,7 +71,10 @@ async (page, { outputDir } = {}) => {
     await byId('travel-back').click(); await byId('travel-carrier-CA').click();
     const cabin = await query('travel-topic-cabin_aids');
     check(cabin.evidence.some(source => source.source_id === 'air-airchina-cabin-aids'), 'cabin aids knowledge unused');
-    await byId('save-result').click(); await byId('open-saved').click();
+    if (!await byId('save-result').isVisible()) await byId('result-options').locator('summary').click();
+    await byId('save-result').click();
+    if (await byId('more').isVisible()) { await byId('more').click(); await byId('open-saved').click(); }
+    else await byId('desktop-open-saved').click();
     await byId('saved-list').getByRole('button', { name: /^查看/ }).first().click();
     const recheckReply = page.waitForResponse(response => response.url().endsWith('/task/turn') && response.request().method() === 'POST');
     await byId('saved-recheck').click();

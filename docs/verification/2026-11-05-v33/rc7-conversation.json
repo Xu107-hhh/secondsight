@@ -1,0 +1,51 @@
+{
+  "scope": "Chromium layout, synthetic camera and mocked replies",
+  "checks": [
+    {
+      "width": 390,
+      "height": 844,
+      "metrics": {
+        "height": 338,
+        "scroll": 1520,
+        "font": "16px",
+        "clamp": "none"
+      },
+      "fullText": true,
+      "sharedModes": true,
+      "readerPosition": true,
+      "newImageIsolation": true,
+      "retry": true
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "metrics": {
+        "height": 227,
+        "scroll": 1520,
+        "font": "16px",
+        "clamp": "none"
+      },
+      "fullText": true,
+      "sharedModes": true,
+      "readerPosition": true,
+      "newImageIsolation": true,
+      "retry": true
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "metrics": {
+        "height": 373,
+        "scroll": 1520,
+        "font": "16px",
+        "clamp": "none"
+      },
+      "fullText": true,
+      "sharedModes": true,
+      "readerPosition": true,
+      "newImageIsolation": true,
+      "retry": true
+    }
+  ],
+  "errors": []
+}

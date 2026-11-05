@@ -23,12 +23,13 @@
     if (response.status === 403) return '请刷新当前页面后重新连接。';
     return '实时连接没有成功，请稍后重试或使用点按录音。';
   }
-  function canvasVideo(video, camera) {
+  function canvasVideo(video, camera, drawVideo) {
     const settings = camera.getVideoTracks()[0].getSettings();
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d', { alpha: false });
     if (!context || !canvas.captureStream) throw new Error('此浏览器暂不支持实时画面，请使用拍照提问。');
     const draw = () => {
+      if (drawVideo && video.readyState >= 2) { drawVideo(canvas, 960); return; }
       const width = video.videoWidth || settings.width || 640, height = video.videoHeight || settings.height || 480;
       const scale = Math.min(1, 640 / Math.max(width, height));
       const targetWidth = Math.round(width * scale), targetHeight = Math.round(height * scale);
@@ -37,9 +38,9 @@
       if (video.readyState >= 2) context.drawImage(video, 0, 0, canvas.width, canvas.height);
     };
     draw();
-    const stream = canvas.captureStream(2), track = stream.getVideoTracks()[0];
+    const stream = canvas.captureStream(1), track = stream.getVideoTracks()[0];
     track.enabled = false;
-    const timer = setInterval(draw, 500);
+    const timer = setInterval(draw, 1000);
     return { track, stream, stop() { clearInterval(timer); stream.getTracks().forEach(t => t.stop()); } };
   }
   function createRealtime(options = {}) {
@@ -52,7 +53,9 @@
     const mark = (session, name) => {
       if (!current(session) || session.marks.has(name)) return;
       session.marks.add(name);
-      options.onTiming?.(name, Date.now() - session.started);
+      const perTurn = ['speech_end', 'first_text', 'first_audio', 'interrupted'].includes(name);
+      const since = perTurn ? session.turn.stoppedAt || session.turn.startedAt || session.started : session.started;
+      options.onTiming?.(name, Date.now() - since, perTurn ? { turn_id: session.turn.itemId || null } : {});
     };
     function send(session, event) {
       if (!current(session) || session.channel?.readyState !== 'open') return false;
@@ -62,7 +65,7 @@
         session.cancelEvents.add(eventId);
         if (session.cancelEvents.size > 64) session.cancelEvents.delete(session.cancelEvents.values().next().value);
       }
-      return true;
+      return eventId;
     }
     function silence(session) {
       session.audio.muted = true; session.audio.pause(); session.audio.srcObject = null;
@@ -97,6 +100,7 @@
       const session = active;
       if (!session || !session.configured) return;
       session.deferredResponse = null;
+      clearTimer(session, 'responseTimer');
       silence(session);
       if (session.responseId) session.cancelled.add(session.responseId);
       if (session.responding) send(session, { type: 'response.cancel' });
@@ -106,9 +110,23 @@
     }
     function resumeDeferred(session) {
       const deferred = session.deferredResponse;
-      if (!current(session) || !deferred?.done || !session.transcriptReady || session.userSpeaking || deferred.itemId !== session.inputItemId) return;
-      session.deferredResponse = null;
-      send(session, { type: 'response.create' });
+      if (!current(session) || !deferred?.done || !session.transcriptReady || session.userSpeaking || deferred.turn !== session.turn || session.turn.delivered) return;
+      const resume = () => {
+        session.responseTimer = null;
+        if (session.deferredResponse !== deferred || session.turn !== deferred.turn || session.turn.delivered || session.userSpeaking) return;
+        session.deferredResponse = null;
+        const eventId = send(session, { type: 'response.create' });
+        if (eventId) {
+          session.pendingResponseTurns.push(session.turn);
+          session.createEvents.set(eventId, session.turn);
+          if (session.createEvents.size > 64) session.createEvents.delete(session.createEvents.keys().next().value);
+        }
+      };
+      // A newer VAD response may already be queued behind the cancelled one.
+      // Give its creation a chance to arrive before requesting a replacement.
+      if (session.pendingResponseTurns.includes(session.turn)) {
+        if (!session.responseTimer) session.responseTimer = later(session, resume, 250);
+      } else resume();
     }
     function rejectInput(session) {
       // A late response.created has no input turn ID. Close this generation so
@@ -161,14 +179,26 @@
         session.channel = channel;
         session.updateSent = send(session, { type: 'session.update', session: {
           modalities: ['text', 'audio'], input_audio_format: 'pcm', output_audio_format: 'pcm',
+          audio: { output: { voice: 'Serena' } },
           input_audio_transcription: { model: 'qwen3-asr-flash-realtime' }, smooth_output: false,
           instructions: session.instructions,
-          turn_detection: { type: 'server_vad', prefix_padding_ms: 500, silence_duration_ms: 800, threshold: 0.5, interrupt_response: true, create_response: true },
+          turn_detection: { type: 'semantic_vad', prefix_padding_ms: 500, silence_duration_ms: 800, threshold: 0.5, interrupt_response: true, create_response: true },
         } });
         mark(session, 'session_created'); return;
       }
       if (type === 'session.updated') { enableMedia(session); return; }
       if (type === 'error') {
+        // An automatic response may win the race with our fallback request.
+        // A correlated request failure only retires that request, not the peer
+        // or the already running VAD response. No provider error text is shown.
+        const requestedTurn = session.createEvents.get(event.error?.event_id);
+        if (requestedTurn) {
+          session.createEvents.delete(event.error.event_id);
+          const pending = session.pendingResponseTurns.lastIndexOf(requestedTurn);
+          if (pending !== -1) session.pendingResponseTurns.splice(pending, 1);
+          if (requestedTurn === session.turn && !session.turn.delivered) notify('listening', '这次未能完成回答，请再说一次，或使用文字提问。');
+          return;
+        }
         // Server VAD may have already cancelled the same response when our cancel arrives.
         // Only a known harmless error for our own cancel is safe to ignore, even
         // when a newer response has started. Unrelated errors remain actionable.
@@ -178,14 +208,23 @@
       }
       if (!session.configured) return;
       if (type === 'input_audio_buffer.speech_started') {
+        if (event.item_id && session.seenInputs.has(event.item_id)) return;
+        if (event.item_id) session.seenInputs.add(event.item_id);
         clearTimer(session, 'transcriptTimer');
         session.inputItemId = event.item_id || null; session.transcriptReady = false;
+        session.turn = { itemId: session.inputItemId, startedAt: Date.now() };
+        for (const name of ['speech_end', 'first_text', 'first_audio', 'interrupted']) session.marks.delete(name);
         session.userSpeaking = true; interrupt(); options.onSpeechStart?.({ itemId: session.inputItemId }); return;
       }
       if (type === 'input_audio_buffer.speech_stopped') {
         if (session.inputItemId && event.item_id !== session.inputItemId) return;
+        if (session.turn.stopped) return;
+        session.turn.stopped = true; session.turn.stoppedAt = Date.now();
+        // Retain every committed input, including superseded inputs whose ASR
+        // has not arrived. Their first response must not inherit a newer gate.
+        if (!session.turn.responseSeen && !session.pendingResponseTurns.includes(session.turn)) session.pendingResponseTurns.push(session.turn);
         session.userSpeaking = false; options.onSpeechEnd?.({ itemId: session.inputItemId });
-        if (!session.transcriptReady && !session.transcriptTimer) session.transcriptTimer = later(session, () => rejectInput(session), 10000);
+        if (!session.turn.transcribed && !session.transcriptTimer) session.transcriptTimer = later(session, () => rejectInput(session), 10000);
         notify('thinking', '听到了，正在回答…'); mark(session, 'speech_end'); return;
       }
       if (type === 'conversation.item.input_audio_transcription.failed') {
@@ -194,13 +233,25 @@
       }
       if (type === 'conversation.item.input_audio_transcription.completed') {
         if (session.inputItemId && event.item_id !== session.inputItemId) return;
+        if (session.turn.transcribed) return;
         clearTimer(session, 'transcriptTimer');
         const text = String(event.transcript || '');
         if (!text.trim()) { rejectInput(session); return; }
-        // The app may synchronously hand a precise question to the evidence flow.
+        // Returning false synchronously hands this turn to the app's evidence flow.
         // Do not release any remote audio or provisional answer before that decision.
-        options.onTranscript?.('user', text, true, { itemId: event.item_id || null });
+        const turn = session.turn;
+        turn.transcribed = true;
+        const claimed = options.onTranscript?.('user', text, true, { itemId: event.item_id || null }) === false;
         if (!current(session)) return;
+        if (session.turn !== turn) return;
+        if (claimed) {
+          turn.external = true;
+          // Keep an unresolved VAD response attached to this turn even if its
+          // response.created arrives after the next question's transcription.
+          if (!turn.responseSeen && !session.pendingResponseTurns.includes(turn)) session.pendingResponseTurns.push(turn);
+          session.transcriptReady = false;
+          interrupt(); return;
+        }
         session.transcriptReady = true;
         resumeDeferred(session);
         if (session.responseId) {
@@ -212,19 +263,38 @@
       }
       if (type === 'response.created') {
         const id = event.response?.id;
-        if (!id || session.cancelled.has(id)) return;
+        if (!id || session.seenResponses.has(id)) return;
+        session.seenResponses.add(id);
+        clearTimer(session, 'responseTimer');
+        // Qwen omits the input item ID here. Ownership follows VAD generation
+        // order on the ordered DataChannel; arbitrary cross-turn reordering
+        // cannot be correlated by the documented response event schema.
+        const turn = session.pendingResponseTurns.shift() || session.turn;
+        turn.responseSeen = true;
+        if (turn !== session.turn || turn.external || turn.delivered) {
+          silence(session); session.cancelled.add(id);
+          send(session, { type: 'response.cancel' });
+          session.responding = false; session.responseId = null; session.text = '';
+          // VAD can skip an interrupted response. If that makes the next answer
+          // ambiguous, cancel it and regenerate for the approved current turn
+          // after its matching done instead of releasing the ambiguous answer.
+          session.deferredResponse = session.turn.external || session.turn.delivered ? null : { id, turn: session.turn, done: false };
+          if (session.turn.delivered) notify('listening', '可以继续问，说话即可打断。');
+          return;
+        }
+        session.deferredResponse = null;
         session.responseId = id; session.responding = true; session.text = ''; session.textComplete = false;
         if (session.userSpeaking) { interrupt(); return; }
         if (!session.transcriptReady) {
           // RTP cannot be replayed after a late transcript. Cancel now and request
           // a fresh response only after both intent approval and cancellation finish.
           silence(session); session.cancelled.add(id);
-          session.deferredResponse = { id, itemId: session.inputItemId, done: false };
+          session.deferredResponse = { id, turn: session.turn, done: false };
           send(session, { type: 'response.cancel' });
           session.responding = false; session.responseId = null;
           return;
         }
-        if (session.transcriptReady) { notify('speaking', '正在回答，直接开口即可打断。'); play(session); }
+        if (session.transcriptReady) { turn.delivered = true; notify('speaking', '正在回答，直接开口即可打断。'); play(session); }
         return;
       }
       const responseId = event.response_id || event.response?.id;
@@ -250,6 +320,7 @@
       stop({ keepCamera: true });
       const session = { generation: ++generation, started: Date.now(), marks: new Set(), timers: new Set(), events: 0,
         controller: new AbortController(), camera: cameraStream, cancelled: new Set(), cancelEvents: new Set(), instructions,
+        turn: {}, pendingResponseTurns: [], seenResponses: new Set(), seenInputs: new Set(), createEvents: new Map(),
         audio: options.createAudio ? options.createAudio() : new Audio() };
       active = session; session.audio.autoplay = true; session.audio.muted = true;
       session.audio.setAttribute?.('playsinline', '');
@@ -308,7 +379,7 @@
         await session.audioSender.replaceTrack(null);
         if (!current(session)) return false;
         if (session.camera && withVideo) {
-          session.videoSource = (options.createVideo || canvasVideo)(video, session.camera);
+          session.videoSource = (options.createVideo || canvasVideo)(video, session.camera, options.drawVideo);
           session.videoSource.track.enabled = false;
           session.videoSender = peer.addTrack(session.videoSource.track, session.videoSource.stream);
           await session.videoSender.replaceTrack(null);

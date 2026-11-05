@@ -1,0 +1,6 @@
+{
+  "passed": false,
+  "stage": "first integrated browser source check",
+  "reason": "Fixture clicked save-result while result-options was collapsed. Updated fixture to use visible result options and More saved entry.",
+  "implementation_failure": false
+}

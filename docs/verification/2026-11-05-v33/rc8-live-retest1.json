@@ -1,0 +1,2054 @@
+{
+  "scope": "Actual cloud with synthetic portrait media in Chromium; no acoustic/physical-phone claim",
+  "entry": "http://127.0.0.1:18082/",
+  "started": "2026-11-05T16:28:57.201Z",
+  "rounds": [
+    {
+      "mode": "ordinary-center-hold",
+      "before": {
+        "at": 7260.199999999255,
+        "rows": 0
+      },
+      "held": {
+        "at": 10451.39999999851,
+        "sockets": [
+          {
+            "url": "ws://127.0.0.1:18082/speech/asr",
+            "openedAt": 7663.60000000149,
+            "sentBytes": 70996,
+            "sentFrames": 52,
+            "finish": 0,
+            "firstPcmAt": 8258.5,
+            "lastPcmAt": 10420.10000000149
+          }
+        ]
+      },
+      "at": 14122.10000000149,
+      "user": "",
+      "answer": "",
+      "ordinaryAnswer": "图片中的杯子是红色的，下方文字也标注为“红色杯子”。",
+      "status": "",
+      "chatCount": 1,
+      "lastChat": "你这个杯子是什么颜色？看见正在回答…图片中的杯子是红色的，下方文字也标注为“红色杯子”。重听问这张图",
+      "draft": "",
+      "editor": false,
+      "realtimeActive": false,
+      "peerCount": 0,
+      "peerStates": [],
+      "events": [
+        {
+          "transport": "asr",
+          "type": "ready",
+          "at": 8258.300000000745
+        },
+        {
+          "transport": "asr",
+          "type": "partial",
+          "text": "嗯",
+          "at": 8769.800000000745
+        },
+        {
+          "transport": "asr",
+          "type": "partial",
+          "text": "嗯。",
+          "at": 8777.800000000745
+        },
+        {
+          "transport": "asr",
+          "type": "partial",
+          "text": "这个",
+          "at": 9032
+        },
+        {
+          "transport": "asr",
+          "type": "partial",
+          "text": "这个。",
+          "at": 9036
+        },
+        {
+          "transport": "asr",
+          "type": "partial",
+          "text": "这个杯子",
+          "at": 9687.5
+        },
+        {
+          "transport": "asr",
+          "type": "partial",
+          "text": "这个杯子是",
+          "at": 9696
+        },
+        {
+          "transport": "asr",
+          "type": "partial",
+          "text": "这个杯子是。",
+          "at": 9699.5
+        },
+        {
+          "transport": "asr",
+          "type": "partial",
+          "text": "这个杯子是什么",
+          "at": 10373.39999999851
+        },
+        {
+          "transport": "asr",
+          "type": "partial",
+          "text": "这个杯子是什么颜色",
+          "at": 10377.199999999255
+        },
+        {
+          "transport": "asr",
+          "type": "partial",
+          "text": "这个杯子是什么颜色？",
+          "at": 10385.699999999255
+        },
+        {
+          "type": "secondsight.voice.released",
+          "at": 10506.20000000298,
+          "detail": null
+        },
+        {
+          "transport": "asr",
+          "type": "final",
+          "text": "这个杯子是什么颜色？",
+          "at": 10740.60000000149
+        },
+        {
+          "type": "secondsight.voice.asr_final",
+          "at": 10742.20000000298,
+          "detail": null
+        },
+        {
+          "type": "secondsight.voice.playing",
+          "at": 14110.70000000298,
+          "detail": null
+        }
+      ],
+      "audio": [],
+      "requests": [
+        {
+          "path": "/task/turn",
+          "at": 10752.10000000149,
+          "method": "POST",
+          "text": "这个杯子是什么颜色？",
+          "images": 1,
+          "focus": "voice-frame",
+          "status": 200,
+          "headersAt": 13157.29999999702,
+          "bodyAt": 13165.10000000149,
+          "answer": "图片中的杯子是红色的，下方文字也标注为“红色杯子”。"
+        },
+        {
+          "path": "/speech/tts",
+          "at": 13163.70000000298,
+          "method": "POST",
+          "text": "图片中的杯子是红色的，下方文字也标注为“红色杯子”。",
+          "status": 200,
+          "headersAt": 14083.20000000298
+        }
+      ],
+      "sockets": [
+        {
+          "url": "ws://127.0.0.1:18082/speech/asr",
+          "openedAt": 7663.60000000149,
+          "sentBytes": 73558,
+          "sentFrames": 55,
+          "finish": 1,
+          "firstPcmAt": 8258.5,
+          "lastPcmAt": 10510.20000000298,
+          "closedAt": 10757.70000000298,
+          "code": 1005
+        }
+      ]
+    },
+    {
+      "mode": "native-realtime-current-view",
+      "index": 0,
+      "start": {
+        "at": 17676.39999999851,
+        "rows": 1
+      },
+      "at": 22712.60000000149,
+      "user": "你：看一下这个产品的保质期。",
+      "answer": "这面没有读到清楚的日期和保质期标注，请把包装背面或日期位置对准镜头。",
+      "ordinaryAnswer": "图片中的杯子是红色的，下方文字也标注为“红色杯子”。",
+      "status": "可以继续说话",
+      "chatCount": 2,
+      "lastChat": "你看一下这个产品的保质期。看见正在回答…这面没有读到清楚的日期和保质期标注，请把包装背面或日期位置对准镜头。重听问这张图",
+      "draft": "",
+      "editor": false,
+      "realtimeActive": true,
+      "peerCount": 1,
+      "peerStates": [
+        "connected"
+      ],
+      "events": [
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 18538.79999999702,
+          "type": "input_audio_buffer.speech_started",
+          "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+        },
+        {
+          "type": "secondsight.realtime.interrupted",
+          "at": 18540.70000000298,
+          "detail": {
+            "elapsed_ms": 2,
+            "turn_id": "item_WGmUXaTYJvLFXICveiNUW"
+          }
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 18789.70000000298,
+          "type": "conversation.item.created"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 18789.79999999702,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 18792.70000000298,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 18795.29999999702,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 19173.5,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 19180.29999999702,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 19183.5,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 19970.10000000149,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 19970.10000000149,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 19970.10000000149,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 19970.10000000149,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20596,
+          "type": "input_audio_buffer.speech_stopped",
+          "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20608,
+          "type": "input_audio_buffer.committed",
+          "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+        },
+        {
+          "type": "secondsight.realtime.speech_end",
+          "at": 20607.29999999702,
+          "detail": {
+            "elapsed_ms": 11,
+            "turn_id": "item_WGmUXaTYJvLFXICveiNUW"
+          }
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20852.39999999851,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20852.5,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20852.5,
+          "type": "response.created",
+          "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO",
+          "status": "in_progress"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20852.70000000298,
+          "type": "response.output_item.added",
+          "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20852.70000000298,
+          "type": "conversation.item.created"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20852.70000000298,
+          "type": "response.content_part.added",
+          "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+          "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20852.70000000298,
+          "type": "response.audio_transcript.delta",
+          "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+          "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO",
+          "delta": "图片"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20852.79999999702,
+          "type": "conversation.item.input_audio_transcription.completed",
+          "itemId": "item_WGmUXaTYJvLFXICveiNUW",
+          "transcript": "看一下这个产品的保质期。"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20960.10000000149,
+          "type": "response.audio_transcript.delta",
+          "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+          "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO",
+          "delta": "里只有"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20960.20000000298,
+          "type": "response.audio_transcript.delta",
+          "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+          "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO",
+          "delta": "“面包”两个字"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20960.20000000298,
+          "type": "response.audio_transcript.delta",
+          "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+          "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO",
+          "delta": "，没"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20960.20000000298,
+          "type": "response.audio_transcript.delta",
+          "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+          "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO",
+          "delta": "看到保质期、"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20960.20000000298,
+          "type": "response.audio_transcript.delta",
+          "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+          "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO",
+          "delta": "生产日期或有效期"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20962.60000000149,
+          "type": "response.audio_transcript.delta",
+          "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+          "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO",
+          "delta": "。请补"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20969.89999999851,
+          "type": "response.audio_transcript.done",
+          "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+          "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO",
+          "transcript": "图片里只有“面包”两个字，没看到保质期、生产日期或有效期。请补"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20969.89999999851,
+          "type": "response.audio.done",
+          "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+          "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20969.89999999851,
+          "type": "response.content_part.done",
+          "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+          "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20969.89999999851,
+          "type": "response.output_item.done",
+          "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 20969.89999999851,
+          "type": "response.done",
+          "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO",
+          "status": "cancelled"
+        },
+        {
+          "type": "secondsight.voice.playing",
+          "at": 22705.20000000298,
+          "detail": null
+        }
+      ],
+      "audio": [],
+      "requests": [
+        {
+          "path": "/task/visual",
+          "at": 20856.5,
+          "method": "POST",
+          "text": "看一下这个产品的保质期。",
+          "kind": "label",
+          "status": 200,
+          "headersAt": 21888.20000000298,
+          "bodyAt": 21891.39999999851,
+          "answer": "这面没有读到清楚的日期和保质期标注，请把包装背面或日期位置对准镜头。"
+        },
+        {
+          "path": "/speech/tts",
+          "at": 21891,
+          "method": "POST",
+          "text": "这面没有读到清楚的日期和保质期标注，请把包装背面或日期位置对准镜头。",
+          "status": 200,
+          "headersAt": 22684
+        }
+      ],
+      "sockets": [
+        {
+          "url": "ws://127.0.0.1:18082/speech/asr",
+          "openedAt": 7663.60000000149,
+          "sentBytes": 73558,
+          "sentFrames": 55,
+          "finish": 1,
+          "firstPcmAt": 8258.5,
+          "lastPcmAt": 10510.20000000298,
+          "closedAt": 10757.70000000298,
+          "code": 1005
+        }
+      ]
+    },
+    {
+      "mode": "native-realtime-current-view",
+      "index": 1,
+      "start": {
+        "at": 25039.10000000149,
+        "rows": 2
+      },
+      "at": 30240.89999999851,
+      "user": "你：现在能看清了吗？",
+      "answer": "保质期：12个月。生产日期：\n2026年10月1日。",
+      "ordinaryAnswer": "图片中的杯子是红色的，下方文字也标注为“红色杯子”。",
+      "status": "可以继续说话",
+      "chatCount": 3,
+      "lastChat": "你现在能看清了吗？看见正在回答…保质期：12个月。生产日期：\n2026年10月1日。重听问这张图",
+      "draft": "",
+      "editor": false,
+      "realtimeActive": true,
+      "peerCount": 1,
+      "peerStates": [
+        "connected"
+      ],
+      "events": [
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 26158.29999999702,
+          "type": "input_audio_buffer.speech_started",
+          "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT"
+        },
+        {
+          "type": "secondsight.realtime.interrupted",
+          "at": 26159.60000000149,
+          "detail": {
+            "elapsed_ms": 1,
+            "turn_id": "item_EXKy9sjJ5gNpmaJYvh2LT"
+          }
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 26311.79999999702,
+          "type": "conversation.item.created"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 26311.79999999702,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 26314.39999999851,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 26507.29999999702,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 26543.39999999851,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 26543.39999999851,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 27287.89999999851,
+          "type": "input_audio_buffer.speech_stopped",
+          "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 27300.20000000298,
+          "type": "input_audio_buffer.committed",
+          "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 27300.29999999702,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT"
+        },
+        {
+          "type": "secondsight.realtime.speech_end",
+          "at": 27300.10000000149,
+          "detail": {
+            "elapsed_ms": 13,
+            "turn_id": "item_EXKy9sjJ5gNpmaJYvh2LT"
+          }
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 27301.39999999851,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 27539.20000000298,
+          "type": "response.created",
+          "responseId": "resp_Ke5ZA3RSc8CJnQ4sIYHO6",
+          "status": "in_progress"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 27539.29999999702,
+          "type": "response.output_item.added",
+          "responseId": "resp_Ke5ZA3RSc8CJnQ4sIYHO6"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 27539.29999999702,
+          "type": "conversation.item.created"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 27539.29999999702,
+          "type": "response.content_part.added",
+          "itemId": "item_EsC3lLoVP3LHXwapSMD7E",
+          "responseId": "resp_Ke5ZA3RSc8CJnQ4sIYHO6"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 27539.29999999702,
+          "type": "response.audio_transcript.delta",
+          "itemId": "item_EsC3lLoVP3LHXwapSMD7E",
+          "responseId": "resp_Ke5ZA3RSc8CJnQ4sIYHO6",
+          "delta": "现在"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 27539.29999999702,
+          "type": "conversation.item.input_audio_transcription.completed",
+          "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT",
+          "transcript": "现在能看清了吗？"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 27642.39999999851,
+          "type": "response.audio_transcript.done",
+          "itemId": "item_EsC3lLoVP3LHXwapSMD7E",
+          "responseId": "resp_Ke5ZA3RSc8CJnQ4sIYHO6",
+          "transcript": "现在"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 27642.39999999851,
+          "type": "response.audio.done",
+          "itemId": "item_EsC3lLoVP3LHXwapSMD7E",
+          "responseId": "resp_Ke5ZA3RSc8CJnQ4sIYHO6"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 27642.39999999851,
+          "type": "response.content_part.done",
+          "itemId": "item_EsC3lLoVP3LHXwapSMD7E",
+          "responseId": "resp_Ke5ZA3RSc8CJnQ4sIYHO6"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 27642.39999999851,
+          "type": "response.output_item.done",
+          "responseId": "resp_Ke5ZA3RSc8CJnQ4sIYHO6"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 27642.39999999851,
+          "type": "response.done",
+          "responseId": "resp_Ke5ZA3RSc8CJnQ4sIYHO6",
+          "status": "cancelled"
+        },
+        {
+          "type": "secondsight.voice.playing",
+          "at": 30235,
+          "detail": null
+        }
+      ],
+      "audio": [],
+      "requests": [
+        {
+          "path": "/task/visual",
+          "at": 27549.5,
+          "method": "POST",
+          "text": "看一下这个产品的保质期。",
+          "kind": "label",
+          "status": 200,
+          "headersAt": 29336.29999999702,
+          "bodyAt": 29339.60000000149,
+          "answer": "保质期：12个月。生产日期：\n2026年10月1日。"
+        },
+        {
+          "path": "/speech/tts",
+          "at": 29339,
+          "method": "POST",
+          "text": "保质期：12个月。生产日期：\n2026年10月1日。",
+          "status": 200,
+          "headersAt": 30193.39999999851
+        }
+      ],
+      "sockets": [
+        {
+          "url": "ws://127.0.0.1:18082/speech/asr",
+          "openedAt": 7663.60000000149,
+          "sentBytes": 73558,
+          "sentFrames": 55,
+          "finish": 1,
+          "firstPcmAt": 8258.5,
+          "lastPcmAt": 10510.20000000298,
+          "closedAt": 10757.70000000298,
+          "code": 1005
+        }
+      ]
+    },
+    {
+      "mode": "native-realtime-current-view",
+      "index": 2,
+      "start": {
+        "at": 32571.70000000298,
+        "rows": 3
+      },
+      "at": 37284.29999999702,
+      "user": "你：这个杯子是什么颜色？",
+      "answer": "红色杯子",
+      "ordinaryAnswer": "图片中的杯子是红色的，下方文字也标注为“红色杯子”。",
+      "status": "可以继续说话",
+      "chatCount": 4,
+      "lastChat": "你这个杯子是什么颜色？看见正在回答…红色杯子重听问这张图",
+      "draft": "",
+      "editor": false,
+      "realtimeActive": true,
+      "peerCount": 1,
+      "peerStates": [
+        "connected"
+      ],
+      "events": [
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 33448.20000000298,
+          "type": "input_audio_buffer.speech_started",
+          "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+        },
+        {
+          "type": "secondsight.realtime.interrupted",
+          "at": 33449.5,
+          "detail": {
+            "elapsed_ms": 1,
+            "turn_id": "item_PFsArlMnKvsr5KEhnn8Ii"
+          }
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 33559.89999999851,
+          "type": "conversation.item.created"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 33559.89999999851,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 33560.29999999702,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 33567.79999999702,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 34068,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 34077,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 34077.10000000149,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 34871.89999999851,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 34878.10000000149,
+          "type": "conversation.item.input_audio_transcription.delta",
+          "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 35080.79999999702,
+          "type": "input_audio_buffer.speech_stopped",
+          "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 35092.10000000149,
+          "type": "input_audio_buffer.committed",
+          "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+        },
+        {
+          "type": "secondsight.realtime.speech_end",
+          "at": 35092,
+          "detail": {
+            "elapsed_ms": 11,
+            "turn_id": "item_PFsArlMnKvsr5KEhnn8Ii"
+          }
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 35262.79999999702,
+          "type": "conversation.item.input_audio_transcription.completed",
+          "itemId": "item_PFsArlMnKvsr5KEhnn8Ii",
+          "transcript": "这个杯子是什么颜色？"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 35331.39999999851,
+          "type": "response.created",
+          "responseId": "resp_B7Pzx3UspXW3twVCvkiD3",
+          "status": "in_progress"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 35331.5,
+          "type": "response.output_item.added",
+          "responseId": "resp_B7Pzx3UspXW3twVCvkiD3"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 35331.5,
+          "type": "conversation.item.created"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 35331.5,
+          "type": "response.content_part.added",
+          "itemId": "item_G7zdBaCDlnY4ZxnKo3LDv",
+          "responseId": "resp_B7Pzx3UspXW3twVCvkiD3"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 35331.60000000149,
+          "type": "response.audio_transcript.delta",
+          "itemId": "item_G7zdBaCDlnY4ZxnKo3LDv",
+          "responseId": "resp_B7Pzx3UspXW3twVCvkiD3",
+          "delta": "这个"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 35419.89999999851,
+          "type": "response.audio_transcript.delta",
+          "itemId": "item_G7zdBaCDlnY4ZxnKo3LDv",
+          "responseId": "resp_B7Pzx3UspXW3twVCvkiD3",
+          "delta": "杯子是红色的。"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 35431.70000000298,
+          "type": "response.audio_transcript.done",
+          "itemId": "item_G7zdBaCDlnY4ZxnKo3LDv",
+          "responseId": "resp_B7Pzx3UspXW3twVCvkiD3",
+          "transcript": "这个杯子是红色的。"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 35431.79999999702,
+          "type": "response.audio.done",
+          "itemId": "item_G7zdBaCDlnY4ZxnKo3LDv",
+          "responseId": "resp_B7Pzx3UspXW3twVCvkiD3"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 35432,
+          "type": "response.content_part.done",
+          "itemId": "item_G7zdBaCDlnY4ZxnKo3LDv",
+          "responseId": "resp_B7Pzx3UspXW3twVCvkiD3"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 35444.29999999702,
+          "type": "response.output_item.done",
+          "responseId": "resp_B7Pzx3UspXW3twVCvkiD3"
+        },
+        {
+          "transport": "realtime",
+          "peer": 0,
+          "at": 35444.39999999851,
+          "type": "response.done",
+          "responseId": "resp_B7Pzx3UspXW3twVCvkiD3",
+          "status": "cancelled"
+        },
+        {
+          "type": "secondsight.voice.playing",
+          "at": 37280.39999999851,
+          "detail": null
+        }
+      ],
+      "audio": [],
+      "requests": [
+        {
+          "path": "/task/visual",
+          "at": 35264.20000000298,
+          "method": "POST",
+          "text": "这个杯子是什么颜色？",
+          "kind": "question",
+          "status": 200,
+          "headersAt": 36388.89999999851,
+          "bodyAt": 36391.89999999851,
+          "answer": "红色杯子"
+        },
+        {
+          "path": "/speech/tts",
+          "at": 36391.39999999851,
+          "method": "POST",
+          "text": "红色杯子",
+          "status": 200,
+          "headersAt": 37238.39999999851
+        }
+      ],
+      "sockets": [
+        {
+          "url": "ws://127.0.0.1:18082/speech/asr",
+          "openedAt": 7663.60000000149,
+          "sentBytes": 73558,
+          "sentFrames": 55,
+          "finish": 1,
+          "firstPcmAt": 8258.5,
+          "lastPcmAt": 10510.20000000298,
+          "closedAt": 10757.70000000298,
+          "code": 1005
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "name": "ordinary sends PCM while held",
+      "pass": true
+    },
+    {
+      "name": "ordinary submits exactly one finish",
+      "pass": true
+    },
+    {
+      "name": "ordinary stays in one conversation row",
+      "pass": true
+    },
+    {
+      "name": "ordinary current red cup answer",
+      "pass": true
+    },
+    {
+      "name": "realtime 0 keeps same connected peer",
+      "pass": true
+    },
+    {
+      "name": "realtime 0 uses one inline row",
+      "pass": true
+    },
+    {
+      "name": "realtime 0 answers its current frame",
+      "pass": true
+    },
+    {
+      "name": "realtime 1 keeps same connected peer",
+      "pass": true
+    },
+    {
+      "name": "realtime 1 uses one inline row",
+      "pass": true
+    },
+    {
+      "name": "realtime 1 answers its current frame",
+      "pass": true
+    },
+    {
+      "name": "realtime 2 keeps same connected peer",
+      "pass": true
+    },
+    {
+      "name": "realtime 2 uses one inline row",
+      "pass": true
+    },
+    {
+      "name": "realtime 2 answers its current frame",
+      "pass": true
+    },
+    {
+      "name": "stop prevents late playback",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "pageErrors": [],
+  "fixtures": [
+    {
+      "text": "看一下这个产品的保质期。",
+      "duration": 2.208
+    },
+    {
+      "text": "现在能看清了吗？",
+      "duration": 1.584
+    },
+    {
+      "text": "这个杯子是什么颜色？",
+      "duration": 1.728
+    }
+  ],
+  "stopped": {
+    "at": 40528.89999999851,
+    "user": "你：这个杯子是什么颜色？",
+    "answer": "红色杯子",
+    "ordinaryAnswer": "图片中的杯子是红色的，下方文字也标注为“红色杯子”。",
+    "status": "实时互动已结束，麦克风已关闭。",
+    "chatCount": 4,
+    "lastChat": "你这个杯子是什么颜色？看见正在回答…红色杯子重听问这张图",
+    "draft": "",
+    "editor": false,
+    "realtimeActive": false,
+    "peerCount": 1,
+    "peerStates": [
+      "closed"
+    ],
+    "events": [],
+    "audio": [],
+    "requests": [],
+    "sockets": [
+      {
+        "url": "ws://127.0.0.1:18082/speech/asr",
+        "openedAt": 7663.60000000149,
+        "sentBytes": 73558,
+        "sentFrames": 55,
+        "finish": 1,
+        "firstPcmAt": 8258.5,
+        "lastPcmAt": 10510.20000000298,
+        "closedAt": 10757.70000000298,
+        "code": 1005
+      }
+    ]
+  },
+  "probe": {
+    "at": 40534.70000000298,
+    "user": "你：这个杯子是什么颜色？",
+    "answer": "红色杯子",
+    "ordinaryAnswer": "图片中的杯子是红色的，下方文字也标注为“红色杯子”。",
+    "status": "实时互动已结束，麦克风已关闭。",
+    "chatCount": 4,
+    "lastChat": "你这个杯子是什么颜色？看见正在回答…红色杯子重听问这张图",
+    "draft": "",
+    "editor": false,
+    "realtimeActive": false,
+    "peerCount": 1,
+    "peerStates": [
+      "closed"
+    ],
+    "events": [
+      {
+        "transport": "asr",
+        "type": "ready",
+        "at": 8258.300000000745
+      },
+      {
+        "transport": "asr",
+        "type": "partial",
+        "text": "嗯",
+        "at": 8769.800000000745
+      },
+      {
+        "transport": "asr",
+        "type": "partial",
+        "text": "嗯。",
+        "at": 8777.800000000745
+      },
+      {
+        "transport": "asr",
+        "type": "partial",
+        "text": "这个",
+        "at": 9032
+      },
+      {
+        "transport": "asr",
+        "type": "partial",
+        "text": "这个。",
+        "at": 9036
+      },
+      {
+        "transport": "asr",
+        "type": "partial",
+        "text": "这个杯子",
+        "at": 9687.5
+      },
+      {
+        "transport": "asr",
+        "type": "partial",
+        "text": "这个杯子是",
+        "at": 9696
+      },
+      {
+        "transport": "asr",
+        "type": "partial",
+        "text": "这个杯子是。",
+        "at": 9699.5
+      },
+      {
+        "transport": "asr",
+        "type": "partial",
+        "text": "这个杯子是什么",
+        "at": 10373.39999999851
+      },
+      {
+        "transport": "asr",
+        "type": "partial",
+        "text": "这个杯子是什么颜色",
+        "at": 10377.199999999255
+      },
+      {
+        "transport": "asr",
+        "type": "partial",
+        "text": "这个杯子是什么颜色？",
+        "at": 10385.699999999255
+      },
+      {
+        "type": "secondsight.voice.released",
+        "at": 10506.20000000298,
+        "detail": null
+      },
+      {
+        "transport": "asr",
+        "type": "final",
+        "text": "这个杯子是什么颜色？",
+        "at": 10740.60000000149
+      },
+      {
+        "type": "secondsight.voice.asr_final",
+        "at": 10742.20000000298,
+        "detail": null
+      },
+      {
+        "type": "secondsight.voice.playing",
+        "at": 14110.70000000298,
+        "detail": null
+      },
+      {
+        "type": "secondsight.realtime.start",
+        "at": 15612.5,
+        "detail": {
+          "elapsed_ms": 4
+        }
+      },
+      {
+        "type": "secondsight.realtime.permission_ready",
+        "at": 15613.20000000298,
+        "detail": {
+          "elapsed_ms": 5
+        }
+      },
+      {
+        "type": "secondsight.realtime.sdp_ready",
+        "at": 15983.29999999702,
+        "detail": {
+          "elapsed_ms": 375
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 16214.89999999851,
+        "type": "session.created"
+      },
+      {
+        "type": "secondsight.realtime.session_created",
+        "at": 16216,
+        "detail": {
+          "elapsed_ms": 608
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 16354.89999999851,
+        "type": "session.updated"
+      },
+      {
+        "type": "secondsight.realtime.media_ready",
+        "at": 16455.70000000298,
+        "detail": {
+          "elapsed_ms": 847
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 18538.79999999702,
+        "type": "input_audio_buffer.speech_started",
+        "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+      },
+      {
+        "type": "secondsight.realtime.interrupted",
+        "at": 18540.70000000298,
+        "detail": {
+          "elapsed_ms": 2,
+          "turn_id": "item_WGmUXaTYJvLFXICveiNUW"
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 18789.70000000298,
+        "type": "conversation.item.created"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 18789.79999999702,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 18792.70000000298,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 18795.29999999702,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 19173.5,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 19180.29999999702,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 19183.5,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 19970.10000000149,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 19970.10000000149,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 19970.10000000149,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 19970.10000000149,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20596,
+        "type": "input_audio_buffer.speech_stopped",
+        "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20608,
+        "type": "input_audio_buffer.committed",
+        "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+      },
+      {
+        "type": "secondsight.realtime.speech_end",
+        "at": 20607.29999999702,
+        "detail": {
+          "elapsed_ms": 11,
+          "turn_id": "item_WGmUXaTYJvLFXICveiNUW"
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20852.39999999851,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20852.5,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_WGmUXaTYJvLFXICveiNUW"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20852.5,
+        "type": "response.created",
+        "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO",
+        "status": "in_progress"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20852.70000000298,
+        "type": "response.output_item.added",
+        "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20852.70000000298,
+        "type": "conversation.item.created"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20852.70000000298,
+        "type": "response.content_part.added",
+        "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+        "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20852.70000000298,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+        "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO",
+        "delta": "图片"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20852.79999999702,
+        "type": "conversation.item.input_audio_transcription.completed",
+        "itemId": "item_WGmUXaTYJvLFXICveiNUW",
+        "transcript": "看一下这个产品的保质期。"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20960.10000000149,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+        "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO",
+        "delta": "里只有"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20960.20000000298,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+        "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO",
+        "delta": "“面包”两个字"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20960.20000000298,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+        "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO",
+        "delta": "，没"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20960.20000000298,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+        "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO",
+        "delta": "看到保质期、"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20960.20000000298,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+        "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO",
+        "delta": "生产日期或有效期"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20962.60000000149,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+        "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO",
+        "delta": "。请补"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20969.89999999851,
+        "type": "response.audio_transcript.done",
+        "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+        "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO",
+        "transcript": "图片里只有“面包”两个字，没看到保质期、生产日期或有效期。请补"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20969.89999999851,
+        "type": "response.audio.done",
+        "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+        "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20969.89999999851,
+        "type": "response.content_part.done",
+        "itemId": "item_Ilo6OrRZ6lJ7TeMG1ZN7z",
+        "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20969.89999999851,
+        "type": "response.output_item.done",
+        "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 20969.89999999851,
+        "type": "response.done",
+        "responseId": "resp_Y4y8K2QXTLxLwqUsIKqUO",
+        "status": "cancelled"
+      },
+      {
+        "type": "secondsight.voice.playing",
+        "at": 22705.20000000298,
+        "detail": null
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 26158.29999999702,
+        "type": "input_audio_buffer.speech_started",
+        "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT"
+      },
+      {
+        "type": "secondsight.realtime.interrupted",
+        "at": 26159.60000000149,
+        "detail": {
+          "elapsed_ms": 1,
+          "turn_id": "item_EXKy9sjJ5gNpmaJYvh2LT"
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 26311.79999999702,
+        "type": "conversation.item.created"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 26311.79999999702,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 26314.39999999851,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 26507.29999999702,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 26543.39999999851,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 26543.39999999851,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 27287.89999999851,
+        "type": "input_audio_buffer.speech_stopped",
+        "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 27300.20000000298,
+        "type": "input_audio_buffer.committed",
+        "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 27300.29999999702,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT"
+      },
+      {
+        "type": "secondsight.realtime.speech_end",
+        "at": 27300.10000000149,
+        "detail": {
+          "elapsed_ms": 13,
+          "turn_id": "item_EXKy9sjJ5gNpmaJYvh2LT"
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 27301.39999999851,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 27539.20000000298,
+        "type": "response.created",
+        "responseId": "resp_Ke5ZA3RSc8CJnQ4sIYHO6",
+        "status": "in_progress"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 27539.29999999702,
+        "type": "response.output_item.added",
+        "responseId": "resp_Ke5ZA3RSc8CJnQ4sIYHO6"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 27539.29999999702,
+        "type": "conversation.item.created"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 27539.29999999702,
+        "type": "response.content_part.added",
+        "itemId": "item_EsC3lLoVP3LHXwapSMD7E",
+        "responseId": "resp_Ke5ZA3RSc8CJnQ4sIYHO6"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 27539.29999999702,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_EsC3lLoVP3LHXwapSMD7E",
+        "responseId": "resp_Ke5ZA3RSc8CJnQ4sIYHO6",
+        "delta": "现在"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 27539.29999999702,
+        "type": "conversation.item.input_audio_transcription.completed",
+        "itemId": "item_EXKy9sjJ5gNpmaJYvh2LT",
+        "transcript": "现在能看清了吗？"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 27642.39999999851,
+        "type": "response.audio_transcript.done",
+        "itemId": "item_EsC3lLoVP3LHXwapSMD7E",
+        "responseId": "resp_Ke5ZA3RSc8CJnQ4sIYHO6",
+        "transcript": "现在"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 27642.39999999851,
+        "type": "response.audio.done",
+        "itemId": "item_EsC3lLoVP3LHXwapSMD7E",
+        "responseId": "resp_Ke5ZA3RSc8CJnQ4sIYHO6"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 27642.39999999851,
+        "type": "response.content_part.done",
+        "itemId": "item_EsC3lLoVP3LHXwapSMD7E",
+        "responseId": "resp_Ke5ZA3RSc8CJnQ4sIYHO6"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 27642.39999999851,
+        "type": "response.output_item.done",
+        "responseId": "resp_Ke5ZA3RSc8CJnQ4sIYHO6"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 27642.39999999851,
+        "type": "response.done",
+        "responseId": "resp_Ke5ZA3RSc8CJnQ4sIYHO6",
+        "status": "cancelled"
+      },
+      {
+        "type": "secondsight.voice.playing",
+        "at": 30235,
+        "detail": null
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 33448.20000000298,
+        "type": "input_audio_buffer.speech_started",
+        "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+      },
+      {
+        "type": "secondsight.realtime.interrupted",
+        "at": 33449.5,
+        "detail": {
+          "elapsed_ms": 1,
+          "turn_id": "item_PFsArlMnKvsr5KEhnn8Ii"
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 33559.89999999851,
+        "type": "conversation.item.created"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 33559.89999999851,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 33560.29999999702,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 33567.79999999702,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 34068,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 34077,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 34077.10000000149,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 34871.89999999851,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 34878.10000000149,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 35080.79999999702,
+        "type": "input_audio_buffer.speech_stopped",
+        "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 35092.10000000149,
+        "type": "input_audio_buffer.committed",
+        "itemId": "item_PFsArlMnKvsr5KEhnn8Ii"
+      },
+      {
+        "type": "secondsight.realtime.speech_end",
+        "at": 35092,
+        "detail": {
+          "elapsed_ms": 11,
+          "turn_id": "item_PFsArlMnKvsr5KEhnn8Ii"
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 35262.79999999702,
+        "type": "conversation.item.input_audio_transcription.completed",
+        "itemId": "item_PFsArlMnKvsr5KEhnn8Ii",
+        "transcript": "这个杯子是什么颜色？"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 35331.39999999851,
+        "type": "response.created",
+        "responseId": "resp_B7Pzx3UspXW3twVCvkiD3",
+        "status": "in_progress"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 35331.5,
+        "type": "response.output_item.added",
+        "responseId": "resp_B7Pzx3UspXW3twVCvkiD3"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 35331.5,
+        "type": "conversation.item.created"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 35331.5,
+        "type": "response.content_part.added",
+        "itemId": "item_G7zdBaCDlnY4ZxnKo3LDv",
+        "responseId": "resp_B7Pzx3UspXW3twVCvkiD3"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 35331.60000000149,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_G7zdBaCDlnY4ZxnKo3LDv",
+        "responseId": "resp_B7Pzx3UspXW3twVCvkiD3",
+        "delta": "这个"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 35419.89999999851,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_G7zdBaCDlnY4ZxnKo3LDv",
+        "responseId": "resp_B7Pzx3UspXW3twVCvkiD3",
+        "delta": "杯子是红色的。"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 35431.70000000298,
+        "type": "response.audio_transcript.done",
+        "itemId": "item_G7zdBaCDlnY4ZxnKo3LDv",
+        "responseId": "resp_B7Pzx3UspXW3twVCvkiD3",
+        "transcript": "这个杯子是红色的。"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 35431.79999999702,
+        "type": "response.audio.done",
+        "itemId": "item_G7zdBaCDlnY4ZxnKo3LDv",
+        "responseId": "resp_B7Pzx3UspXW3twVCvkiD3"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 35432,
+        "type": "response.content_part.done",
+        "itemId": "item_G7zdBaCDlnY4ZxnKo3LDv",
+        "responseId": "resp_B7Pzx3UspXW3twVCvkiD3"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 35444.29999999702,
+        "type": "response.output_item.done",
+        "responseId": "resp_B7Pzx3UspXW3twVCvkiD3"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 35444.39999999851,
+        "type": "response.done",
+        "responseId": "resp_B7Pzx3UspXW3twVCvkiD3",
+        "status": "cancelled"
+      },
+      {
+        "type": "secondsight.voice.playing",
+        "at": 37280.39999999851,
+        "detail": null
+      }
+    ],
+    "audio": [],
+    "requests": [
+      {
+        "path": "/task/health",
+        "at": 67.30000000074506,
+        "method": "GET",
+        "status": 200,
+        "headersAt": 71.80000000074506
+      },
+      {
+        "path": "/tts",
+        "at": 832.1000000014901,
+        "method": "POST",
+        "text": "看一下这个产品的保质期。",
+        "status": 200,
+        "headersAt": 3062.60000000149
+      },
+      {
+        "path": "/tts",
+        "at": 3077.300000000745,
+        "method": "POST",
+        "text": "现在能看清了吗？",
+        "status": 200,
+        "headersAt": 5116.60000000149
+      },
+      {
+        "path": "/tts",
+        "at": 5119.60000000149,
+        "method": "POST",
+        "text": "这个杯子是什么颜色？",
+        "status": 200,
+        "headersAt": 7242.10000000149
+      },
+      {
+        "path": "/task/turn",
+        "at": 10752.10000000149,
+        "method": "POST",
+        "text": "这个杯子是什么颜色？",
+        "images": 1,
+        "focus": "voice-frame",
+        "status": 200,
+        "headersAt": 13157.29999999702,
+        "bodyAt": 13165.10000000149,
+        "answer": "图片中的杯子是红色的，下方文字也标注为“红色杯子”。"
+      },
+      {
+        "path": "/speech/tts",
+        "at": 13163.70000000298,
+        "method": "POST",
+        "text": "图片中的杯子是红色的，下方文字也标注为“红色杯子”。",
+        "status": 200,
+        "headersAt": 14083.20000000298
+      },
+      {
+        "path": "/realtime/health",
+        "at": 15620.89999999851,
+        "method": "GET",
+        "status": 200,
+        "headersAt": 15627.60000000149
+      },
+      {
+        "path": "/realtime/session",
+        "at": 15868.89999999851,
+        "method": "POST",
+        "status": 200,
+        "headersAt": 15968.5
+      },
+      {
+        "path": "/task/visual",
+        "at": 20856.5,
+        "method": "POST",
+        "text": "看一下这个产品的保质期。",
+        "kind": "label",
+        "status": 200,
+        "headersAt": 21888.20000000298,
+        "bodyAt": 21891.39999999851,
+        "answer": "这面没有读到清楚的日期和保质期标注，请把包装背面或日期位置对准镜头。"
+      },
+      {
+        "path": "/speech/tts",
+        "at": 21891,
+        "method": "POST",
+        "text": "这面没有读到清楚的日期和保质期标注，请把包装背面或日期位置对准镜头。",
+        "status": 200,
+        "headersAt": 22684
+      },
+      {
+        "path": "/task/visual",
+        "at": 27549.5,
+        "method": "POST",
+        "text": "看一下这个产品的保质期。",
+        "kind": "label",
+        "status": 200,
+        "headersAt": 29336.29999999702,
+        "bodyAt": 29339.60000000149,
+        "answer": "保质期：12个月。生产日期：\n2026年10月1日。"
+      },
+      {
+        "path": "/speech/tts",
+        "at": 29339,
+        "method": "POST",
+        "text": "保质期：12个月。生产日期：\n2026年10月1日。",
+        "status": 200,
+        "headersAt": 30193.39999999851
+      },
+      {
+        "path": "/task/visual",
+        "at": 35264.20000000298,
+        "method": "POST",
+        "text": "这个杯子是什么颜色？",
+        "kind": "question",
+        "status": 200,
+        "headersAt": 36388.89999999851,
+        "bodyAt": 36391.89999999851,
+        "answer": "红色杯子"
+      },
+      {
+        "path": "/speech/tts",
+        "at": 36391.39999999851,
+        "method": "POST",
+        "text": "红色杯子",
+        "status": 200,
+        "headersAt": 37238.39999999851
+      }
+    ],
+    "sockets": [
+      {
+        "url": "ws://127.0.0.1:18082/speech/asr",
+        "openedAt": 7663.60000000149,
+        "sentBytes": 73558,
+        "sentFrames": 55,
+        "finish": 1,
+        "firstPcmAt": 8258.5,
+        "lastPcmAt": 10510.20000000298,
+        "closedAt": 10757.70000000298,
+        "code": 1005
+      }
+    ]
+  },
+  "finished": "2026-11-05T16:29:37.764Z",
+  "pass": true,
+  "assessment": {
+    "scope": "Ordinary streamed ASR/TTS plus three realtime current-view checks; synthetic inputs, actual cloud",
+    "stopClaim": "No NEW playback starts observed within 1.6 seconds. This main run alone does not prove interruption of already-playing audio; see native800 evidence.",
+    "exactDateConfirmed": true,
+    "finalConversationRows": 4,
+    "expectedConversationRows": 4,
+    "reviewer": "Read-only independent fixture/evidence review found no contradictory observed data. Future fixture assertions strengthened for exact date, delayed duplicate rows, and TTS response correlation after this recorded run."
+  }
+}

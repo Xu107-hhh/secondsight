@@ -1,0 +1,41 @@
+{
+  "verification": {
+    "origin": "http://127.0.0.1:18082/",
+    "source_state": "shared-foundation merge worktree, before merge commit",
+    "evidence": "captured from the successful Playwright CLI returned report; no rerun",
+    "scope": "mocked service replies and synthetic Chromium media / viewport emulation",
+    "physical_device_validation": "pending",
+    "cloud_model_calls": false,
+    "deployment_performed": false
+  },
+  "result": {
+    "test": "tests/browser-v33-journey-saved.js",
+    "tested_at": "2026-11-06T01:42:27+08:00",
+    "checks": [
+      {
+        "width": 390,
+        "large": false,
+        "noForm": true,
+        "retry": true,
+        "saveRefreshExportRecheckDelete": true
+      },
+      {
+        "width": 1280,
+        "large": false,
+        "noForm": true,
+        "retry": true,
+        "saveRefreshExportRecheckDelete": true
+      },
+      {
+        "width": 320,
+        "large": true,
+        "noForm": true,
+        "retry": true,
+        "saveRefreshExportRecheckDelete": true
+      }
+    ],
+    "requestCount": 13,
+    "errors": [],
+    "limitation": "Fixture transport, simulated viewports; no actual VoiceOver/TalkBack validation."
+  }
+}

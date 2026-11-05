@@ -1432,7 +1432,7 @@ class TaskService:
         if not request.images and domain == "aid" and visual_request:
             answer = "未提供照片，以下仅为通用指导，不能确认产品实物。" + answer
             state["missing"] = list(dict.fromkeys(["清晰的产品或铭牌照片"] + state["missing"]))[:12]
-        if image_reference_ids or any(f["origin"] == "image" for f in facts):
+        if domain != "general" and (image_reference_ids or any(f["origin"] == "image" for f in facts)):
             answer = "照片信息为模型观察，仍需核实。" + answer
         if reference_warnings:
             answer = "引用未通过核验，本次不提供据此作出的结论。请补充准确型号或行程，并联系官方确认。"

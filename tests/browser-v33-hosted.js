@@ -21,6 +21,10 @@ async (page) => {
   const release=await app.evaluate(async()=>(await fetch('/release.json')).json());
   if(release.source_commit!==expectedSource)throw new Error('Unexpected hosted source');
   const records=[], byId=id=>app.locator('#'+id);
+  const openSaved=async()=>{
+    if(await byId('more').isVisible()){await byId('more').click();await byId('open-saved').click();}
+    else await byId('desktop-open-saved').click();
+  };
   const request = async (label, click) => {
     const pending=page.waitForResponse(r=>new URL(r.url()).pathname==='/task/turn' && r.request().method()==='POST');
     const started=Date.now(); await click(); const response=await pending, data=await response.json();
@@ -44,10 +48,10 @@ async (page) => {
   const changed=await request('airchina-guide-dog-knowledge',()=>byId('travel-topic-guide_dog').click());
   if(changed.meta.llm_calls!==0||!changed.answer.includes('48小时')||changed.state.journey.legs.length)throw new Error('General guidance became itinerary/model request');
   if(changed.evidence.some(e=>e.source_id.startsWith('air-ceair')))throw new Error('Stale carrier evidence');
-  await byId('save-result').click();
-  await ready();await byId('open-saved').click();await byId('saved-list').getByText('查看结果',{exact:true}).last().click();
+  await byId('result-options').locator('summary').click();await byId('save-result').click();
+  await ready();await openSaved();await byId('saved-list').getByText('查看结果',{exact:true}).last().click();
   if(!(await byId('saved-detail-body').innerText()).includes('48小时'))throw new Error('Saved result missing after reload');
-  await page.screenshot({path:'output/playwright/v33-hosted-saved-mobile.png'});
+  await page.screenshot({path:'output/playwright/rc6-hosted-saved-mobile.png'});
   await byId('close-saved').click();await byId('scene-travel').click();
   await byId('travel-mode-metro').click();
   const metro=await request('metro-preparation',()=>byId('travel-topic-visual_assistance').click());

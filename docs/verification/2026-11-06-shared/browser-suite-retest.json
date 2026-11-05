@@ -1,0 +1,96 @@
+[
+  {
+    "name": "browser-device-preview",
+    "passed": true,
+    "result": {
+      "phoneFrame": "390x844",
+      "desktopFrame": "1280x800",
+      "switchingPreservesApp": true,
+      "touchEmulation": true,
+      "errors": [],
+      "limitation": "Chromium viewport and touch emulation, not physical Android/iPhone or VoiceOver/TalkBack validation."
+    }
+  },
+  {
+    "name": "browser-travel-sources",
+    "passed": true,
+    "result": {
+      "checks": [
+        {
+          "width": 1280,
+          "textScale": 1,
+          "columns": 2,
+          "railCards": 5,
+          "airCards": 6,
+          "answerCards": 3,
+          "savedCards": 3,
+          "keyboard": true
+        },
+        {
+          "width": 390,
+          "textScale": 1,
+          "columns": 1,
+          "railCards": 5,
+          "airCards": 6,
+          "answerCards": 3,
+          "savedCards": 3,
+          "keyboard": true
+        },
+        {
+          "width": 320,
+          "textScale": 2,
+          "columns": 1,
+          "railCards": 5,
+          "airCards": 6,
+          "answerCards": 3,
+          "savedCards": 3,
+          "keyboard": true
+        }
+      ],
+      "catalogs": 4,
+      "turns": 3,
+      "errors": [],
+      "limitation": "Simulated desktop/mobile viewports and keyboard; no actual VoiceOver/TalkBack validation."
+    }
+  },
+  {
+    "name": "browser-travel-preparation",
+    "passed": true,
+    "result": {
+      "checks": [
+        {
+          "width": 1280,
+          "height": 900,
+          "large": false,
+          "guide": true,
+          "keyboard": true,
+          "knowledge": true,
+          "noHorizontalOverflow": true
+        },
+        {
+          "width": 390,
+          "height": 844,
+          "large": false,
+          "guide": true,
+          "keyboard": true,
+          "knowledge": true,
+          "noHorizontalOverflow": true
+        },
+        {
+          "width": 320,
+          "height": 640,
+          "large": true,
+          "guide": true,
+          "keyboard": true,
+          "knowledge": true,
+          "noHorizontalOverflow": true
+        }
+      ],
+      "retry": true,
+      "savedTopicRecheck": true,
+      "errors": [],
+      "requestCount": 29,
+      "limitation": "Real local knowledge endpoints; simulated viewports/keyboard and one HTTP failure. No real screen-reader/user validation or cloud speech test."
+    }
+  }
+]

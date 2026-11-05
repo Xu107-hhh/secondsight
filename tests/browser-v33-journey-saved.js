@@ -3,6 +3,11 @@
 async (page) => {
   const entry = page.url(), calls = [], errors = [], checks = [];
   const byId = id => page.locator('#' + id);
+  const openSaved = async () => {
+    if (await byId('more').isVisible()) { await byId('more').click(); await byId('open-saved').click(); }
+    else await byId('desktop-open-saved').click();
+  };
+  const revealSave = async () => { if (!await byId('save-result').isVisible()) await byId('result-options').locator('summary').click(); };
   const check = (value, message) => { if (!value) throw new Error(message); };
   let nextTask = 0, failOnce = false, hold = false, lateResolve;
   page.on('pageerror', error => errors.push(error.message));
@@ -42,10 +47,10 @@ async (page) => {
     else { await byId('retry').waitFor(); await byId('retry').click(); }
     await page.waitForFunction(() => document.getElementById('answer-panel').getAttribute('aria-busy') === 'false' && document.getElementById('error-panel').hidden);
     check(calls.at(-1).travel_info.service === 'guide_dog', 'retry lost topic');
-    await byId('save-result').click();
+    await revealSave(); await byId('save-result').click();
     const stored = await page.evaluate(() => localStorage.getItem('secondsight_saved_results_v1'));
     check(!/MUST-NOT-BE-SAVED|private chat|signature|data:image|data:audio|history/.test(stored), 'saved result leaked private state');
-    await page.reload(); await byId('open-saved').click(); await byId('saved-list').getByText('查看结果', { exact: true }).click();
+    await page.reload(); if (large) await page.evaluate(() => { document.documentElement.style.setProperty('--font-scale', '2'); document.body.classList.add('large-text'); }); await openSaved(); await byId('saved-list').getByText('查看结果', { exact: true }).click();
     const sources = byId('saved-detail-body').locator('.saved-sources');
     await sources.locator(':scope > summary').click();
     check(/来源核验日期\s*2026-11-05/.test(await sources.innerText()), 'saved source verification date missing after expanding sources');
@@ -54,7 +59,7 @@ async (page) => {
     await byId('saved-recheck').click(); await renewed;
     check(calls.at(-1).state === null && calls.at(-1).action === 'travel_info', 'saved recheck reused old state or itinerary');
     check(calls.at(-1).travel_info.operator === 'CA' && calls.at(-1).travel_info.service === 'guide_dog', 'saved recheck lost carrier or topic');
-    await byId('open-saved').click(); await byId('saved-list').getByText('删除这份', { exact: true }).click();
+    await openSaved(); await byId('saved-list').getByText('删除这份', { exact: true }).click();
     check(await page.evaluate(() => JSON.parse(localStorage.getItem('secondsight_saved_results_v1')).length === 0), 'delete not persisted');
     await byId('close-saved').click(); checks.push({ width, large, noForm: true, retry: true, saveRefreshExportRecheckDelete: true });
   }

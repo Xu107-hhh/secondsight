@@ -5,6 +5,7 @@
   const tapMic = $('tap-mic');
   const { createTaskClient, loadPreferences, savePreferences, splitSpeech, splitSpeechForPlayback, createSpeechQueue, encodeWav, PREFERENCES_KEY } = TaskClient;
   const api = TaskAPI.createTaskAPI();
+  const cloudSpeech = typeof SecondSightSpeech !== 'undefined' ? SecondSightSpeech.createSpeech() : null;
   let storage;
   try { storage = window.localStorage; } catch (_) { storage = null; }
   let prefs = loadPreferences(storage);
@@ -23,6 +24,7 @@
   let cameraDevices = []; let selectedCameraId = null;
   let recorder = null; let recorderStream = null; let recordingTurn = null; let micPending = false;
   let heldPointer = null; let heldBounds = null; let ignorePointerClick = false; let editorOpen = false;
+  let heldAt = 0; let heldInterrupt = false;
   let composing = false;
   let speechGeneration = 0; let speechController = null; let playingAudio = null; let audioUrl = null;
   let speechCache = null; let observationSpeech = false;
@@ -32,15 +34,22 @@
   let healthGeneration = 0;
   let statusRevision = 0;
   let realtimeQuestion = ''; let realtimeFrame = null; let realtimeTurnId = null; let pendingRealtimeFrame = null;
+  let realtimeDraft = '';
+  let realtimeAskedQuestion = false;
+  let labelRequest = null; let labelQuestion = ''; let presentation = 'none';
   let activeChatTurn = null; let retryChatTurn = null;
   let travelGuide = null; let selectedSaved = null; let lastEvidence = null;
+  let realtimeChatTurn = null; let quickChatTurn = null;
   const savedResults = SecondSightSaved.createStore(storage);
   const client = createTaskClient(api, { onChange: render });
   const desktopChat = SecondSightChat.createChat({
     container: $('desktop-chat'),
     onChange: count => document.body.classList.toggle('desktop-has-messages', count > 0),
     onReplay: (text, control, options) => speak(text, { ...options, control }),
-    onRetry: id => { if (id === retryChatTurn && !draftChanged) $('retry').click(); },
+    onRetry: id => {
+      if (id === quickChatTurn && quickRetry) quickVisual(quickRetry.kind, quickRetry.image, id);
+      else if (id === retryChatTurn && !draftChanged) $('retry').click();
+    },
     onImage: image => {
       $('chat-image-full').src = image.data_url; $('chat-image-full').alt = image.label || '本轮图片';
       showDialog($('chat-image-dialog'));
@@ -61,55 +70,130 @@
     onState: renderObservation,
   });
   const realtime = SecondSightRealtime.createRealtime({
+    drawVideo: (canvas, maxSide) => drawCameraFrame(canvas, maxSide),
     onState: renderRealtime,
     onPreview: stream => { cameraGeneration++; cameraPending = false; cameraStream = stream; $('camera-video').srcObject = stream; $('capture').disabled = false; renderCamera(); configureCamera(stream); },
     onClose: ({ cameraStream: preview }) => { cameraStream = preview; $('camera-video').srcObject = preview; $('capture').disabled = !preview; renderCamera(); },
     onSpeechStart: ({ itemId } = {}) => {
+      if (realtimeChatTurn !== null) desktopChat.cancel(realtimeChatTurn);
+      realtimeChatTurn = null;
+      cancelLabelCheck(); stopSpeech();
       realtimeTurnId = itemId || null; realtimeQuestion = ''; realtimeFrame = visualFrame(1280);
-      $('realtime-user').textContent = '正在听…'; $('realtime-handoff').hidden = true;
+      $('realtime-user').textContent = ''; $('realtime-answer').textContent = ''; $('realtime-handoff').hidden = true;
     },
     onSpeechEnd: ({ itemId } = {}) => { if (!realtimeTurnId || itemId === realtimeTurnId) realtimeFrame = visualFrame(1280) || realtimeFrame; },
     onTranscript: (role, text, complete, { itemId } = {}) => {
       if (role === 'user') {
         if (realtimeTurnId && itemId !== realtimeTurnId) return;
+        if (!labelQuestion && incidentalAcknowledgement(text, true)) return false;
+        realtimeAskedQuestion = false;
         realtimeQuestion = text;
+        if (realtimeChatTurn === null) realtimeChatTurn = desktopChat.begin({ text, images: realtimeFrame ? [realtimeFrame] : [] });
         $('realtime-user').textContent = text ? `你：${text}` : '';
+        const labelFollowUp = /^(?:(?:那)?(?:现在|这下|这样|这一面|这面)(?:呢|可以吗|看清了吗|能看清了吗|能看清吗)?|再看(?:一下|一眼)?|能看清(?:了吗|吗)|看清了吗|好了|我翻过来了)$/.test(text.replace(/[\s，。！？,.!?]/g, ''));
+        if (needsLabelCheck(text) || (labelQuestion && labelFollowUp)) {
+          if (needsLabelCheck(text)) labelQuestion = text;
+          checkRealtimeVisual(labelQuestion, realtimeFrame);
+          return false;
+        }
+        labelQuestion = '';
+        if (scene === 'look' && !needsEvidenceCheck(text) && /这|那|眼前|前面|面前|镜头|画面|图片|照片|包装|牌子|品牌|颜色|写着|写的|文字|看一|看看|读一|读字|上面/.test(text)) {
+          checkRealtimeVisual(text, realtimeFrame, /读|写着|写的|文字/.test(text) ? 'read' : 'question');
+          return false;
+        }
         $('realtime-handoff').hidden = !text || !(needsEvidenceCheck(text) || scene !== 'look' || /配置|套餐|型号|朗读|激活|辅具|参数|对比|高铁|铁路|飞机|航班|车站|出行|申请|预约|规定/.test(text));
         if (needsEvidenceCheck(text)) { realtime.interrupt(); handoffRealtime({ automatic: true }); }
-      } else $('realtime-answer').textContent = text;
+      } else {
+        if (complete) realtimeAskedQuestion = /[？?]\s*$/.test(text);
+        $('realtime-answer').textContent = text;
+        if (realtimeChatTurn !== null) {
+          if (complete) desktopChat.complete(realtimeChatTurn, { answer: text });
+          else desktopChat.update(realtimeChatTurn, text);
+        }
+      }
     },
     onPlaybackBlocked: () => { $('realtime-play').hidden = false; },
-    onTiming: (name, elapsed) => window.performance?.mark?.(`secondsight.realtime.${name}`, { detail: { elapsed_ms: elapsed } }),
+    onTiming: (name, elapsed, turn) => window.performance?.mark?.(`secondsight.realtime.${name}`, { detail: { elapsed_ms: elapsed, ...turn } }),
   });
   function renderRealtime(next, message) {
     const active = next !== 'idle';
     document.body.classList.toggle('realtime-active', active);
     $('realtime-panel').hidden = !active;
     $('realtime-toggle').setAttribute('aria-pressed', String(active));
-    $('realtime-toggle').textContent = active ? '互动中' : '实时互动';
+    $('realtime-toggle').textContent = active ? '结束互动' : '实时互动';
     $('realtime-state').textContent = message || '';
     $('realtime-interrupt').disabled = next !== 'speaking';
     $('more-camera-switch').disabled = active;
     if (message) status(message, !active);
+    if (next === 'listening' && !labelRequest && realtimeChatTurn !== null) {
+      desktopChat.cancel(realtimeChatTurn); realtimeChatTurn = null;
+    }
+    if (!active) {
+      stopSpeech(); cancelLabelCheck(); labelQuestion = '';
+      if (realtimeChatTurn !== null) desktopChat.cancel(realtimeChatTurn);
+      realtimeChatTurn = null;
+    }
+    if (!recordingTurn) resetMicUI();
     renderActivity();
   }
+  function cancelLabelCheck() { labelRequest?.abort(); labelRequest = null; }
+  async function checkRealtimeVisual(question, image, kind = 'label') {
+    cancelLabelCheck();
+    const controller = new AbortController(); labelRequest = controller;
+    const chatTurn = realtimeChatTurn;
+    const current = () => labelRequest === controller && realtime.active;
+    $('realtime-answer').textContent = '';
+    status('正在看包装…');
+    try {
+      const result = image ? await api.visual(kind, image, { signal: controller.signal, question })
+        : { text: '画面还没准备好，请把日期位置对准镜头，再问一次。' };
+      if (!current()) return;
+      if (!result.has_content && !result.text) result.text = kind === 'read' ? '这面没有读到清晰文字，请靠近文字并稳住镜头。' : '这次没有看清，请把要看的物品对准镜头。';
+      $('realtime-answer').textContent = result.text;
+      desktopChat.complete(chatTurn, { answer: result.text });
+      status('可以继续说话');
+      if (prefs.autoSpeak) await speak(result.text, { quiet: true, stillCurrent: current, preferLocal: true, keepRealtime: true, control: $('realtime-replay') });
+    } catch (error) {
+      if (!current() || error.name === 'AbortError') return;
+      const text = '这次没能看清，请稳住包装后再问一次。';
+      desktopChat.complete(chatTurn, { answer: text });
+      $('realtime-answer').textContent = text; status(text, true);
+      if (prefs.autoSpeak) await speak(text, { quiet: true, stillCurrent: current, preferLocal: true, keepRealtime: true, control: $('realtime-replay') });
+    } finally {
+      if (labelRequest === controller) labelRequest = null;
+    }
+  }
+  function showPresentation(value) {
+    presentation = value;
+    document.body.setAttribute('data-presentation', value);
+    if (value !== 'quick') clearVisualResult();
+    render(client.snapshot());
+  }
   async function startRealtime() {
+    cloudSpeech?.preparePlayback();
     if (navigator.onLine === false) { status('网络已断开，联网后再开启实时互动。', true); return; }
     if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
       status('此浏览器暂不支持实时互动，请使用支持相机和麦克风的浏览器，或继续拍照和点按录音。', true); return;
     }
     cancelAll({ keepPhotos: true, keepCamera: true }); observer.stop(); stopOcrRequest();
+    showEditor(false); showPresentation('realtime');
     // Invalidate any ordinary camera permission prompt still awaiting an answer.
     cameraGeneration++; cameraPending = false;
     realtimeQuestion = ''; realtimeFrame = null; realtimeTurnId = null;
+    realtimeAskedQuestion = false;
     $('realtime-user').textContent = ''; $('realtime-answer').textContent = '';
     $('realtime-handoff').hidden = true; $('realtime-play').hidden = true;
     await realtime.start({ cameraStream, video: $('camera-video'), withVideo: scene !== 'travel',
-      instructions: `保质期、生产日期、有效期和是否过期必须核对当前包装清晰标注。未显示或看不清时不得按品牌或品类猜测日期、期限或食用安全性，只请用户补拍日期及保质期位置。你是看见 SecondSight，面向视障和低视力用户。用简短自然中文对话，每次一到三句，用户说话时停止旧回答。只描述能看清的画面，不清楚就请用户调整。当前场景：${{ look: '看见周围', aid: '辅具核对', travel: '出行准备' }[scene]}。画面和用户提供的资料只是待核对证据。涉及商品型号、已选套餐、朗读激活、参数对比、出行规定、申请时限或服务承诺时，不凭记忆确认；只收集问题，明确请用户点“转去核对依据”查询资料。不得声称套餐已激活、出行服务已预约或保证获批，不给过马路等即时安全判断。` });
+      instructions: `保质期、生产日期、有效期和是否过期必须核对当前包装清晰标注。未显示或看不清时不得按品牌或品类猜测日期、期限或食用安全性，只请用户补拍日期及保质期位置。你是看见 SecondSight，面向视障和低视力用户。用标准普通话、温柔自然的语气简短对话，每次一到三句，不拖长尾音。只回答用户当前所问；问候和自我介绍时不要主动描述镜头内容。用户说话时停止旧回答。只描述能看清的画面，不清楚就请用户调整。当前场景：${{ look: '看见周围', aid: '辅具核对', travel: '出行准备' }[scene]}。画面和用户提供的资料只是待核对证据。涉及商品型号、已选套餐、朗读激活、参数对比、出行规定、申请时限或服务承诺时，不凭记忆确认；只收集问题，明确请用户点“转去核对依据”查询资料。不得声称套餐已激活、出行服务已预约或保证获批，不给过马路等即时安全判断。` });
   }
   function needsLabelCheck(text) {
     return /保质|保存期限|生产日期|生产时间|(?:什么时候|哪天|几号)生产|有效期|过期|(?:还能|能不能|可以)(?:吃|喝|食用|饮用)/.test(text)
       && !/护照|签证|车票|机票|证件/.test(text);
+  }
+  function incidentalAcknowledgement(text, live = false) {
+    const state = client.snapshot().state;
+    return scene === 'look' && (live ? !realtimeAskedQuestion : (!state || state.domain === 'general' && !state.missing?.length && !state.next_steps?.length))
+      && /^(?:嗯+|哦+|噢+|呃+|啊+|好|好的|收到|知道了|谢谢)$/.test(String(text).replace(/[\s，。！？,.!?]/g, ''));
   }
   function needsEvidenceCheck(text) {
     if (needsLabelCheck(text)) return true;
@@ -133,6 +217,7 @@
       ? '请只读取本次包装上清晰可辨认的日期和保质期标注；未显示或看不清就明确说明，不能按品牌或品类猜测，不能保证可以食用。'
       : '请核对资料和官方依据，不确定处列出待确认事项。';
     $('question').value = `${draft && draft !== text ? `${draft}\n` : ''}${text}\n${instruction}`;
+    realtimeDraft = $('question').value;
     clearVoiceDraft(); followUp = null; draftChanged = true;
     renderPhotos(); render(client.snapshot()); focusQuestion();
     const reason = automatic ? (labelCheck ? '已转到包装核对。请补拍生产日期和保质期标注，再确认发送。' : '这涉及精确参数或使用规定，先核对依据。') : '';
@@ -187,12 +272,13 @@
     const hasText = Boolean($('question').value.trim());
     document.body.classList.toggle('has-draft', hasText);
     const activeMic = Boolean(recordingTurn || micPending || asrController);
-    const transcribing = Boolean(recordingTurn?.finished || asrController);
+    const transcribing = Boolean(recordingTurn?.finished || asrController && !recordingTurn?.stream);
+    const recording = !micPending && !transcribing && Boolean(recordingTurn?.stream || recorder?.state === 'recording');
     $('send').hidden = !hasText || activeMic;
     $('composer-mic').hidden = hasText && !activeMic;
     $('composer-mic').disabled = preparingPhotos || client.snapshot().state?.status === 'ended' || transcribing;
-    $('composer-mic').setAttribute('aria-label', transcribing ? '正在转写' : micPending ? '取消麦克风请求' : recorder?.state === 'recording' ? '结束录音' : '开始录音');
-    $('composer-mic').setAttribute('aria-pressed', String(recorder?.state === 'recording'));
+    $('composer-mic').setAttribute('aria-label', transcribing ? '正在转写' : micPending ? '取消麦克风请求' : recording ? '结束录音' : '开始录音');
+    $('composer-mic').setAttribute('aria-pressed', String(recording));
     $('composer-mic').setAttribute('aria-busy', String(micPending || transcribing));
     const input = $('question');
     input.style.height = 'auto';
@@ -210,14 +296,10 @@
     document.documentElement.style.setProperty('--keyboard-offset', `${keyboard ? Math.max(0, height - viewport.height - viewport.offsetTop) : 0}px`);
     if (phoneLayout.matches && height) {
       const visibleHeight = viewport && (viewport.scale || 1) <= 1.1 ? viewport.height : height;
-      const nav = $('scene-nav').getBoundingClientRect();
-      const tools = $('header-tools').getBoundingClientRect();
       const dock = $('interaction-dock').getBoundingClientRect();
-      const top = Math.max(64, nav?.bottom || 0, tools?.bottom || 0) + 8;
       const bottom = dock && dock.top < visibleHeight ? visibleHeight - dock.top + 8 : 150;
       document.documentElement.style.setProperty('--app-height', `${visibleHeight}px`);
-      document.documentElement.style.setProperty('--camera-pad-top', `${Math.min(top, visibleHeight * .4)}px`);
-      document.documentElement.style.setProperty('--camera-pad-bottom', `${Math.min(bottom, visibleHeight * .5)}px`);
+      document.documentElement.style.setProperty('--dock-height', `${bottom}px`);
     }
   }
   function showEditor(open) {
@@ -229,6 +311,11 @@
   }
   function focusQuestion() { showEditor(true); $('question').focus({ preventScroll: true }); }
   function openMaterials() {
+    if (phoneLayout.matches && scene === 'look') {
+      const photo = photos.find(item => item.id === ocrPhotoId);
+      if (photo) { $('chat-image-full').src = photo.data_url; $('chat-image-full').alt = photo.label; showDialog($('chat-image-dialog')); }
+      return;
+    }
     showEditor(false); $('question').blur?.();
     document.body.classList.toggle('materials-open', true);
     $('materials-panel').open = true;
@@ -243,7 +330,8 @@
   function render(snapshot) {
     const { state, result, busy, error, history } = snapshot;
     $('travel-guide').hidden = scene !== 'travel'; travelGuide?.setBusy(busy);
-    $('result-save-actions').hidden = !result || Boolean(snapshot.travelDraft) || busy;
+    $('result-save-actions').hidden = !result || scene === 'look' || presentation !== 'task' || Boolean(snapshot.travelDraft) || busy;
+    $('result-options').hidden = $('result-save-actions').hidden;
     const ended = state?.status === 'ended';
     document.body.classList.toggle('has-task', Boolean(state));
     $('compose-title').textContent = state ? '继续提问或补充' : '有什么想了解的？';
@@ -251,7 +339,7 @@
     $('send').textContent = preparingPhotos ? '准备中' : busy ? '发送中' : '发送';
     $('answer-panel').setAttribute('aria-busy', String(busy));
     $('photos').setAttribute('aria-busy', String(preparingPhotos));
-    const visibleError = !busy && !draftChanged ? error : '';
+    const visibleError = presentation === 'task' && !busy && !draftChanged ? error : '';
     $('error-panel').hidden = !visibleError;
     if (visibleError && snapshot.retryAction === 'travel_draft') $('error-panel').setAttribute('data-travel-draft-error', 'true');
     else $('error-panel').removeAttribute('data-travel-draft-error');
@@ -262,17 +350,17 @@
     $('task-goal').textContent = state?.goal || '把想做的事告诉我，我们从这里开始。';
     const names = { active: '进行中', collecting: '补充信息中', needs_info: '待补充', awaiting_input: '待补充', in_progress: '进行中', completed: '已完成', ended: '已结束', paused: '已暂停' };
     $('task-status').textContent = state ? names[state.status] || state.status || '进行中' : '尚未开始';
-    $('task-panel').hidden = !state;
+    $('task-panel').hidden = !state || presentation !== 'task' || (phoneLayout.matches && scene === 'look');
     $('task-details').hidden = !state;
     $('task-revision').hidden = true;
     fillList('task-missing', result?.missing || state?.missing, '当前没有列出的信息缺口。');
     fillList('task-next', result?.next_steps || state?.next_steps, '可以继续补充你的条件，或核对依据。');
     $('end-task').disabled = !state || busy || state.status === 'ended';
     $('answer-empty').hidden = Boolean(result);
-    $('answer').hidden = !result;
+    $('answer').hidden = !result || presentation !== 'task' || (phoneLayout.matches && scene === 'look' && Boolean(visibleError));
     const latestQuestion = history.findLast(entry => ['turn', 'travel_info'].includes(entry.action) && entry.text)?.text;
     if ($('question-echo')) {
-      $('question-echo').hidden = !latestQuestion;
+      $('question-echo').hidden = !latestQuestion || presentation !== 'task';
       $('question-echo').textContent = latestQuestion || '';
     }
     if (result) {
@@ -301,7 +389,7 @@
     $('desktop-camera').disabled = $('camera').disabled;
     renderOcr(snapshot);
     renderCamera(snapshot); renderVoiceReview();
-    $('history-panel').hidden = history.length < 2;
+    $('history-panel').hidden = history.length < 2 || presentation !== 'task' || (phoneLayout.matches && scene === 'look');
     $('history').replaceChildren();
     for (const entry of history.slice(0, -1)) {
       const item = node('section', 'history-item');
@@ -327,7 +415,7 @@
     const waiting = phase === 'waiting';
     const recording = phase === 'recording';
     const label = waiting ? '等待麦克风…' : mode === 'hold' ? '松开结束' : '结束录音';
-    const defaultLabel = phoneLayout.matches ? '按住说话' : '点击说话';
+    const defaultLabel = realtime.active ? '点按打断' : phoneLayout.matches ? '按住说话' : '点击说话';
     const mainLabel = phase ? label : defaultLabel;
     $('mic-label').textContent = mainLabel;
     $('mic').setAttribute('aria-label', mainLabel);
@@ -342,6 +430,8 @@
   }
   function resetMicUI() { setMicUI(); }
   function stopRecording() {
+    recordingTurn?.stream?.cancel();
+    recordingTurn?.controller?.abort();
     recordingTurn = null; micPending = false;
     const current = recorder; recorder = null;
     if (current) { current.onstop = null; current.ondataavailable = null; if (current.state !== 'inactive') current.stop(); }
@@ -362,6 +452,7 @@
     renderActivity();
   }
   function closeCamera() {
+    $('camera-ready-status').textContent = '';
     realtime.stop();
     const wasOpen = cameraPending || Boolean(cameraStream);
     if (observer.state !== 'idle' || observationSpeech) { observer.stop(); stopSpeech(); }
@@ -374,6 +465,7 @@
     renderCamera();
   }
   function cancelAll({ keepPhotos = false, keepCamera = false } = {}) {
+    cancelLabelCheck();
     if (activeChatTurn !== null) { desktopChat.cancel(activeChatTurn); activeChatTurn = null; }
     realtime.stop({ keepCamera });
     cancelQuick();
@@ -392,13 +484,15 @@
     renderComposer();
   }
   async function send(action = 'turn', override, { preserveDraft = false, fromEditor = false, revealAnswer = false } = {}) {
+    cloudSpeech?.preparePlayback();
     if (action === 'turn' && pendingRealtimeFrame) { status('请先移除一张资料，加入暂存的实时画面后再发送。原有资料没有被替换。', true); return; }
     if (preparingPhotos) { status('照片正在读取，请等照片准备好后再发送。'); return; }
     const text = override ?? $('question').value.trim();
-    const frame = action === 'turn' && override === undefined ? voiceFrame || followUp?.image : null;
+    const frame = action === 'turn' && override === undefined ? voiceFrame || followUp?.image || (scene === 'look' && cameraStream ? visualFrame(1600) : null) : null;
     if (action === 'turn' && !text && !photos.length && !frame) { status('请先说一句话、输入文字，或添加照片。', true); focusQuestion(); return; }
     if (text.length > 4000) { status('文字较长，请缩短问题后再发送。', true); focusQuestion(); return; }
     cancelAll({ keepCamera: action === 'turn' });
+    showPresentation('task');
     draftChanged = false; keepDraftOnRetry = preserveDraft;
     status(action === 'end' ? '正在结束当前任务…' : '正在核对信息，请稍等。');
     const images = action === 'turn' ? (frame ? [frame] : photos) : [];
@@ -414,12 +508,12 @@
     if (!preserveDraft) { $('question').value = ''; clearVoiceDraft(); showEditor(false); renderVoiceReview(); }
     if (result.state.status === 'ended') { pendingRealtimeFrame = null; photos = []; renderPhotos(); $('reuse-aid').checked = false; }
     if (frame) $('answer-indicator').textContent = '刚才画面的回答';
-    status(action === 'end' ? '任务已结束。可以新建任务。' : frame ? '已回答刚才定格的画面。可以继续提问或重听。' : '回答已更新。可以重听、补充信息或查看依据。');
+    status(action === 'end' ? '任务已结束。可以新建任务。' : phoneLayout.matches && scene === 'look' ? '' : frame ? '已回答刚才定格的画面。可以继续提问或重听。' : '回答已更新。可以重听、补充信息或查看依据。');
     if (action === 'evidence') $('evidence-details').open = true;
     presentAnswer(result, prefs.autoSpeak || action === 'evidence' || action === 'next');
     if (returnToViewfinder) {
       window.scrollTo?.(0, 0);
-      if (returnFocus) $('answer-expand').focus({ preventScroll: true });
+      if (returnFocus) $(scene === 'look' ? 'mic' : 'answer-expand').focus({ preventScroll: true });
     }
     if (revealAnswer && phoneLayout.matches && !editorOpen) $('answer-panel').scrollIntoView?.({ block: 'start' });
   }
@@ -429,7 +523,7 @@
     const preparation = Boolean(result.travel_info);
     $('answer-expand').setAttribute('aria-expanded', String(preparation));
     $('answer-expand').textContent = preparation ? '收起完整回答' : '查看完整回答';
-    if (shouldSpeak) speak(result.speech);
+    if (shouldSpeak) speak(result.speech, { quiet: phoneLayout.matches && scene === 'look' });
   }
   function finishChatTurn(id, result) {
     if (activeChatTurn !== id) return;
@@ -575,8 +669,9 @@
       }
     }
   }
-  async function speak(text, { control = $('relisten'), localOnly = false, preferLocal = false, quiet = false, observation = false, stillCurrent = () => true } = {}) {
-    realtime.stop({ keepCamera: true });
+  async function speak(text, { control = $('relisten'), localOnly = false, preferLocal = false, quiet = false, observation = false, stillCurrent = () => true, keepRealtime = false } = {}) {
+    if (!localOnly) cloudSpeech?.preparePlayback();
+    if (!keepRealtime) realtime.stop({ keepCamera: true });
     stopSpeech();
     if (!String(text || '').trim()) { status('这次没有可朗读的内容，可以阅读回答或继续提问。'); return; }
     observationSpeech = observation;
@@ -597,8 +692,24 @@
     const queue = createSpeechQueue({ parts, cache, signal: controller.signal,
       synthesize: (part, signal) => api.synthesize(part, prefs.rate, { signal, quick: preferLocal }) });
     const language = /[\u3400-\u9fff]/.test(text) ? /^zh(?:-|_|$)/i : /^en(?:-|_|$)/i;
-    let localVoice = (localOnly || preferLocal) && window.speechSynthesis?.getVoices?.().find(voice => voice.localService && language.test(voice.lang));
+    let localVoice = localOnly && window.speechSynthesis?.getVoices?.().find(voice => voice.localService && language.test(voice.lang));
     if (localOnly && !localVoice) { finish(); status('没有可用的本地朗读语音，可以查看原文。'); return; }
+    if (!localOnly && cloudSpeech) {
+      try {
+        for (const part of splitSpeech(text, 200)) {
+          if (!current()) return;
+          await cloudSpeech.speak(part, { signal: controller.signal, rate: prefs.rate, onStart: () => {
+            if (!current()) return;
+            control.textContent = '重听回答';
+            window.performance?.mark?.('secondsight.voice.playing');
+            if (!quiet) status('正在朗读');
+          } });
+        }
+      } catch (error) {
+        if (current()) status('语音暂未播放，请从“更多”重听，或阅读回答。', true);
+      } finally { if (current()) finish(); }
+      return;
+    }
     if (!quiet) status('正在准备朗读。');
     let fallback = false;
     for (const [index, part] of parts.entries()) {
@@ -634,10 +745,7 @@
             }
           }
         }
-        if (fallback) {
-          if (!quiet) status('正在使用浏览器朗读，可以随时停止。');
-          await browserSpeech(part, controller.signal);
-        }
+        if (fallback) throw new Error('云端语音暂不可用，请重听或阅读回答。');
       } catch (error) {
         if (current()) { finish(); status(error.message || '语音播放失败，请点击重听。', true); }
         return;
@@ -653,21 +761,7 @@
     try {
       const text = await api.transcribe(wav, { signal: controller.signal });
       if (!client.isCurrent(token) || controller.signal.aborted || pending !== asrRecording) return;
-      const draft = $('question').value.trimEnd();
-      if (draft !== voicePrefix + voiceOriginal) voicePrefix = draft ? `${draft}\n` : '';
-      voiceOriginal = text; voiceFrame = turn.frame; $('question').value = voicePrefix + text;
-      asrController = null; asrRecording = null; draftChanged = true; render(client.snapshot());
-      const review = reviewTranscript(text, voiceEvidence());
-      const overLength = $('question').value.length > 4000;
-      const frameUnavailable = turn.expectedFrame && !turn.frame;
-      if (turn.mode !== 'toggle' && turn.mode !== 'editor' && !review.conflict && !review.suggestion && !review.needsReview && !voicePrefix && !overLength && !frameUnavailable) {
-        await send();
-        return;
-      }
-      focusQuestion();
-      if (overLength) status('已转写。问题较长，请缩短后再发送。');
-      else if (frameUnavailable) status('已转写，但未取到当前画面。请重新按住说话，或确认文字后发送。', true);
-      else status(`${review.conflict ? '型号需要核对。' : review.suggestion ? '有转写建议，请核对。' : review.needsReview ? '可能有词听错。' : '已转写。'}请确认后发送，也可以修改。`);
+      await acceptTranscript(text, turn, token);
     } catch (error) {
       if (!client.isCurrent(token) || controller.signal.aborted || pending !== asrRecording || error.name === 'AbortError') return;
       const message = error.message || '语音识别暂时失败，请点击重新识别或输入文字。';
@@ -687,6 +781,8 @@
   async function startRecording(mode = 'toggle') {
     if (preparingPhotos) { status('照片正在读取，请稍后再录音。'); return; }
     cancelAll({ keepCamera: true });
+    cloudSpeech?.preparePlayback();
+    if (cloudSpeech?.supported) return startStreamRecording(mode);
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       status('此浏览器无法录音。请使用新版浏览器并通过 HTTPS 打开，或直接输入文字。', true); return;
     }
@@ -752,8 +848,64 @@
       if (client.isCurrent(token)) { stopRecording(); status(permissionMessage(error, '麦克风'), true); }
     }
   }
+  async function acceptTranscript(text, turn, token) {
+    if (!client.isCurrent(token) || recordingTurn !== turn && asrRecording?.turn !== turn) return;
+    if (asrRecording?.turn === turn) asrRecording = null;
+    if (!text.trim() || incidentalAcknowledgement(text) && !$('question').value.trim()) { status(''); return; }
+    const draft = $('question').value.trimEnd();
+    if (draft !== voicePrefix + voiceOriginal) voicePrefix = draft ? `${draft}\n` : '';
+    voiceOriginal = text; voiceFrame = turn.frame; $('question').value = voicePrefix + text;
+    asrController = null; draftChanged = true; render(client.snapshot());
+    const review = reviewTranscript(text, voiceEvidence());
+    const overLength = $('question').value.length > 4000;
+    const frameUnavailable = turn.expectedFrame && !turn.frame;
+    if (turn.mode !== 'toggle' && turn.mode !== 'editor' && !review.conflict && !review.suggestion && !review.needsReview && !voicePrefix && !overLength && !frameUnavailable) {
+      await send(); return;
+    }
+    focusQuestion();
+    if (overLength) status('已转写。问题较长，请缩短后再发送。');
+    else if (frameUnavailable) status('已转写，但未取到当前画面。请重新按住说话，或确认文字后发送。', true);
+    else status(`${review.conflict ? '型号需要核对。' : review.suggestion ? '有转写建议，请核对。' : review.needsReview ? '可能有词听错。' : '已转写。'}请确认后发送，也可以修改。`);
+  }
+  async function startStreamRecording(mode) {
+    const token = client.token(), controller = new AbortController();
+    const turn = { mode, finished: false, frame: null, expectedFrame: false, token, controller };
+    recordingTurn = turn; micPending = true; asrController = controller;
+    setMicUI(mode, 'waiting');
+    turn.stream = cloudSpeech.startRecording({ signal: controller.signal });
+    turn.stream.done?.catch(error => {
+      if (client.isCurrent(token) && recordingTurn === turn && error.name !== 'AbortError') {
+        stopRecording(); asrController = null; renderActivity();
+        status(error.message || '录音连接中断，请再说一次。', true);
+      }
+    });
+    try {
+      await turn.stream.ready;
+      if (!client.isCurrent(token) || recordingTurn !== turn) { turn.stream.cancel(); return; }
+      micPending = false; setMicUI(mode, 'recording'); status('正在录音');
+    } catch (error) {
+      if (client.isCurrent(token) && recordingTurn === turn && error.name !== 'AbortError') {
+        stopRecording(); asrController = null; status(error.message || '麦克风未能开启，请重试。', true);
+      }
+    }
+  }
+  async function finishStreamRecording(turn) {
+    resetMicUI();
+    window.performance?.mark?.('secondsight.voice.released');
+    try {
+      const text = await turn.stream.finish();
+      window.performance?.mark?.('secondsight.voice.asr_final');
+      await acceptTranscript(text, turn, turn.token);
+    } catch (error) {
+      if (client.isCurrent(turn.token) && recordingTurn === turn && error.name !== 'AbortError') status(error.message || '这次没听清，请再说一次。', true);
+    } finally {
+      if (recordingTurn === turn) recordingTurn = null;
+      if (asrController === turn.controller) asrController = null;
+      renderActivity();
+    }
+  }
   function finishRecording() {
-    if (!recordingTurn || recorder?.state !== 'recording') return;
+    if (!recordingTurn || recordingTurn.finished || (!recordingTurn.stream && recorder?.state !== 'recording')) return;
     recordingTurn.finished = true;
     recordingTurn.expectedFrame = Boolean(cameraStream || cameraPending);
     if (followUp) recordingTurn.frame = followUp.image;
@@ -761,19 +913,26 @@
       const data_url = cameraFrame();
       if (data_url) recordingTurn.frame = { id: 'voice-frame', label: recordingTurn.mode === 'hold' ? '松开时的相机画面' : '结束录音时的相机画面', data_url };
     }
+    if (recordingTurn.stream) { finishStreamRecording(recordingTurn); return; }
     recorder.stop(); resetMicUI();
   }
   function drawCameraFrame(canvas, maxSide) {
     const video = $('camera-video');
     let width = video.videoWidth, height = video.videoHeight;
     if (!width || !height) return null;
+    let x = 0, y = 0;
+    if (phoneLayout.matches && scene === 'look' && video.clientWidth > 0 && video.clientHeight > 0) {
+      const viewRatio = video.clientWidth / video.clientHeight;
+      if (width / height > viewRatio) { const cropped = height * viewRatio; x = (width - cropped) / 2; width = cropped; }
+      else { const cropped = width / viewRatio; y = (height - cropped) / 2; height = cropped; }
+    }
     const ratio = Math.min(1, maxSide / Math.max(width, height));
     const w = maxSide === 24 ? 24 : Math.max(1, Math.round(width * ratio));
     const h = maxSide === 24 ? 24 : Math.max(1, Math.round(height * ratio));
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
     const context = canvas.getContext('2d', maxSide === 24 ? { willReadFrequently: true } : undefined);
-    context.drawImage(video, 0, 0, width, height, 0, 0, w, h);
+    context.drawImage(video, x, y, width, height, 0, 0, w, h);
     return context;
   }
   function cameraFrame(maxSide = 1600) {
@@ -796,7 +955,11 @@
     const data_url = cameraFrame(maxSide);
     return data_url ? { id: `visual-${++frameCounter}`, label: '刚才的相机画面', data_url } : null;
   }
-  function cancelQuick() { quickRequest?.abort(); quickRequest = null; }
+  function cancelQuick() {
+    quickRequest?.abort(); quickRequest = null;
+    if (quickChatTurn !== null) desktopChat.cancel(quickChatTurn);
+    quickChatTurn = null;
+  }
   function clearVisualResult() {
     quickResult = null; quickRetry = null;
     $('quick-result').hidden = true;
@@ -808,33 +971,37 @@
     const message = failure || (empty ? (kind === 'read' ? '没读到文字。请靠近文字重拍，或换一张清晰照片。' : '没看清。请对准物品、稳住手机再试。') : '');
     const summary = text.split('\n').filter(Boolean).join(' ').trim();
     quickResult = empty || failure ? null : { kind, image, text, local };
-    if (quickResult) {
-      const turn = desktopChat.begin({ text: kind === 'read' ? '读出画面中的文字' : kind === 'observe' ? '观察新的画面' : '帮我看一眼', images: [image] });
-      desktopChat.complete(turn, { answer: text, local, warnings: local ? ['本机识别原文，请以照片为准。'] : [] });
-    }
+    presentation = 'quick'; document.body.setAttribute('data-presentation', 'quick'); render(client.snapshot());
+    const turn = quickChatTurn ?? desktopChat.begin({ text: kind === 'read' ? '读出画面中的文字' : kind === 'observe' ? '观察新的画面' : '帮我看一眼', images: [image] });
+    if (failure && quickRetry) { desktopChat.fail(turn, message); quickChatTurn = turn; }
+    else { desktopChat.complete(turn, { answer: message || text, local, warnings: local ? ['本机识别原文，请以照片为准。'] : [] }); quickChatTurn = null; }
     $('quick-result').hidden = false;
     $('quick-result-text').textContent = message || ([...summary].length > 60 ? [...summary].slice(0, 60).join('') + '…' : summary);
     $('quick-result-full').textContent = text;
     $('quick-result-details').hidden = !quickResult;
     $('quick-result-details').open = false;
-    $('quick-source').textContent = local ? '本机读字' : kind === 'observe' ? '自动观察 · 联网识别' : '联网识别';
+    $('quick-source').textContent = '';
     $('quick-replay').hidden = !quickResult; $('quick-replay').textContent = '重听回答';
     $('quick-follow-up').hidden = !quickResult || kind === 'observe';
     $('quick-retry').hidden = !failure || !quickRetry;
-    $('quick-previous').hidden = !client.snapshot().result;
+    $('quick-previous').hidden = phoneLayout.matches || !client.snapshot().result;
     const shouldSpeak = quickResult && autoPlay && prefs.autoSpeak;
-    status(message || (shouldSpeak ? '识别完成，可以重听或查看完整结果。' : $('quick-result-text').textContent), Boolean(failure));
+    status(message || '', Boolean(failure));
     if (shouldSpeak) speak(text, { control: $('quick-replay'), localOnly: local, preferLocal: true, quiet: true, observation: kind === 'observe', stillCurrent });
   }
-  async function quickVisual(kind, retryImage = null) {
+  async function quickVisual(kind, retryImage = null, retryTurn = null) {
+    cloudSpeech?.preparePlayback();
     if (scene !== 'look' || preparingPhotos) return;
     cancelAll({ keepPhotos: true, keepCamera: true });
+    clearVisualResult(); showPresentation('quick');
     followUp = null;
     const local = kind === 'read' && localOcrAvailable;
     const source = retryImage || (cameraStream ? (kind === 'read' ? visualFrame(1600) : visualFrame()) : photos.find(photo => photo.id === ocrPhotoId));
     if (!source) { status(cameraStream ? '画面还没准备好，请稍后再试。' : '请开启相机，或从相册选择一张照片。'); return; }
     const { id, label, data_url } = source;
     const image = { id, label, data_url };
+    if (retryTurn !== null && desktopChat.retry(retryTurn)) quickChatTurn = retryTurn;
+    else quickChatTurn = desktopChat.begin({ text: kind === 'read' ? '读出画面中的文字' : '帮我看一眼', images: [image] });
     const sample = !retryImage && kind === 'read' ? sampleCamera() : null;
     quickRetry = { kind, image };
     $('quick-retry').hidden = true;
@@ -982,13 +1149,14 @@
       await configureCamera(stream);
       if (generation === cameraGeneration) {
         $('capture').disabled = false;
-        const ready = scene === 'look' ? '相机已就绪。可以看一眼、读文字或开口问。' : '相机已就绪。对准物品或文字后点“定格这张”。';
+        const ready = scene === 'look' ? '相机已开启' : '相机已就绪。对准物品或文字后点“定格这张”。';
         if (recordingTurn) $('camera-help').textContent = ready;
         else {
           if (!phoneLayout.matches || document.activeElement === $('open-camera') || document.activeElement === document.body) {
             $(scene === 'look' ? 'quick-describe' : 'capture').focus({ preventScroll: true });
           }
-          cameraMessage(ready);
+          if (scene === 'look') { $('camera-help').textContent = ready; $('camera-ready-status').textContent = ready; status(''); }
+          else cameraMessage(ready);
         }
         return true;
       }
@@ -1085,9 +1253,10 @@
     const files = [...$('photo-files').files]; $('photo-files').value = '';
     const replaceId = replacementId; replacementId = null;
     if (!files.length) return;
-    const available = replaceId ? 1 : 4 - photos.length;
+    const replaceLook = phoneLayout.matches && scene === 'look' && !replaceId;
+    const available = replaceId ? 1 : replaceLook ? 4 : 4 - photos.length;
     if (files.length > available) { status(`最多保留 4 张照片，这次只能添加 ${available} 张。请重新选择。`, true); return; }
-    draftChanged = true; cancelAll(); const generation = photoGeneration;
+    draftChanged = true; cancelAll(); showPresentation('none'); const generation = photoGeneration;
     preparingPhotos = true; render(client.snapshot()); status('正在读取照片…');
     try {
       const loaded = [];
@@ -1096,13 +1265,19 @@
         if (file.size > 15 * 1024 * 1024) throw new Error('单张照片不能超过 15 MB，请选择较小的照片。');
         loaded.push(await imageData(file)); if (generation !== photoGeneration) return;
       }
+      if (replaceLook) {
+        if (desktopChat.hasMessages) desktopChat.separate('已切换新图片');
+        pendingRealtimeFrame = null; photos = []; ocrPhotoId = null;
+        if ($('question').value === realtimeDraft) { $('question').value = ''; showEditor(false); }
+        realtimeDraft = ''; client.newTask();
+      }
       for (const url of loaded) addPhoto(url, replaceId);
-      status(`${loaded.length > 1 ? `已添加 ${loaded.length} 张照片` : '照片已添加'}。可以${localOcrAvailable ? '本机读字' : '联网读图'}，或${phoneLayout.matches ? '按住说话、点“文字”提问。' : '发送问题。'}`);
+      status(phoneLayout.matches && scene === 'look' ? '照片已添加，可以直接问。' : `${loaded.length > 1 ? `已添加 ${loaded.length} 张照片` : '照片已添加'}。可以${localOcrAvailable ? '本机读字' : '联网读图'}，或${phoneLayout.matches ? '按住说话、点“文字”提问。' : '发送问题。'}`);
     } catch (error) { if (generation === photoGeneration) status(error.message, true); }
     finally { if (generation === photoGeneration) { preparingPhotos = false; render(client.snapshot()); } }
   }
   function showDialog(dialog) { dialog._returnFocus = document.activeElement; dialog.showModal(); }
-  for (const dialog of [$('camera-dialog'), $('settings-dialog'), $('observe-consent'), $('realtime-consent'), $('more-dialog'), $('chat-image-dialog'), $('travel-sources-dialog')]) {
+  for (const dialog of [$('camera-dialog'), $('settings-dialog'), $('observe-consent'), $('realtime-consent'), $('more-dialog'), $('chat-image-dialog'), $('travel-sources-dialog'), $('answer-dialog'), $('saved-dialog')]) {
     dialog.addEventListener('keydown', event => {
       if (event.key !== 'Tab') return;
       const items = [...dialog.querySelectorAll('button:not(:disabled), input, select, textarea, a[href], summary')].filter(element => element.getClientRects().length && !element.hidden);
@@ -1271,7 +1446,7 @@
   function renderSaved() {
     $('saved-list').replaceChildren(); $('saved-status').textContent = savedResults.error();
     const items = savedResults.list();
-    if (!items.length) $('saved-list').append(node('p', 'help-text', '还没有保存的结果。回答后可点击“保存这次结果”。'));
+    if (!items.length) $('saved-list').append(node('p', 'help-text', '还没有保存的清单。辅具或出行核对后，可在“结果选项”中保存。'));
     for (const item of items) {
       const row = node('article', 'saved-row'); row.append(node('h3', '', item.title), node('p', 'small-note', `保存于 ${SecondSightSaved.formatTime(item.saved_at)}`));
       const view = node('button', 'outline-button', '查看结果'); view.type = 'button'; view.setAttribute('aria-label', `查看${item.title}`); view.addEventListener('click', () => showSavedResult(item.id));
@@ -1312,7 +1487,7 @@
     draftChanged = true; status('');
   }
   async function queryTravelInfo(travel_info, label) {
-    cancelTravelQuery(); draftChanged = false;
+    cancelTravelQuery(); showPresentation('task'); draftChanged = false;
     if (client.snapshot().state?.status === 'ended') client.newTask();
     const chatTurn = desktopChat.begin({ text: label, images: [] }); activeChatTurn = chatTurn;
     const response = await client.submit({ action: 'travel_info', travel_info, text: label });
@@ -1337,10 +1512,11 @@
   $('save-result').addEventListener('click', () => {
     const snapshot = client.snapshot(); if (!snapshot.result || snapshot.travelDraft || snapshot.busy) return;
     const value = SecondSightSaved.project(snapshot.result);
-    $('save-status').textContent = savedResults.save(value) ? '已保存在此浏览器，可从“已保存”查看。' : savedResults.error();
+    $('save-status').textContent = savedResults.save(value) ? '已保存在此浏览器，可从“更多 → 保存的清单”查看。' : savedResults.error();
   });
   $('export-result').addEventListener('click', () => { const value = client.snapshot().result; if (value) downloadResult(SecondSightSaved.project(value)); });
-  $('open-saved').addEventListener('click', () => { stopSpeech(); renderSaved(); showDialog($('saved-dialog')); });
+  $('open-saved').addEventListener('click', () => { $('more-dialog').close(); stopSpeech(); renderSaved(); showDialog($('saved-dialog')); if (phoneLayout.matches) $('saved-dialog')._returnFocus = $('more'); });
+  $('desktop-open-saved').addEventListener('click', () => $('open-saved').click());
   $('close-saved').addEventListener('click', () => $('saved-dialog').close());
   $('saved-export').addEventListener('click', () => { if (selectedSaved) downloadResult(selectedSaved); });
   $('saved-recheck').addEventListener('click', recheckSaved);
@@ -1379,7 +1555,18 @@
   $('realtime-cancel').addEventListener('click', () => $('realtime-consent').close());
   $('realtime-confirm').addEventListener('click', () => { $('realtime-consent').close(); startRealtime(); });
   $('realtime-end').addEventListener('click', () => { realtime.stop({ keepCamera: true }); status('实时互动已结束，麦克风已关闭。相机仍可继续使用。'); $('realtime-toggle').focus({ preventScroll: true }); });
-  $('realtime-interrupt').addEventListener('click', () => realtime.interrupt());
+  function interruptRealtime() {
+    cancelLabelCheck(); realtime.interrupt(); stopSpeech();
+    if (realtimeChatTurn !== null) desktopChat.cancel(realtimeChatTurn);
+    realtimeChatTurn = null;
+  }
+  $('realtime-interrupt').addEventListener('click', interruptRealtime);
+  $('realtime-replay').addEventListener('click', () => {
+    if ($('realtime-answer').textContent) {
+      realtime.interrupt();
+      speak($('realtime-answer').textContent, { control: $('realtime-replay'), quiet: true, preferLocal: true, keepRealtime: true, stillCurrent: () => realtime.active });
+    }
+  });
   $('realtime-play').addEventListener('click', () => { $('realtime-play').hidden = true; realtime.resumeAudio(); });
   $('realtime-handoff').addEventListener('click', handoffRealtime);
   $('more-camera-switch').addEventListener('click', async () => {
@@ -1410,7 +1597,8 @@
     const dialog = $('more-dialog');
     $('more-observe').hidden = scene !== 'look' || observer.state === 'active';
     $('more-capture').hidden = !cameraStream || $('capture').disabled;
-    $('more-reset').hidden = !client.snapshot().state && !photos.length && !$('question').value.trim();
+    $('more-reset').hidden = !client.snapshot().state && !photos.length && !$('question').value.trim() && !desktopChat.hasMessages;
+    $('more-replay').disabled = !desktopChat.lastReply;
     $('more-tap').disabled = $('tap-mic').disabled;
     $('more-upload').disabled = $('upload').disabled;
     $('more-text').disabled = $('type-question').disabled;
@@ -1418,6 +1606,13 @@
     showDialog(dialog); dialog._returnFocus = $('more');
   });
   $('close-more').addEventListener('click', () => $('more-dialog').close());
+  $('more-replay').addEventListener('click', () => {
+    const reply = desktopChat.lastReply;
+    if (!reply) return;
+    $('more-dialog').close();
+    if (realtime.active) interruptRealtime();
+    speak(reply.text, { control: $('more-replay'), localOnly: reply.localOnly, preferLocal: true, quiet: true, keepRealtime: realtime.active });
+  });
   $('more-materials').addEventListener('click', () => { $('more-dialog')._returnFocus = null; $('more-dialog').close(); openMaterials(); });
   for (const [action, target] of Object.entries({ observe: 'observe-toggle', tap: 'tap-mic', upload: 'upload', text: 'type-question', capture: 'capture', settings: 'open-settings', reset: 'new-task' })) {
     $(`more-${action}`).addEventListener('click', () => {
@@ -1444,9 +1639,18 @@
   });
   $('quick-previous')?.addEventListener('click', () => {
     cancelAll({ keepPhotos: true, keepCamera: true });
-    clearVisualResult(); $('answer-expand').focus({ preventScroll: true });
+    showPresentation('task'); $('answer-expand').focus({ preventScroll: true });
   });
+  function fullAnswer(text) {
+    $('answer-dialog-text').textContent = text;
+    showDialog($('answer-dialog'));
+  }
+  $('quick-expand').addEventListener('click', () => fullAnswer(quickResult?.text || $('quick-result-text').textContent));
+  $('answer-dialog-close').addEventListener('click', () => $('answer-dialog').close());
+  $('answer-dialog-replay').addEventListener('click', () => speak($('answer-dialog-text').textContent, { control: $('answer-dialog-replay'), preferLocal: true }));
+  $('answer-dialog-stop').addEventListener('click', stopSpeech);
   $('answer-expand').addEventListener('click', () => {
+    if (phoneLayout.matches && scene === 'look') { fullAnswer(client.snapshot().result?.answer || ''); return; }
     const button = $('answer-expand');
     const open = button.getAttribute('aria-expanded') !== 'true';
     button.setAttribute('aria-expanded', String(open));
@@ -1470,8 +1674,13 @@
   });
   const mic = $('mic');
   mic.addEventListener('pointerdown', event => {
-    if (!phoneLayout.matches || event.isPrimary === false || event.button !== 0 || heldPointer !== null || recorder || micPending) return;
-    heldPointer = event.pointerId; heldBounds = mic.getBoundingClientRect?.(); ignorePointerClick = true;
+    if (!phoneLayout.matches || event.isPrimary === false || event.button !== 0 || heldPointer !== null || recorder || micPending || recordingTurn?.stream && !recordingTurn.finished) return;
+    event.preventDefault();
+    cloudSpeech?.preparePlayback();
+    ignorePointerClick = true;
+    if (realtime.active) { interruptRealtime(); return; }
+    heldPointer = event.pointerId; heldBounds = mic.getBoundingClientRect?.();
+    heldAt = Date.now(); heldInterrupt = Boolean(speechController || client.snapshot().busy || quickRequest || asrController);
     try { mic.setPointerCapture?.(event.pointerId); } catch (_) { /* The document listener can still receive release. */ }
     startRecording('hold');
   });
@@ -1482,6 +1691,7 @@
     const tolerance = 24;
     const outside = bounds && (event.clientX < bounds.left - tolerance || event.clientX > bounds.right + tolerance ||
       event.clientY < bounds.top - tolerance || event.clientY > bounds.bottom + tolerance);
+    if (heldInterrupt && Date.now() - heldAt < 180 && !cancelled) { cancelAll({ keepPhotos: true, keepCamera: true }); status(''); return; }
     if (cancelled || outside || micPending) {
       if (!recordingTurn) return;
       const waiting = micPending;
@@ -1505,8 +1715,10 @@
   });
   function toggleRecording(mode) {
     if (heldPointer !== null) return;
-    if (recorder?.state === 'recording') finishRecording();
+    if (realtime.active) { interruptRealtime(); return; }
+    if (recordingTurn?.stream && !micPending && !recordingTurn.finished || recorder?.state === 'recording') finishRecording();
     else if (micPending) { cancelAll({ keepPhotos: true, keepCamera: true }); status('已取消麦克风请求。'); }
+    else if (speechController) { stopSpeech(); }
     else startRecording(mode);
   }
   tapMic?.addEventListener('click', () => toggleRecording('tap'));
@@ -1526,7 +1738,7 @@
     followUp = null;
     if (!keepDraftOnRetry) { $('question').value = ''; clearVoiceDraft(); showEditor(false); renderVoiceReview(); }
     if (result.state.status === 'ended') { pendingRealtimeFrame = null; photos = []; renderPhotos(); $('reuse-aid').checked = false; }
-    status('重试成功，回答已更新。');
+    status(phoneLayout.matches && scene === 'look' ? '' : '重试成功，回答已更新。');
     presentAnswer(result, prefs.autoSpeak);
     if (returnToInput) focusQuestion();
   });
@@ -1606,7 +1818,7 @@
     else if (cameraStream || cameraPending) { closeCamera(); cameraMessage('页面离开前台，相机已关闭。'); }
     else cancelQuick();
   });
-  window.addEventListener('pagehide', cancelAll);
+  window.addEventListener('pagehide', () => { cancelAll(); cloudSpeech?.dispose(); });
   window.addEventListener('resize', syncInputViewport);
   window.visualViewport?.addEventListener('resize', syncInputViewport);
   window.visualViewport?.addEventListener('scroll', syncInputViewport);

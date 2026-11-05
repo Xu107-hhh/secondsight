@@ -44,7 +44,6 @@
       document.getElementById('size').textContent = `${mode === 'phone' ? '手机布局' : '网页布局'} · ${width} × ${height}，可直接操作`;
     }
     for (const name of ['phone', 'desktop']) document.getElementById(name).addEventListener('click', () => { mode = name; fit(); });
-    frame.addEventListener('load', () => frame.contentDocument?.getElementById('scene-travel')?.click());
     addEventListener('resize', fit); fit();
   </script>
 </body>

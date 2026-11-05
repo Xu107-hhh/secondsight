@@ -1,0 +1,28 @@
+{
+  "scope": "Browser layout and keyboard checks, not physical phone",
+  "scenes": [
+    {
+      "scene": "look",
+      "centralMicVisible": true,
+      "floatingStopsHidden": true
+    },
+    {
+      "scene": "aid",
+      "centralMicVisible": true,
+      "floatingStopsHidden": true
+    },
+    {
+      "scene": "travel",
+      "centralMicVisible": true,
+      "floatingStopsHidden": true
+    }
+  ],
+  "brand": {
+    "color": "rgb(242, 179, 155)",
+    "background": "rgba(0, 0, 0, 0)",
+    "focusOutline": "3px",
+    "accent": "#f2b39b"
+  },
+  "desktopStopVisible": true,
+  "desktopSpeechStopVisible": true
+}
