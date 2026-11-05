@@ -394,6 +394,28 @@ for (const fallback of [false, true]) test(`late cancelled response does not dup
   assert.equal(s.audio.plays, 1); assert.equal(s.realtime.active, true); s.realtime.stop();
 });
 
+test('cancelling a duplicate before either response done returns a delivered turn to listening', async () => {
+  const s = fixture({ onTranscript: (role, text) => role === 'user' && text.includes('标签') ? false : undefined }); await s.ready();
+  s.peer.ontrack({ streams: [stream(track('audio'))] });
+  for (const [item, transcript] of [['label', '读标签。'], ['normal', '什么颜色？']]) {
+    s.event({ type: 'input_audio_buffer.speech_started', item_id: item });
+    s.event({ type: 'input_audio_buffer.speech_stopped', item_id: item });
+    s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: item, transcript });
+  }
+  s.event({ type: 'response.created', response: { id: 'label-response' } });
+  s.event({ type: 'response.done', response: { id: 'label-response', status: 'cancelled' } });
+  [...s.timers.values()].find(timer => timer.ms === 250).fn();
+  s.event({ type: 'response.created', response: { id: 'normal-auto' } });
+  s.event({ type: 'response.text.done', response_id: 'normal-auto', text: '蓝色。' });
+  s.event({ type: 'response.created', response: { id: 'normal-manual' } });
+  s.event({ type: 'response.done', response: { id: 'normal-auto', status: 'completed' } });
+  s.event({ type: 'response.done', response: { id: 'normal-manual', status: 'cancelled' } });
+  assert.equal(s.realtime.state, 'listening'); assert.equal(s.audio.muted, true);
+  assert.equal(s.realtime.active, true); assert.equal(s.timers.size, 0);
+  assert.deepEqual(s.transcripts.filter(item => item[0] === 'assistant').map(item => item[1]), ['蓝色。']);
+  assert.equal(s.sent.filter(event => event.type === 'response.create').length, 1); s.realtime.stop();
+});
+
 test('old speech event duplicates cannot reopen a completed turn and cancel the current answer', async () => {
   const starts = [], ends = [], s = fixture({ onTranscript: (role, text) => role === 'user' && text.includes('标签') ? false : undefined,
     onSpeechStart: value => starts.push(value.itemId), onSpeechEnd: value => ends.push(value.itemId) }); await s.ready();

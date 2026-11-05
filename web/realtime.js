@@ -256,6 +256,7 @@
           // ambiguous, cancel it and regenerate for the approved current turn
           // after its matching done instead of releasing the ambiguous answer.
           session.deferredResponse = session.turn.external || session.turn.delivered ? null : { id, turn: session.turn, done: false };
+          if (session.turn.delivered) notify('listening', '可以继续问，说话即可打断。');
           return;
         }
         session.deferredResponse = null;
