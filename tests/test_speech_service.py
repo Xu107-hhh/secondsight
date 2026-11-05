@@ -289,6 +289,47 @@ class SpeechTests(unittest.TestCase):
                 self.assertLess(asyncio.get_running_loop().time() - started, 0.07)
         asyncio.run(exercise())
 
+    def test_stalled_http_send_times_out_and_releases_provider_capacity(self):
+        import threading
+
+        async def exercise(stall_on):
+            provider = Provider([{'type': 'response.audio.delta', 'delta': 'AQI='}])
+            slots = threading.BoundedSemaphore(1)
+            stalled = asyncio.Event()
+            async def receive():
+                await asyncio.Event().wait()
+            async def send(message):
+                if message['type'] == stall_on:
+                    stalled.set()
+                    await asyncio.Event().wait()
+            with self.upstream(provider), patch.object(self.speech, '_slots', slots), patch.object(
+                self.speech, 'TTS_DURATION', 0.01
+            ):
+                source = self.speech.synthesize('hello')
+                first = await anext(source)
+                async def audio():
+                    yield first
+                    async for chunk in source:
+                        yield chunk
+                response = self.speech.SpeechResponse(audio(), source=source)
+                work = asyncio.create_task(response({'type': 'http'}, receive, send))
+                try:
+                    await asyncio.wait_for(stalled.wait(), 0.5)
+                    done, _ = await asyncio.wait({work}, timeout=0.15)
+                    self.assertIn(work, done, 'stalled HTTP send exceeded the response deadline')
+                    with self.assertRaises(self.speech.SpeechError) as raised:
+                        await work
+                    self.assertEqual(raised.exception.status_code, 504)
+                    self.assertTrue(provider.closed)
+                    self.assertTrue(slots.acquire(blocking=False), 'speech capacity was not released')
+                    slots.release()
+                finally:
+                    work.cancel()
+                    await asyncio.gather(work, return_exceptions=True)
+        for stall_on in ('http.response.start', 'http.response.body'):
+            with self.subTest(stall_on=stall_on):
+                asyncio.run(exercise(stall_on))
+
     def test_middleware_never_sends_success_eof_after_partial_failure(self):
         async def exercise():
             provider = Provider([{'type': 'response.audio.delta', 'delta': 'AQI='},

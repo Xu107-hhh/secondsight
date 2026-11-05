@@ -271,9 +271,14 @@ class SpeechResponse(StreamingResponse):
         stream = asyncio.create_task(self.stream_response(send))
         disconnected = asyncio.create_task(self.listen_for_disconnect(receive))
         try:
-            done, _ = await asyncio.wait({stream, disconnected}, return_when=asyncio.FIRST_COMPLETED)
-            if stream in done:
-                await stream
+            # The provider generator is paused during ASGI send. Its own read
+            # deadline cannot release capacity when a slow client stops reading.
+            async with asyncio.timeout(TTS_DURATION):
+                done, _ = await asyncio.wait({stream, disconnected}, return_when=asyncio.FIRST_COMPLETED)
+                if stream in done:
+                    await stream
+        except TimeoutError:
+            raise SpeechError('语音传输超时，请重试。', 504) from None
         except OSError:
             raise ClientDisconnect() from None
         finally:
