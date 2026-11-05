@@ -55,6 +55,43 @@ class Completion:
 
 
 class TaskServiceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_source_id_only_reference_uses_selected_registry_text(self):
+        service = self.service(reply(evidence=[dict(source_id="mag")]))
+        result = await service.process_turn({"text": "Snow 12放大器的参数"})
+        self.assertEqual(result["evidence"][0]["quote"], self.sources[0]["text"])
+
+    async def test_source_id_only_cannot_escape_current_selection(self):
+        service = self.service(reply(evidence=[dict(source_id="air")]))
+        result = await service.process_turn({"text": "Snow 12放大器的参数"})
+        self.assertEqual(result["evidence"], [])
+
+    async def test_nonempty_abbreviated_quote_is_still_rejected(self):
+        service = self.service(reply(evidence=[dict(source_id="mag", quote="设备可放大...不能在行走时操作。")]))
+        result = await service.process_turn({"text": "Snow 12放大器的参数"})
+        self.assertEqual(result["evidence"], [])
+
+    async def test_manual_facts_without_image_binding_are_not_user_observations(self):
+        service = self.service(reply(facts=[fact("weight", 1050, "", "克", origin="image", subject="Snow 12"),
+                                           fact("weight", 1050, "机身1050克", "克", origin="user")],
+                                     evidence=[dict(source_id="mag")]))
+        result = await service.process_turn({"text": "Snow 12放大器的重量"})
+        self.assertEqual(result["state"]["facts"], [])
+        self.assertEqual(result["evidence"][0]["source_id"], "mag")
+
+    async def test_fabricated_nonempty_image_binding_still_fails(self):
+        service = self.service(reply(facts=[fact("weight", 1050, "", "克", origin="image", image_id="invented")]))
+        with self.assertRaises(TaskError) as caught:
+            await service.process_turn({"text": "Snow 12放大器的重量"})
+        self.assertEqual(caught.exception.status_code, 502)
+
+    async def test_snow_reading_rule_accepts_reworded_registered_manual(self):
+        source = {**self.sources[0], "id": "aid-zoomax-snow12-ocr-version",
+                  "text": "Snow 12 有含OCR和文字转语音与不含该功能的版本；升级请联系经销商。"}
+        self.sources.append(source)
+        service = self.service(reply())
+        result = await service.process_turn({"text": "想买Snow 12放大器，能朗读吗"})
+        self.assertEqual([e["source_id"] for e in result["evidence"]], [source["id"]])
+
     def setUp(self):
         self.sources = [
             dict(id="mag", title="放大器说明", url="https://example.org/mag", domain="aid",

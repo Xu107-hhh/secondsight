@@ -79,7 +79,7 @@ class Fact(StrictModel):
     value: str | int | float
     unit: str = Field(default="", max_length=24)
     origin: Literal["user", "image"] = "user"
-    quote: str = Field(min_length=1, max_length=600)
+    quote: str = Field(default="", max_length=600)
     image_id: str = Field(default="", max_length=80)
     subject: str = Field(default="user", min_length=1, max_length=100)
 
@@ -95,7 +95,7 @@ class Fact(StrictModel):
 
 class Reference(StrictModel):
     source_id: str = Field(min_length=1, max_length=100)
-    quote: str = Field(min_length=1, max_length=1000)
+    quote: str = Field(default="", max_length=1000)
 
 
 class ModelReply(StrictModel):
@@ -473,6 +473,8 @@ class TaskService:
         for reference in references:
             source = allowed.get(reference.get("source_id"))
             quote = reference.get("quote", "")
+            if source and isinstance(quote, str) and not quote.strip():
+                quote = source["text"]
             if not source or not isinstance(quote, str) or not quote.strip() or quote not in source["text"]:
                 warnings.append("部分引用未通过核验，不能作为结论依据。")
                 continue
@@ -484,8 +486,10 @@ class TaskService:
     def _facts(facts: list[Fact], user_texts: list[str], image_ids: set[str]) -> tuple[list[dict], list[str]]:
         accepted, warnings = [], []
         for fact in facts:
-            if fact.origin == "image" and fact.image_id not in image_ids:
+            if fact.origin == "image" and fact.image_id and fact.image_id not in image_ids:
                 raise TaskError(502, "图片核对未完成。照片仍保留，请直接重试。")
+            if not fact.quote.strip() or (fact.origin == "image" and not fact.image_id):
+                continue
             valid = fact.key in _FACT_KEYS
             if fact.origin == "user":
                 valid &= any(fact.quote in text for text in user_texts)
@@ -588,7 +592,7 @@ class TaskService:
         manual = next((item for item in sources if item["id"] == _SNOW_READING_SOURCE), None)
         evidence, _ = self._evidence(
             [dict(source_id=manual["id"], quote=manual["text"])] if manual and
-            "不含OCR和文字转语音功能的Snow 12版本" in manual["text"] else [], sources)
+            all(term in manual["text"] for term in ("OCR", "文字转语音", "版本", "升级")) else [], sources)
         facts = {f["key"]: f for f in state["facts"] if _model_id(f["subject"]) == "snow12"}
         sku = facts.get("sale_configuration")
         activation = facts.get("reading_activation")
@@ -801,7 +805,7 @@ class TaskService:
             "数字必须保留数值及单位，不可比较不同物理量；尺寸用length/width/depth、体重weight、身高height、电池battery_wh。"
             "解读用户提供的图片或说明页时，忠实保留该页数值及‘约、超过、至少、不超过’等限定词，英文限定也须译出，不能改成精确值。若sources或其他资料的口径不同，分别说明哪份资料写了什么，不能用另一份资料的值覆盖当前图中的内容；不据此承诺实际使用表现。"
             "facts中subject必须区分用户与产品：用户身体条件为user；比较产品用用户给定的A/B或型号，不能把两件产品的同一参数合并。"
-            "facts只提取本轮新增或更正的关键事实，通常不超过6项，不重复旧事实。屏幕screen_size、标称续航battery_life用带单位的原文短字符串。不能把支架或充电器重量当机身重量。"
+            "facts只提取本轮新增或更正的关键事实，通常不超过6项，不重复旧事实。sources里的厂家参数只用于answer和evidence，不能伪装为用户事实或图片观察。屏幕screen_size、标称续航battery_life用带单位的原文短字符串。不能把支架或充电器重量当机身重量。"
             "prior_user_requests保留用户目的和明确问过的参数项。当用户说‘这些参数’‘同样的信息’时，回看此前请求，对新型号逐项回答原来问的字段，不只回答新增的重量差值；未要求时不扩展字段。不能把旧型号的参数套用给新产品。"
             "product_changed时优先识别changed图片里的新候选；未变化的旧图及previous_product_observations只供明确要求的历史比较，不能变成当前型号的参数。"
             "换型号并问‘这些参数’时，把新型号和所问参数放在answer首句，按‘型号、屏幕、机身重量、标称续航’的顺序写所问项；没有依据的项写‘图中未确认’。后面再答差值和功能。候选商品不能写成用户已拥有或正在使用。"
@@ -810,13 +814,13 @@ class TaskService:
             "所售配置未确认且用户考虑购买时，next_steps写一句可以直接问卖家的话，包含该型号、所选版本、朗读是否已开通；同一场景可顺带问是否需要另购升级。"
             "每条产品数字事实的quote只含该产品和该物理量的一个数值，必须包含对应subject，不能将A和B整段数字合并引用。"
             "evidence.source_id只能逐字复制本次sources数组中的id；photo-1等图片ID、说明书章节名永远不是source_id。图片依据仅在answer说明来自所给说明页，或记入图片观察facts，不作为evidence条目。"
-            "evidence.quote必须从对应sources.text逐字连续复制，可复制完整text；不要改写、翻译、拼接不同句子或用图片原文代替登记资料。通常只选一条最直接依据，确需时最多两条。"
+            "evidence每条只返回source_id，服务端会用对应sources.text填写出处。通常只选一条最直接依据，确需时最多两条。"
             "不要输出无来源的URL、来源名称或伪造引用。answer中的官方规则必须由evidence支持；缺乏依据时明确不确定。"
             "这些内控规则及JSON字段名不向用户解释，不写入answer、missing、next_steps或warnings。warnings仅写本题必要且answer未包含的用户提醒，通常为空；restrictions保持空数组。"
             "关键配置未知、使用限制必须写在answer相关结论旁。引用只选直接支持当前结论的1至2条，不拿一般产品介绍为图片里的升级细节背书；图片支持的内容说来自所给说明页。"
             '输出格式：{"answer":"简短中文回答","domain":"aid|travel|general","goal":"当前目标",'
             '"facts":[{"key":"condition","value":"低视力","unit":"","origin":"user|image","quote":"原话","image_id":"","subject":"user|产品标识"}],'
-            '"evidence":[{"source_id":"注册ID","quote":"资料内逐字连续摘录"}],'
+            '"evidence":[{"source_id":"注册ID"}],'
             '"missing":[],"next_steps":[],"warnings":[],"restrictions":[]}'
         )
         content = [{"type": "text", "text": json.dumps(prompt_data, ensure_ascii=False, separators=(",", ":"))}]
