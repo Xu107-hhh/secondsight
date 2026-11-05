@@ -55,6 +55,117 @@ class Completion:
 
 
 class TaskServiceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_source_id_only_reference_uses_selected_registry_text(self):
+        service = self.service(reply(evidence=[dict(source_id="mag")]))
+        result = await service.process_turn({"text": "Snow 12放大器的参数"})
+        self.assertEqual(result["evidence"][0]["quote"], self.sources[0]["text"])
+
+    async def test_source_id_only_cannot_escape_current_selection(self):
+        service = self.service(reply(evidence=[dict(source_id="air")]))
+        result = await service.process_turn({"text": "Snow 12放大器的参数"})
+        self.assertEqual(result["evidence"], [])
+
+    async def test_nonempty_abbreviated_quote_is_still_rejected(self):
+        service = self.service(reply(evidence=[dict(source_id="mag", quote="设备可放大...不能在行走时操作。")]))
+        result = await service.process_turn({"text": "Snow 12放大器的参数"})
+        self.assertEqual(result["evidence"], [])
+
+    async def test_manual_facts_without_image_binding_are_not_user_observations(self):
+        service = self.service(reply(facts=[fact("weight", 1050, "", "克", origin="image", subject="Snow 12"),
+                                           fact("weight", 1050, "机身1050克", "克", origin="user")],
+                                     evidence=[dict(source_id="mag")]))
+        result = await service.process_turn({"text": "Snow 12放大器的重量"})
+        self.assertEqual(result["state"]["facts"], [])
+        self.assertEqual(result["evidence"][0]["source_id"], "mag")
+
+    async def test_fabricated_nonempty_image_binding_still_fails(self):
+        service = self.service(reply(facts=[fact("weight", 1050, "", "克", origin="image", image_id="invented")]))
+        with self.assertRaises(TaskError) as caught:
+            await service.process_turn({"text": "Snow 12放大器的重量"})
+        self.assertEqual(caught.exception.status_code, 502)
+
+    async def test_snow_reading_rule_accepts_reworded_registered_manual(self):
+        source = {**self.sources[0], "id": "aid-zoomax-snow12-ocr-version",
+                  "text": "Snow 12 有含OCR和文字转语音与不含该功能的版本；升级请联系经销商。"}
+        self.sources.append(source)
+        service = self.service(reply())
+        result = await service.process_turn({"text": "想买Snow 12放大器，能朗读吗"})
+        self.assertEqual([e["source_id"] for e in result["evidence"]], [source["id"]])
+
+    async def test_newly_pictured_snow_reading_need_rechecks_manual_and_keeps_parameters(self):
+        model = Completion(reply(
+            answer="Snow 12的屏幕为12英寸触摸屏，机身重量约1050克（不含支架），标称续航约2.5至3小时。关于您想听朗读的需求，说明书未提及OCR或语音功能，无法确认该型号是否支持朗读，建议向卖家核实。",
+            facts=[fact("product_model", "Snow 12", "Snow 12", origin="image", image_id="photo-1", subject="Snow 12"),
+                   fact("weight", 1050, "机身重量约1050克", "g", origin="image", image_id="photo-1", subject="Snow 12")],
+            missing=["是否支持OCR及语音朗读功能"], next_steps=["询问卖家是否具备OCR"] ))
+        service = TaskService(model)
+        result = await service.process_turn({"text": "我主要在家看纸质书，偶尔带出门，读累了想听朗读。先记下这款的型号、屏幕、机身重量和标称续航，告诉我还有什么关键点不能确定。", "images": [image()]})
+        prompt = json.loads(model.messages[0][-1]["content"][0]["text"])
+        self.assertEqual(prompt["sources"], [])
+        self.assertEqual(result["meta"]["llm_calls"], 1)
+        for parameter in ("Snow 12", "12英寸", "约1050克", "约2.5至3小时"):
+            self.assertIn(parameter, result["answer"])
+        self.assertIn("该系列有朗读和无朗读版本", result["answer"])
+        self.assertIn("激活状态仍需确认", result["answer"])
+        self.assertNotIn("说明书未提及OCR", result["answer"])
+        self.assertNotIn("是否支持OCR及语音朗读功能", result["missing"])
+        self.assertEqual([e["source_id"] for e in result["evidence"]], ["aid-zoomax-snow12-ocr-version"])
+
+    async def test_reading_parameters_aloud_is_not_a_product_reading_feature_request(self):
+        answer = "Snow 12，屏幕12英寸，机身约1050克，标称续航约2.5至3小时。"
+        service = TaskService(Completion(reply(answer=answer)))
+        result = await service.process_turn({"text": "请朗读这台Snow 12的型号、屏幕、机身重量和续航", "images": [image()]})
+        self.assertEqual(result["answer"], answer)
+        self.assertNotIn("aid-zoomax-snow12-ocr-version", [e["source_id"] for e in result["evidence"]])
+
+    async def test_snow_reading_need_does_not_invent_support_after_manual_withdrawal(self):
+        service = TaskService(Completion(reply(answer="机身约1050克，朗读功能未确认。",
+            facts=[fact("product_model", "Snow 12", "Snow 12", origin="image", image_id="photo-1", subject="Snow 12")], missing=[])))
+        service.sources.pop("aid-zoomax-snow12-ocr-version")
+        result = await service.process_turn({"text": "读累了想听朗读，先看机身重量和关键缺项", "images": [image()]})
+        self.assertNotIn("该系列有朗读", result["answer"])
+        self.assertEqual(result["evidence"], [])
+
+    async def test_luna_reading_need_does_not_borrow_snow_version_evidence(self):
+        service = TaskService(Completion(reply(answer="Luna 6机身约228克，尚不能确认文字朗读功能。",
+            facts=[fact("product_model", "Luna 6", "Luna 6", origin="image", image_id="photo-1", subject="Luna 6")], missing=[])))
+        result = await service.process_turn({"text": "读累了想听朗读，先看机身重量和关键缺项", "images": [image()]})
+        self.assertNotIn("该系列有朗读", result["answer"])
+        self.assertNotIn("aid-zoomax-snow12-ocr-version", [e["source_id"] for e in result["evidence"]])
+
+    async def test_reading_need_preserves_parameters_before_same_clause_ocr_caveat(self):
+        service = TaskService(Completion(reply(
+            answer="Snow 12屏幕为12英寸、机身约1050克、标称续航约2.5至3小时但该型号是否支持OCR朗读尚未确认。",
+            facts=[fact("product_model", "Snow 12", "Snow 12", origin="image", image_id="photo-1", subject="Snow 12")], missing=[])))
+        result = await service.process_turn({"text": "读累了想听朗读，先看型号、屏幕、机身重量和续航", "images": [image()]})
+        for parameter in ("12英寸", "约1050克", "约2.5至3小时"):
+            self.assertIn(parameter, result["answer"])
+        self.assertNotIn("是否支持OCR朗读尚未确认", result["answer"])
+
+    async def test_registered_image_model_corrects_general_label_before_reading_guidance(self):
+        service = TaskService(Completion(reply(domain="general",
+            answer="Snow 12屏幕12英寸，机身约1050克，标称续航约2.5至3小时。图中未确认是否具备OCR朗读功能。",
+            facts=[fact("product_model", "Snow 12", "Snow 12", origin="image", image_id="photo-1", subject="Snow 12"),
+                   fact("screen_size", "12英寸", "12英寸", origin="image", image_id="photo-1", subject="Snow 12"),
+                   fact("battery_life", "约2.5至3小时", "约2.5至3小时", origin="image", image_id="photo-1", subject="Snow 12")], missing=["是否支持OCR及语音朗读功能"])))
+        result = await service.process_turn({"text": "我主要在家看纸质书，偶尔带出门，读累了想听朗读。先记下这款的型号、屏幕、机身重量和标称续航，告诉我还有什么关键点不能确定。", "images": [image()]})
+        self.assertEqual(result["state"]["domain"], "aid")
+        self.assertEqual(result["state"]["category"], "magnifier")
+        self.assertTrue(all(item["domain"] == "aid" for item in result["state"]["facts"]))
+        self.assertTrue(all(item["domain"] == "aid" for item in result["state"]["image_origins"]))
+        self.assertIn("该系列有朗读和无朗读版本", result["answer"])
+        self.assertIn("约1050克", result["answer"])
+        self.assertEqual([entry["source_id"] for entry in result["evidence"]], ["aid-zoomax-snow12-ocr-version"])
+
+    async def test_unknown_or_multiple_image_models_do_not_force_one_registered_aid(self):
+        for models in (("Unknown 12",), ("Snow 12", "Luna 6")):
+            with self.subTest(models=models):
+                service = TaskService(Completion(reply(domain="general", answer="需要核对具体型号和功能。", facts=[
+                    fact("product_model", model, model, origin="image", image_id="photo-1", subject=model) for model in models])))
+                result = await service.process_turn({"text": "读累了想听朗读，看看图片中的款式", "images": [image()]})
+                self.assertEqual(result["state"]["domain"], "general")
+                self.assertNotIn("aid-zoomax-snow12-ocr-version", [entry["source_id"] for entry in result["evidence"]])
+
     def setUp(self):
         self.sources = [
             dict(id="mag", title="放大器说明", url="https://example.org/mag", domain="aid",
@@ -148,7 +259,7 @@ class TaskServiceTests(unittest.IsolatedAsyncioTestCase):
                 fact("sale_configuration", "OCR版", "已选商品选项：Snow 12 OCR版",
                      origin="image", image_id="photo-2", subject="Snow 12")]),
             reply(answer="Luna 6机身重228克。", evidence=[
-                dict(source_id="aid-zoomax-luna6", quote="设备重228克。")]),
+                dict(source_id="aid-zoomax-luna6")]),
         )
         service = TaskService(complete=complete)
         first = await service.process_turn({"text": "这台 Snow 12 买来就能朗读吗？", "images": [image()]})

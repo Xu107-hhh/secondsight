@@ -1,0 +1,7 @@
+{
+  "ttsStatus": 200,
+  "asrStatus": 200,
+  "text": "请把第二段航空改为国航。",
+  "scope": "Synthetic cloud TTS to ASR only; no human microphone or speaker verification",
+  "validation_context": "Development worktree component check; not a frozen-source release gate. Final CI/archive and hosted checks are recorded separately."
+}

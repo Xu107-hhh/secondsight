@@ -18,8 +18,8 @@ import httpx
 
 
 CANDIDATE = "XuYi137/secondsight-v31-mobile"
-ALLOW = ["Dockerfile", "requirements.txt", "server.py", "realtime_service.py",
-         "task_service.py", "local_ocr.py", "data", "web"]
+ALLOW = ["Dockerfile", "requirements.txt", "requirements-lock.txt", "server.py", "realtime_service.py",
+         "task_service.py", "travel_rules.py", "local_ocr.py", "data", "web"]
 
 
 def git(directory, *args, env=None):
@@ -84,7 +84,7 @@ def main():
                     target.write_bytes(content)
         (runtime / "web" / "release.json").write_text(json.dumps(release) + "\n", encoding="utf-8")
         (runtime / "README.md").write_text(
-            "# 看见 V3.2 手机候选版\n\n拍照、读文字、实时互动、辅具信息与出行准备。\n"
+            "# 看见 " + release["version"] + " 候选版\n\n拍照、读文字、实时互动、辅具信息与出行准备。\n"
             "本空间的音视频功能联网处理；真实手机与读屏验收独立记录。\n\n源码：" + args.source + "\n",
             encoding="utf-8")
         secrets = api("GET", "/secrets")
@@ -96,7 +96,7 @@ def main():
                 api("PUT" if name in keys else "POST", "/secrets", {"key": name, "value": value})
         git(runtime, "add", "--", *ALLOW, "README.md")
         git(runtime, "diff", "--cached", "--check")
-        git(runtime, "commit", "-m", "Deploy V3.2 candidate from " + args.source)
+        git(runtime, "commit", "-m", "Deploy " + release["version"] + " candidate from " + args.source)
         environment = os.environ.copy()
         environment.update({"GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "http.extraHeader",
                             "GIT_CONFIG_VALUE_0": "Authorization: Basic " + base64.b64encode(("oauth2:" + token).encode()).decode(),

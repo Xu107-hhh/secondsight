@@ -1,0 +1,569 @@
+{
+  "origin": "http://127.0.0.1:7893",
+  "environment": "sequential HTTP real cloud calls; not a phone test",
+  "records": [
+    {
+      "label": "clear-parameters",
+      "path": "/task/turn",
+      "status": 200,
+      "ms": 6361,
+      "retry": 0,
+      "question": "我主要在家看纸质书，偶尔也会带出门。请帮我读一下这台的型号、屏幕大小、机身重量和标称续航，先别替我判断一定适不适合。",
+      "images": [
+        "m01.png"
+      ],
+      "result": {
+        "answer": "照片信息为模型观察，仍需核实。这台是Snow 12，屏幕为12英寸触摸屏，机身重量约1050克（2.3磅），标称续航约为连续使用2.5至3小时。以上参数来自所给说明页，未对是否适合您的使用场景做判断。",
+        "speech": "照片信息为模型观察，仍需核实。这台是Snow 12，屏幕为12英寸触摸屏，机身重量约1050克（2.3磅），标称续航约为连续使用2.5至3小时。以上参数来自所给说明页，未对是否适合您的使用场景做判断。",
+        "evidence": [],
+        "missing": [],
+        "next_steps": [],
+        "changes": [
+          "任务领域从general切换为aid，保留已确认用户条件。",
+          "照片已更新，已清除被替换或移除图片的观察，并重新核对。",
+          "用户条件或产品信息已更新，已重新判断。"
+        ],
+        "warnings": [],
+        "comparisons": [],
+        "meta": {
+          "model": "qwen3.8-flash",
+          "latency_ms": 6344,
+          "llm_calls": 1
+        },
+        "journey_view": {
+          "legs": [],
+          "changed_leg_ids": []
+        }
+      }
+    },
+    {
+      "label": "snow-first",
+      "path": "/task/turn",
+      "status": 200,
+      "ms": 3726,
+      "retry": 0,
+      "question": "我在考虑买这款Snow 12，在家看纸质书，看累了希望能听朗读。这台买来就能把文字读给我听吗？",
+      "images": [
+        "m02.webp"
+      ],
+      "result": {
+        "answer": "目前不能确认这台 Snow 12 所选版本。请补拍已选套餐或订单选项，让型号与版本同框。朗读激活状态仍需确认。该系列有朗读和无朗读版本，升级需问经销商。问卖家：我选的 Snow 12 到手能直接朗读吗？需另购激活或升级吗？请演示。",
+        "speech": "目前不能确认这台 Snow 12 所选版本。请补拍已选套餐或订单选项，让型号与版本同框。朗读激活状态仍需确认。该系列有朗读和无朗读版本，升级需问经销商。问卖家：我选的 Snow 12 到手能直接朗读吗？需另购激活或升级吗？请演示。",
+        "evidence": [
+          {
+            "source_id": "aid-zoomax-snow12-ocr-version",
+            "quote": "第18页说明，购买不含OCR和文字转语音功能的版本，若希望升级，应联系经销商或Zoomax。扫码激活写在给经销商的升级备注中，不代表所有在售版本到手都需要用户扫码。第21页说明不含文字转语音的版本有30次免费试用机会。手册不能确认具体销售选项是否已开通、是否还有试用次数或升级费用。",
+            "title": "Zoomax Snow 12 User Guide V1.5 · 朗读配置、试用与升级",
+            "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+            "location": "User Guide V1.5 印刷第18、21页（PDF第22、25页），经销商备注和第6节，英文手册中文转述",
+            "verified_on": "2026-11-05"
+          }
+        ],
+        "missing": [
+          "所选版本",
+          "实机朗读激活证明"
+        ],
+        "next_steps": [
+          "问卖家：我选的 Snow 12 到手能直接朗读吗？需另购激活或升级吗？请演示。"
+        ],
+        "changes": [
+          "任务领域从general切换为aid，保留已确认用户条件。",
+          "照片已更新，已清除被替换或移除图片的观察，并重新核对。"
+        ],
+        "warnings": [],
+        "comparisons": [],
+        "meta": {
+          "model": "qwen3.8-flash",
+          "latency_ms": 3719,
+          "llm_calls": 1
+        },
+        "journey_view": {
+          "legs": [],
+          "changed_leg_ids": []
+        }
+      }
+    },
+    {
+      "label": "snow-supplement",
+      "path": "/task/turn",
+      "status": 200,
+      "ms": 3733,
+      "retry": 0,
+      "question": "商家又发来这一页说明。请结合它看看，现在能确认我准备买的这一台吗，还缺什么信息？",
+      "images": [
+        "m02.webp",
+        "m03.png"
+      ],
+      "result": {
+        "answer": "目前不能确认这台 Snow 12 所选版本。请补拍已选套餐或订单选项，让型号与版本同框。朗读激活状态仍需确认。该系列有朗读和无朗读版本，升级需问经销商。问卖家：我选的 Snow 12 到手能直接朗读吗？需另购激活或升级吗？请演示。",
+        "speech": "目前不能确认这台 Snow 12 所选版本。请补拍已选套餐或订单选项，让型号与版本同框。朗读激活状态仍需确认。该系列有朗读和无朗读版本，升级需问经销商。问卖家：我选的 Snow 12 到手能直接朗读吗？需另购激活或升级吗？请演示。",
+        "evidence": [
+          {
+            "source_id": "aid-zoomax-snow12-ocr-version",
+            "quote": "第18页说明，购买不含OCR和文字转语音功能的版本，若希望升级，应联系经销商或Zoomax。扫码激活写在给经销商的升级备注中，不代表所有在售版本到手都需要用户扫码。第21页说明不含文字转语音的版本有30次免费试用机会。手册不能确认具体销售选项是否已开通、是否还有试用次数或升级费用。",
+            "title": "Zoomax Snow 12 User Guide V1.5 · 朗读配置、试用与升级",
+            "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+            "location": "User Guide V1.5 印刷第18、21页（PDF第22、25页），经销商备注和第6节，英文手册中文转述",
+            "verified_on": "2026-11-05"
+          }
+        ],
+        "missing": [
+          "所选版本",
+          "实机朗读激活证明"
+        ],
+        "next_steps": [
+          "问卖家：我选的 Snow 12 到手能直接朗读吗？需另购激活或升级吗？请演示。"
+        ],
+        "changes": [
+          "照片已更新，已清除被替换或移除图片的观察，并重新核对。"
+        ],
+        "warnings": [],
+        "comparisons": [],
+        "meta": {
+          "model": "qwen3.8-flash",
+          "latency_ms": 3735,
+          "llm_calls": 1
+        },
+        "journey_view": {
+          "legs": [],
+          "changed_leg_ids": []
+        }
+      }
+    },
+    {
+      "label": "snow-simulated-seller",
+      "path": "/task/turn",
+      "status": 200,
+      "ms": 5618,
+      "retry": 0,
+      "question": "我问清楚了，商品选项标的是不含OCR和文字转语音的版本，尚未升级。我还是希望看累了能听，接下来该确认什么？",
+      "images": [
+        "m02.webp",
+        "m03.png"
+      ],
+      "result": {
+        "answer": "据你提供的信息，所选版本是不含OCR和文字转语音的版本，尚未升级。朗读激活状态仍需确认。该系列有朗读和无朗读版本，升级需问经销商。问卖家：这台 Snow 12 升级朗读的条件和费用是什么？请用实机演示并确认是否已开通。",
+        "speech": "据你提供的信息，所选版本是不含OCR和文字转语音的版本，尚未升级。朗读激活状态仍需确认。该系列有朗读和无朗读版本，升级需问经销商。问卖家：这台 Snow 12 升级朗读的条件和费用是什么？请用实机演示并确认是否已开通。",
+        "evidence": [
+          {
+            "source_id": "aid-zoomax-snow12-ocr-version",
+            "quote": "第18页说明，购买不含OCR和文字转语音功能的版本，若希望升级，应联系经销商或Zoomax。扫码激活写在给经销商的升级备注中，不代表所有在售版本到手都需要用户扫码。第21页说明不含文字转语音的版本有30次免费试用机会。手册不能确认具体销售选项是否已开通、是否还有试用次数或升级费用。",
+            "title": "Zoomax Snow 12 User Guide V1.5 · 朗读配置、试用与升级",
+            "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+            "location": "User Guide V1.5 印刷第18、21页（PDF第22、25页），经销商备注和第6节，英文手册中文转述",
+            "verified_on": "2026-11-05"
+          }
+        ],
+        "missing": [
+          "实机朗读激活证明"
+        ],
+        "next_steps": [
+          "问卖家：这台 Snow 12 升级朗读的条件和费用是什么？请用实机演示并确认是否已开通。"
+        ],
+        "changes": [
+          "用户条件或产品信息已更新，已重新判断。"
+        ],
+        "warnings": [],
+        "comparisons": [],
+        "meta": {
+          "model": "qwen3.8-flash",
+          "latency_ms": 5609,
+          "llm_calls": 1
+        },
+        "journey_view": {
+          "legs": [],
+          "changed_leg_ids": []
+        }
+      }
+    },
+    {
+      "label": "switch-start",
+      "path": "/task/turn",
+      "status": 200,
+      "ms": 5756,
+      "retry": 0,
+      "question": "我主要在家看纸质书，偶尔带出门，读累了想听朗读。先记下这款的型号、屏幕、机身重量和标称续航，告诉我还有什么关键点不能确定。",
+      "images": [
+        "m01.png"
+      ],
+      "result": {
+        "answer": "照片参数为模型观察，仍需核实。Snow 12的屏幕为12英寸触摸屏，机身重量约1050克（2.3磅），标称续航约2.5至3小时连续使用。目前不能确认这台 Snow 12 所选版本。请补拍已选套餐或订单选项，让型号与版本同框。朗读激活状态仍需确认。该系列有朗读和无朗读版本，升级需问经销商。问卖家：我选的 Snow 12 到手能直接朗读吗？需另购激活或升级吗？请演示。",
+        "speech": "照片参数为模型观察，仍需核实。Snow 12的屏幕为12英寸触摸屏，机身重量约1050克（2.3磅），标称续航约2.5至3小时连续使用。目前不能确认这台 Snow 12 所选版本。请补拍已选套餐或订单选项，让型号与版本同框。朗读激活状态仍需确认。该系列有朗读和无朗读版本，升级需问经销商。问卖家：我选的 Snow 12 到手能直接朗读吗？需另购激活或升级吗？请演示。",
+        "evidence": [
+          {
+            "source_id": "aid-zoomax-snow12-ocr-version",
+            "quote": "第18页说明，购买不含OCR和文字转语音功能的版本，若希望升级，应联系经销商或Zoomax。扫码激活写在给经销商的升级备注中，不代表所有在售版本到手都需要用户扫码。第21页说明不含文字转语音的版本有30次免费试用机会。手册不能确认具体销售选项是否已开通、是否还有试用次数或升级费用。",
+            "title": "Zoomax Snow 12 User Guide V1.5 · 朗读配置、试用与升级",
+            "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+            "location": "User Guide V1.5 印刷第18、21页（PDF第22、25页），经销商备注和第6节，英文手册中文转述",
+            "verified_on": "2026-11-05"
+          }
+        ],
+        "missing": [
+          "所选版本",
+          "实机朗读激活证明"
+        ],
+        "next_steps": [
+          "问卖家：我选的 Snow 12 到手能直接朗读吗？需另购激活或升级吗？请演示。"
+        ],
+        "changes": [
+          "任务领域从general切换为aid，保留已确认用户条件。",
+          "照片已更新，已清除被替换或移除图片的观察，并重新核对。",
+          "用户条件或产品信息已更新，已重新判断。"
+        ],
+        "warnings": [],
+        "comparisons": [],
+        "meta": {
+          "model": "qwen3.8-flash",
+          "latency_ms": 5750,
+          "llm_calls": 1
+        },
+        "journey_view": {
+          "legs": [],
+          "changed_leg_ids": []
+        }
+      }
+    },
+    {
+      "label": "switch-luna",
+      "path": "/task/turn",
+      "status": 200,
+      "ms": 7543,
+      "retry": 0,
+      "question": "我换成这款了。请更新当前型号和这些参数，算一下机身比上一款轻多少。我的阅读和听读需求没变，这款的朗读功能现在能确认吗？",
+      "images": [
+        "m01.png",
+        "m04.png",
+        "m05.png"
+      ],
+      "result": {
+        "answer": "照片信息为模型观察，仍需核实。当前型号为Luna 6，屏幕5.5英寸，机身重量约228克，标称续航超过4小时。相比上一款Snow 12的1050克，机身轻了约822克。关于朗读功能，手册仅提到系统声音设置，未说明是否支持OCR文字识别与朗读，因此暂不能确认该功能已开通或可用。",
+        "speech": "照片信息为模型观察，仍需核实。当前型号为Luna 6，屏幕5.5英寸，机身重量约228克，标称续航超过4小时。相比上一款Snow 12的1050克，机身轻了约822克。关于朗读功能，手册仅提到系统声音设置，未说明是否支持OCR文字识别与朗读，因此暂不能确认该功能已开通或可用。",
+        "evidence": [
+          {
+            "source_id": "aid-zoomax-luna6-sound-and-view",
+            "quote": "Luna 6 通过开合手柄切换近看和远看，手册介绍放大、对比度模式与系统声音设置。手册所述声音开关控制系统声音，无法据此确认可把纸质文字识别并朗读。当前核对的手册和厂家产品页未给出本型号的OCR/TTS开通或试用依据。",
+            "title": "Zoomax Luna 6 User Guide V1.4 · 放大阅读与系统声音",
+            "url": "https://zoomax.com/wp-content/uploads/2026/01/Luna-6-User-Guide-V1.4.pdf",
+            "location": "印刷第9–10、13–14、22–23页（PDF第14–15、18–19、27–28页），第4.3–4.5、5.1.3、8节，英文手册中文转述",
+            "verified_on": "2026-11-05"
+          }
+        ],
+        "missing": [],
+        "next_steps": [
+          "向卖家确认Luna 6的具体销售版本是否包含OCR/TTS朗读功能，以及是否需要额外购买升级包"
+        ],
+        "changes": [
+          "照片已更新，已清除被替换或移除图片的观察，并重新核对。",
+          "产品已变化，旧产品参数和旧结论已失效。",
+          "用户条件或产品信息已更新，已重新判断。"
+        ],
+        "warnings": [],
+        "comparisons": [],
+        "meta": {
+          "model": "qwen3.8-flash",
+          "latency_ms": 7532,
+          "llm_calls": 1
+        },
+        "journey_view": {
+          "legs": [],
+          "changed_leg_ids": []
+        }
+      }
+    },
+    {
+      "label": "rail-24小时",
+      "path": "/task/turn",
+      "status": 200,
+      "ms": 7,
+      "retry": 0,
+      "question": "我有高铁票，现在距发车还有24小时，怎么申请进站引导？",
+      "images": [],
+      "result": {
+        "answer": "现在可通过铁路12306线上申请重点旅客服务。填写有效车票信息、实际乘车站、服务需求及相关证明材料。办理时限见12306《重点旅客预约服务说明》第4条。能否受理以铁路核验为准。",
+        "speech": "现在可通过铁路12306线上申请重点旅客服务。填写有效车票信息、实际乘车站、服务需求及相关证明材料。办理时限见12306《重点旅客预约服务说明》第4条。能否受理以铁路核验为准。",
+        "evidence": [
+          {
+            "source_id": "rail-12306-appointment-time",
+            "quote": "特殊重点旅客预约须在乘车前6小时线上提交申请\n不足6小时的应到乘车站现场提出申请，办理时限应不晚于乘车站列车开车前60分钟。",
+            "title": "重点旅客预约服务说明 — 中国铁路12306",
+            "url": "https://kyfw.12306.cn/otn/view/icentre_qxyyInfo.html",
+            "location": "当前可见说明第4条；原文节选（省去填写材料段，换行分隔；页面未标版本）",
+            "verified_on": "2026-11-04"
+          }
+        ],
+        "missing": [],
+        "next_steps": [
+          "现在可通过铁路12306线上申请重点旅客服务。"
+        ],
+        "changes": [],
+        "warnings": [],
+        "comparisons": [],
+        "meta": {
+          "model": "qwen3.8-flash",
+          "latency_ms": 0,
+          "llm_calls": 0
+        },
+        "journey_view": {
+          "legs": [],
+          "changed_leg_ids": []
+        }
+      },
+      "expected_channel_present": true
+    },
+    {
+      "label": "rail-4小时",
+      "path": "/task/turn",
+      "status": 200,
+      "ms": 5,
+      "retry": 0,
+      "question": "我有高铁票，现在距发车还有4小时，怎么申请进站引导？",
+      "images": [],
+      "result": {
+        "answer": "现在到实际乘车站现场提出申请。请在开车前60分钟办理截止前提出进站引导需求。办理时限见12306《重点旅客预约服务说明》第4条。能否受理以铁路核验为准。",
+        "speech": "现在到实际乘车站现场提出申请。请在开车前60分钟办理截止前提出进站引导需求。办理时限见12306《重点旅客预约服务说明》第4条。能否受理以铁路核验为准。",
+        "evidence": [
+          {
+            "source_id": "rail-12306-appointment-time",
+            "quote": "特殊重点旅客预约须在乘车前6小时线上提交申请\n不足6小时的应到乘车站现场提出申请，办理时限应不晚于乘车站列车开车前60分钟。",
+            "title": "重点旅客预约服务说明 — 中国铁路12306",
+            "url": "https://kyfw.12306.cn/otn/view/icentre_qxyyInfo.html",
+            "location": "当前可见说明第4条；原文节选（省去填写材料段，换行分隔；页面未标版本）",
+            "verified_on": "2026-11-04"
+          }
+        ],
+        "missing": [],
+        "next_steps": [
+          "现在到实际乘车站现场提出申请。"
+        ],
+        "changes": [],
+        "warnings": [],
+        "comparisons": [],
+        "meta": {
+          "model": "qwen3.8-flash",
+          "latency_ms": 16,
+          "llm_calls": 0
+        },
+        "journey_view": {
+          "legs": [],
+          "changed_leg_ids": []
+        }
+      },
+      "expected_channel_present": true
+    },
+    {
+      "label": "rail-6小时05分钟",
+      "path": "/task/turn",
+      "status": 200,
+      "ms": 5,
+      "retry": 0,
+      "question": "我有高铁票，现在距发车还有6小时05分钟，怎么申请进站引导？",
+      "images": [],
+      "result": {
+        "answer": "现在可通过铁路12306线上申请重点旅客服务。填写有效车票信息、实际乘车站、服务需求及相关证明材料。办理时限见12306《重点旅客预约服务说明》第4条。能否受理以铁路核验为准。",
+        "speech": "现在可通过铁路12306线上申请重点旅客服务。填写有效车票信息、实际乘车站、服务需求及相关证明材料。办理时限见12306《重点旅客预约服务说明》第4条。能否受理以铁路核验为准。",
+        "evidence": [
+          {
+            "source_id": "rail-12306-appointment-time",
+            "quote": "特殊重点旅客预约须在乘车前6小时线上提交申请\n不足6小时的应到乘车站现场提出申请，办理时限应不晚于乘车站列车开车前60分钟。",
+            "title": "重点旅客预约服务说明 — 中国铁路12306",
+            "url": "https://kyfw.12306.cn/otn/view/icentre_qxyyInfo.html",
+            "location": "当前可见说明第4条；原文节选（省去填写材料段，换行分隔；页面未标版本）",
+            "verified_on": "2026-11-04"
+          }
+        ],
+        "missing": [],
+        "next_steps": [
+          "现在可通过铁路12306线上申请重点旅客服务。"
+        ],
+        "changes": [],
+        "warnings": [],
+        "comparisons": [],
+        "meta": {
+          "model": "qwen3.8-flash",
+          "latency_ms": 0,
+          "llm_calls": 0
+        },
+        "journey_view": {
+          "legs": [],
+          "changed_leg_ids": []
+        }
+      },
+      "expected_channel_present": true
+    },
+    {
+      "label": "rail-6小时",
+      "path": "/task/turn",
+      "status": 200,
+      "ms": 5,
+      "retry": 0,
+      "question": "我有高铁票，现在距发车还有6小时，怎么申请进站引导？",
+      "images": [],
+      "result": {
+        "answer": "现在可通过铁路12306线上申请重点旅客服务。填写有效车票信息、实际乘车站、服务需求及相关证明材料。办理时限见12306《重点旅客预约服务说明》第4条。能否受理以铁路核验为准。",
+        "speech": "现在可通过铁路12306线上申请重点旅客服务。填写有效车票信息、实际乘车站、服务需求及相关证明材料。办理时限见12306《重点旅客预约服务说明》第4条。能否受理以铁路核验为准。",
+        "evidence": [
+          {
+            "source_id": "rail-12306-appointment-time",
+            "quote": "特殊重点旅客预约须在乘车前6小时线上提交申请\n不足6小时的应到乘车站现场提出申请，办理时限应不晚于乘车站列车开车前60分钟。",
+            "title": "重点旅客预约服务说明 — 中国铁路12306",
+            "url": "https://kyfw.12306.cn/otn/view/icentre_qxyyInfo.html",
+            "location": "当前可见说明第4条；原文节选（省去填写材料段，换行分隔；页面未标版本）",
+            "verified_on": "2026-11-04"
+          }
+        ],
+        "missing": [],
+        "next_steps": [
+          "现在可通过铁路12306线上申请重点旅客服务。"
+        ],
+        "changes": [],
+        "warnings": [],
+        "comparisons": [],
+        "meta": {
+          "model": "qwen3.8-flash",
+          "latency_ms": 0,
+          "llm_calls": 0
+        },
+        "journey_view": {
+          "legs": [],
+          "changed_leg_ids": []
+        }
+      },
+      "expected_channel_present": true
+    },
+    {
+      "label": "rail-5小时55分钟",
+      "path": "/task/turn",
+      "status": 200,
+      "ms": 6,
+      "retry": 0,
+      "question": "我有高铁票，现在距发车还有5小时55分钟，怎么申请进站引导？",
+      "images": [],
+      "result": {
+        "answer": "现在到实际乘车站现场提出申请。请在开车前60分钟办理截止前提出进站引导需求。办理时限见12306《重点旅客预约服务说明》第4条。能否受理以铁路核验为准。",
+        "speech": "现在到实际乘车站现场提出申请。请在开车前60分钟办理截止前提出进站引导需求。办理时限见12306《重点旅客预约服务说明》第4条。能否受理以铁路核验为准。",
+        "evidence": [
+          {
+            "source_id": "rail-12306-appointment-time",
+            "quote": "特殊重点旅客预约须在乘车前6小时线上提交申请\n不足6小时的应到乘车站现场提出申请，办理时限应不晚于乘车站列车开车前60分钟。",
+            "title": "重点旅客预约服务说明 — 中国铁路12306",
+            "url": "https://kyfw.12306.cn/otn/view/icentre_qxyyInfo.html",
+            "location": "当前可见说明第4条；原文节选（省去填写材料段，换行分隔；页面未标版本）",
+            "verified_on": "2026-11-04"
+          }
+        ],
+        "missing": [],
+        "next_steps": [
+          "现在到实际乘车站现场提出申请。"
+        ],
+        "changes": [],
+        "warnings": [],
+        "comparisons": [],
+        "meta": {
+          "model": "qwen3.8-flash",
+          "latency_ms": 0,
+          "llm_calls": 0
+        },
+        "journey_view": {
+          "legs": [],
+          "changed_leg_ids": []
+        }
+      },
+      "expected_channel_present": true
+    },
+    {
+      "label": "rail-60分钟",
+      "path": "/task/turn",
+      "status": 200,
+      "ms": 6,
+      "retry": 0,
+      "question": "我有高铁票，现在距发车还有60分钟，怎么申请进站引导？",
+      "images": [],
+      "result": {
+        "answer": "现在已到现场办理截止点，请立即联系实际乘车站现场提出申请。办理时限见12306《重点旅客预约服务说明》第4条。能否受理以铁路核验为准。",
+        "speech": "现在已到现场办理截止点，请立即联系实际乘车站现场提出申请。办理时限见12306《重点旅客预约服务说明》第4条。能否受理以铁路核验为准。",
+        "evidence": [
+          {
+            "source_id": "rail-12306-appointment-time",
+            "quote": "特殊重点旅客预约须在乘车前6小时线上提交申请\n不足6小时的应到乘车站现场提出申请，办理时限应不晚于乘车站列车开车前60分钟。",
+            "title": "重点旅客预约服务说明 — 中国铁路12306",
+            "url": "https://kyfw.12306.cn/otn/view/icentre_qxyyInfo.html",
+            "location": "当前可见说明第4条；原文节选（省去填写材料段，换行分隔；页面未标版本）",
+            "verified_on": "2026-11-04"
+          }
+        ],
+        "missing": [],
+        "next_steps": [
+          "现在已到现场办理截止点，请立即联系实际乘车站现场提出申请。"
+        ],
+        "changes": [],
+        "warnings": [],
+        "comparisons": [],
+        "meta": {
+          "model": "qwen3.8-flash",
+          "latency_ms": 16,
+          "llm_calls": 0
+        },
+        "journey_view": {
+          "legs": [],
+          "changed_leg_ids": []
+        }
+      },
+      "expected_channel_present": true
+    },
+    {
+      "label": "rail-59分钟",
+      "path": "/task/turn",
+      "status": 200,
+      "ms": 5,
+      "retry": 0,
+      "question": "我有高铁票，现在距发车还有59分钟，怎么申请进站引导？",
+      "images": [],
+      "result": {
+        "answer": "常规申请时限已过，请立即联系实际乘车站工作人员询问现场能否提供协助。办理时限见12306《重点旅客预约服务说明》第4条。能否受理以铁路核验为准。",
+        "speech": "常规申请时限已过，请立即联系实际乘车站工作人员询问现场能否提供协助。办理时限见12306《重点旅客预约服务说明》第4条。能否受理以铁路核验为准。",
+        "evidence": [
+          {
+            "source_id": "rail-12306-appointment-time",
+            "quote": "特殊重点旅客预约须在乘车前6小时线上提交申请\n不足6小时的应到乘车站现场提出申请，办理时限应不晚于乘车站列车开车前60分钟。",
+            "title": "重点旅客预约服务说明 — 中国铁路12306",
+            "url": "https://kyfw.12306.cn/otn/view/icentre_qxyyInfo.html",
+            "location": "当前可见说明第4条；原文节选（省去填写材料段，换行分隔；页面未标版本）",
+            "verified_on": "2026-11-04"
+          }
+        ],
+        "missing": [],
+        "next_steps": [
+          "常规申请时限已过，请立即联系实际乘车站工作人员询问现场能否提供协助。"
+        ],
+        "changes": [],
+        "warnings": [],
+        "comparisons": [],
+        "meta": {
+          "model": "qwen3.8-flash",
+          "latency_ms": 0,
+          "llm_calls": 0
+        },
+        "journey_view": {
+          "legs": [],
+          "changed_leg_ids": []
+        }
+      },
+      "expected_channel_present": true
+    }
+  ],
+  "timing": {
+    "/task/visual": {
+      "successful_samples": 0,
+      "median_ms": null,
+      "p95_ms": null
+    },
+    "/task/turn": {
+      "successful_samples": 13,
+      "median_ms": 7,
+      "p95_ms": 7543
+    }
+  },
+  "http_failures": 0,
+  "validation_source_commit": "81b385b1061ce2b780db8ba59a2aea03b6eb56a9"
+}

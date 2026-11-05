@@ -20,13 +20,22 @@ models: #关联模型
 license: Apache License 2.0
 ---
 
-# 看见 SecondSight V3.2 rc.5
+# 看见 SecondSight V3.3 候选版
 
 以视障用户为核心，帮助读懂辅具商品信息、查清适用的出行规定。直接输入或粘贴问题，也可以添加商品截图、拍照或说话，不要求先填写用户档案。各场景共用输入方式；手动切换场景会先确认，再开始新任务并清空本次照片、草稿和回答。
 
-手机打开先进入取景页，可以「帮我看」「买对辅具」或「出行准备」。语音、相册和文字可直接操作。协作基线为 `master`，版本为 `3.2.0-rc.5`。四人分工、现场安排和验收项见 [V3.2 决赛交接](docs/v3.2-finals.md)。指定 Intel 电脑的安装步骤见 [V3 赛前交接](docs/v3-prep.md)。
+手机打开先进入取景页，可以「帮我看」「买对辅具」或「出行准备」。语音、相册和文字可直接操作。协作基线为GitHub `master`，本轮分支为 `feat/secondsight-v33`，实际版本见 `VERSION`。[四人总入口#8](https://github.com/Xu107-hhh/secondsight/issues/8)、[V3.3计划](docs/v3.3-plan.md)和[协作指南](docs/团队协作指南.md)记录任务与验收。指定 Intel 电脑的安装步骤见 [V3 赛前交接](docs/v3-prep.md)。
 
 源码版本与魔搭部署版本独立记录。[候选体验空间](https://www.modelscope.cn/studios/XuYi137/secondsight-v31-mobile?mode=full)提供决赛候选预览。部署对应的版本与源码提交见运行页面的 `release.json`。具体边界见 [验证与发布记录](docs/v3.2-verification.md)。[V3 原体验链接](https://www.modelscope.cn/studios/XuYi137/secondsight-v3-mobile?mode=full)保持不变。
+
+## V3.3 本轮新增
+
+- 最多两段中国大陆铁路或本版国内航空行程。文字/语音先生成可编辑确认卡，也可手动填写；确认后才按实际承运人、航班号航司、引导/导盲犬需求和时间核对。改航司撤回旧依据，其他段保留条件并重新核对时间。
+- 航空有限覆盖东航/上航、国航国内行程。轮椅电池、地铁、国际航线和代预约不在本轮范围，结果是准备建议，不是申请或批准状态。
+- 主动保存阅读版结果后，可在同一浏览器查看、逐条删除或导出文本。保存带来源和核验时间，不包含签名会话、照片、录音；重新核对新建任务并再次确认条件。
+- 厂家知识、图中观察、用户口述和卖家回复继续区分。详见[来源迁移账本](docs/v3.3-sources.md)和[20类验收模板](docs/validation-pack/v33-acceptance.md)，模板不代表通过成绩。
+
+当前实际验证及未完成项见[V3.3验证记录](docs/v3.3-verification.md)。
 
 ## 怎样使用
 
@@ -43,7 +52,7 @@ license: Apache License 2.0
 
 三个场景均可点「实时互动」，确认后直接说话；「出行准备」只使用麦克风，其他场景也传输相机画面。开口或点「打断回答」可打断，点「结束互动」关闭麦克风和连接、保留取景；切后台或断网关闭全部媒体。开始实时互动会停止普通观察、录音和播报。明确询问规格、配置或出行规则时，保留原话与当前清晰图片进入核对草稿，确认后发送，避免直接播报低清视频中的错误参数。旧观察在“更多 → 自动观察 / 画面变化提醒”独立使用。
 
-已登记资料主要涉及 Snow 12、Luna 6、部分 Ambutech 盲杖信息和有限的铁路／航空规则。资料有型号、承运人、地区与核验日期边界，详见 [来源目录](docs/v2-sources.md)。首轮验收聚焦辅具信息与铁路条件变化，不能由此宣称覆盖全部辅具和全部出行政策。
+已登记资料主要涉及 Snow 12、Luna 6、部分 Ambutech 盲杖信息和有限的铁路／航空规则。资料有型号、承运人、地区与核验日期边界，详见 [V3.3来源目录](docs/v3.3-sources.md)。首轮验收聚焦辅具信息与铁路条件变化，不能由此宣称覆盖全部辅具和全部出行政策。
 
 ## Windows 本地运行
 
@@ -53,8 +62,16 @@ license: Apache License 2.0
 git clone https://github.com/Xu107-hhh/secondsight.git
 Set-Location -LiteralPath 'secondsight'
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-ocr.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-ocr.txt -c requirements-lock.txt
 ```
+
+如持有控制台导出的业务空间CSV，可用启动器：
+
+~~~powershell
+.\.venv\Scripts\python.exe scripts/run_local.py --config-csv 'C:\私有目录\业务空间-apiKey.csv' --port 7893
+~~~
+
+启动器按字段读取完整Key，校验专属地址、业务空间和地域，只注入服务进程，不保存或打印秘密。不要用正则截取新格式Key，也不要把CSV提交Git或打入备份。服务只监听127.0.0.1。
 
 本机读字使用 OCR 依赖中的预置模型，无需百炼 API Key。云端问答、语音转写和回答播报需要百炼 API Key 及服务额度。服务读取进程环境变量。可在当前终端输入密钥后启动：
 
@@ -67,7 +84,7 @@ $secondSightKey.Dispose()
 
 打开 <http://127.0.0.1:7862>。端口已占用时选另一个空闲端口，避免误连旧服务。关闭终端会结束该终端环境；密钥不得进入截图、日志、CSV附件或 Git。
 
-实时互动另需设置 `REALTIME_WORKSPACE_ID` 为百炼业务空间 ID，`REALTIME_REGION` 默认 `cn-beijing`；空间、地域和 `DASHSCOPE_API_KEY` 必须相互匹配。当前实时模型为 `qwen3.8-omni-flash-realtime`。设置环境变量后重启服务；`/realtime/health` 的配置就绪仅表示必要配置存在，不证明真实连接或实际出声已通过。未配置时仍可使用原有功能。
+实时互动另需设置 `REALTIME_WORKSPACE_ID` 为百炼业务空间 ID，`REALTIME_REGION` 默认 `cn-beijing`；空间、地域和 `DASHSCOPE_API_KEY` 必须相互匹配。普通问答及SDK语音也使用该业务空间专属网关；可用 `DASHSCOPE_WORKSPACE` / `DASHSCOPE_REGION` 显式指定。当前实时模型为 `qwen3.8-omni-flash-realtime`。设置环境变量后重启服务；`/realtime/health` 的配置就绪仅表示必要配置存在，不证明真实连接或实际出声已通过。未配置时仍可使用原有功能。
 
 若托管平台重写内部 Host，设置 `REALTIME_PUBLIC_ORIGIN` 为该应用精确的 HTTPS 来源（不含路径），例如候选应用的 `.ms.show` 域名；发布脚本从已核对的候选配置自动设置。本地运行不必配置，不接受通配来源或客户端指定上游地址。
 
@@ -75,7 +92,7 @@ $secondSightKey.Dispose()
 
 ### 录音与浏览器
 
-普通录音沿用浏览器采集与 Web Audio 重采样，实时通话使用 WebRTC 音视频轨道。用户已分别确认桌面和手机能获得实时回答并插话打断。历史内置浏览器曾采集到静音，人工验证优先使用外部 Edge 或 Chrome。当前结果见 [V3.2 验证记录](docs/v3.2-verification.md)；手机连续10轮、读屏和其他设备仍需独立验收。
+普通录音沿用浏览器采集与 Web Audio 重采样，实时通话使用 WebRTC 音视频轨道。用户已分别确认桌面和手机能获得实时回答并插话打断。历史内置浏览器曾采集到静音，人工验证优先使用外部 Edge 或 Chrome。当前结果见 [V3.3验证记录](docs/v3.3-verification.md)；手机连续10轮、读屏和其他设备仍需独立验收。
 
 ## 测试与评测
 
@@ -84,7 +101,7 @@ $secondSightKey.Dispose()
 node --test tests/*.test.cjs
 ```
 
-自动测试验证软件行为，不是模型准确率或目标用户使用效果。真实复测包含辅具读参、补配置说明、换型号、铁路条件变化和真人语音；首次失败和复试分开留档。本轮证据与未完成项见 [V3.2 决赛交接](docs/v3.2-finals.md)，较早结果见 [V2 验证记录](docs/v2-verification.md)和 [V3.1 验证记录](docs/v3.1-mobile.md)。
+自动测试验证软件行为，不是模型准确率或目标用户使用效果。真实复测包含辅具读参、补配置说明、换型号、铁路条件变化和真人语音；首次失败和复试分开留档。本轮证据与未完成项见 [V3.3计划](docs/v3.3-plan.md)，较早结果见 [V2 验证记录](docs/v2-verification.md)和 [V3.1 验证记录](docs/v3.1-mobile.md)。
 
 队友拉取仓库后可直接使用 [三任务验证包](docs/validation-pack/README.md)：六张原始素材已随仓库提供，逐轮提问与人工评分分开。只向模型提交对应图片和任务原话，不上传评分文件。
 
@@ -101,11 +118,11 @@ node --test tests/*.test.cjs
 | 对话状态、来源与回答组织 | `task_service.py` |
 | 已核验资料 | `data/sources.json` |
 | 团队同步和分支流程 | [协作指南](docs/团队协作指南.md) |
-| 四人任务、现场安排和验收要求 | [V3.2 决赛交接](docs/v3.2-finals.md) |
-| 当前测试记录与真机待验收 | [V3.2 验证记录](docs/v3.2-verification.md) |
+| 四人任务、现场安排和验收要求 | [V3.3计划](docs/v3.3-plan.md) |
+| 当前测试记录与真机待验收 | [V3.3验证记录](docs/v3.3-verification.md) |
 | 需求依据与引用边界 | [研究证据](docs/research-evidence.md) |
 | v1回退与隔离 | [回退说明](docs/v1-rollback.md) |
 
-任务与照片只保留在当前页面，刷新或新对话后清空；浏览器仅保存字号、语速和自动朗读偏好。任务状态由单个服务进程签名，服务重启后需要新建对话。联网问答、转写和实时互动使用云服务；安装OCR依赖的本机版可离线读字，手机线上版仍联网处理。当前不提供账号同步或系统级语音唤醒。
+任务与照片只保留在当前页面，刷新或新对话后清空；浏览器保存阅读偏好，以及用户主动保存的核对结果副本。副本仅供阅读，不能恢复旧签名会话。任务状态由单个服务进程签名，服务重启后需要新建对话。联网问答、转写和实时互动使用云服务；安装OCR依赖的本机版可离线读字，手机线上版仍联网处理。当前不提供账号同步或系统级语音唤醒。
 
 仓库保持私有。队友从 `master` 开工作分支，提交 PR 后由队长统一审核、合并和发布。魔搭部署单独记录其源码提交。V3.2 实施前回退点为 `v3.1.0-local-baseline-20261104`（`d98379e`），本机备份位置见决赛交接。初赛代码与资料保留在 `v1-finalist-20261028` 标签（`76aa96e`）及 Git 历史中。

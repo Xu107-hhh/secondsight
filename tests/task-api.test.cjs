@@ -14,6 +14,16 @@ test('turn uses same-origin contract, safe JSON and injected fetch', async () =>
   assert.deepEqual(JSON.parse(request.options.body), body);
 });
 
+test('travel draft and structured confirmation pass through without losing task binding', async () => {
+  const requests = [];
+  const response = { state: { id: 't1', revision: 0 }, answer: '请确认', speech: '请确认', evidence: [], missing: [], next_steps: [], changes: [], warnings: [], travel_draft: { task_id: 't1', base_revision: 0, upserts: [], remove_ids: [] } };
+  const api = impl.createTaskAPI({ fetch: async (_url, options) => { requests.push(JSON.parse(options.body)); return { ok: true, json: async () => response }; } });
+  assert.deepEqual((await api.turn({ action: 'travel_draft', text: '明天出发', state: null })).travel_draft, response.travel_draft);
+  const update = { task_id: 't1', base_revision: 0, upserts: [{ id: 'l1', mode: 'air', operator: null, services: ['guide_dog'] }], remove_ids: [] };
+  await api.turn({ action: 'turn', state: response.state, travel_update: update });
+  assert.deepEqual(requests[1].travel_update, update);
+});
+
 test('visual uses one image, validates result and exposes rate limit status', async () => {
   const image = { id: 'frame', label: '相机画面', data_url: 'data:image/jpeg;base64,/9j/dGVzdA==' };
   const api = impl.createTaskAPI({ fetch: async (url, options) => {

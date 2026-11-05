@@ -9,6 +9,31 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; }
+.journey-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-block: 12px; }
+.journey-draft, .journey-leg-result, .saved-row { padding: 18px; margin-block: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.journey-draft fieldset { min-width: 0; margin: 18px 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
+.journey-draft legend { padding-inline: 6px; font-weight: 700; }
+.journey-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.journey-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: .85rem; }
+.journey-field input, .journey-field select { width: 100%; min-width: 0; min-height: 48px; padding: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.journey-field:last-child { grid-column: 1 / -1; }
+.journey-conditions, .journey-answer, .saved-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.journey-conditions { font-size: .85rem; margin-block: 10px; }
+.journey-leg-result h3 { margin-top: 0; }
+.journey-leg-result h4 { margin: 16px 0 6px; }
+.journey-leg-result ul { padding-left: 1.4em; }
+.journey-leg-result .outline-button { margin-top: 12px; }
+.saved-notice { margin-block: 16px; padding: 12px; border-left: 3px solid var(--orange); background: var(--wash); color: #2c2925; }
+#saved-dialog { width: min(760px, calc(100% - 24px)); }
+#saved-dialog > .dialog-heading { position: sticky; top: 0; z-index: 2; padding-bottom: 12px; background: var(--surface); border-bottom: 1px solid var(--line); }
+#saved-detail { scroll-margin-top: 100px; }
+#saved-detail h4 { margin: 16px 0 6px; }
+#saved-detail .saved-leg { margin-block: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+#saved-detail .saved-conditions, #saved-detail .saved-sources { margin-top: 16px; }
+#saved-detail .saved-source { margin-block: 18px; overflow-wrap: anywhere; }
+.saved-row h3 { margin-top: 0; }
+.saved-row button { margin: 12px 8px 0 0; }
+@media (max-width: 600px) { .journey-fields { grid-template-columns: minmax(0, 1fr); } .journey-draft { padding: 12px; } .journey-draft fieldset { padding: 10px; } }
 button, textarea, select, input { font: inherit; }
 button, a, input, select, textarea, summary { -webkit-tap-highlight-color: transparent; }
 button, summary { cursor: pointer; }
@@ -176,6 +201,7 @@ body.has-task .intro-description { font-size: .79rem; }
   .app-header { position: absolute; inset: 0 0 auto; z-index: 5; padding: 0; border: 0; pointer-events: none; }
   .app-header .brand { display: none; }
   .header-tools { position: absolute; top: max(7px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); display: grid; gap: 0; pointer-events: auto; }
+  .app-header #open-saved { width: 48px; min-height: 48px; padding: 4px; font-size: .67rem; }
   .app-header .icon-button { position: relative; isolation: isolate; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: #5a4a3d; }
   .app-header .icon-button svg { width: 18px; height: 18px; }
   .app-header .icon-button::before { content: ''; position: absolute; z-index: -1; inset: 8px; border: 1px solid #d9cfc2; border-radius: 11px; background: #fffdf8; }
@@ -347,6 +373,9 @@ body.has-task .intro-description { font-size: .79rem; }
     }
   }
   body.large-text:not(.editor-open) { padding-bottom: 24px; }
+  body.large-text .app-header { position: relative; inset: auto; padding: 7px 8px 0; }
+  body.large-text .header-tools { position: static; display: flex; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+  body.large-text .scene-nav { margin-right: 0; }
   body.large-text:not(.editor-open) .interaction-dock { position: relative; inset: auto; margin: 16px 0; background: var(--paper); }
   body.large-text:not(.editor-open) .camera-home .camera-stage {
     position: relative; inset: auto; height: auto;

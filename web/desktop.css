@@ -95,6 +95,7 @@
   #voice-help, #input-help, #cloud-help { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #status { grid-column: 1 / -1; min-height: 0; padding: 0; font-size: .76rem; overflow-wrap: anywhere; }
   body.desktop-has-messages #error-panel { display: none; }
+  body.desktop-has-messages #error-panel[data-travel-draft-error] { display: block; }
   body.desktop-chat-error #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .chat-error-label { color: var(--orange-dark); }
   .chat-retry { min-width: 48px; min-height: 48px; padding: 8px 12px; margin-top: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--orange-dark); font-size: .76rem; }

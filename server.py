@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Literal
 
 import httpx
+import dashscope
 import uvicorn
 from dashscope import MultiModalConversation
 from dashscope.audio.tts import SpeechSynthesizer as SambertSpeechSynthesizer
@@ -40,6 +41,14 @@ from local_ocr import LocalOCRError, OCR_IMAGE_TYPES, recognize_image
 from task_service import StrictModel, TaskError, TaskImage, TaskService, TaskTurnRequest
 import realtime_service as realtime
 
+
+def configure_dashscope_workspace(workspace_id, region):
+    """Use the same trusted operator configuration for HTTP, ASR and TTS."""
+    if workspace_id:
+        dashscope.set_region(region, workspace_id=workspace_id)
+        return dashscope.base_compatible_api_url.rstrip('/') + '/chat/completions'
+    return 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions'
+
 # 双后端：默认 DashScope（生产）；设 MS_TOKEN 时走魔搭 api-inference（免费过渡方案，无 ASR）
 # UPSTREAM_PROVIDER=ms 时按 MODEL_OVERRIDE 重写模型名（如 Qwen/Qwen3.5-27B，原生多模态）
 PROVIDER = os.environ.get("UPSTREAM_PROVIDER", "dashscope").strip().lower()
@@ -49,7 +58,9 @@ if PROVIDER == "ms":
     MODEL_OVERRIDE = os.environ.get("MODEL_OVERRIDE", "Qwen/Qwen3.5-27B")
 else:
     API_KEY = os.environ.get("DASHSCOPE_API_KEY", "")
-    UPSTREAM = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
+    UPSTREAM = configure_dashscope_workspace(
+        os.environ.get('DASHSCOPE_WORKSPACE', realtime.WORKSPACE_ID).strip(),
+        os.environ.get('DASHSCOPE_REGION', realtime.REGION).strip())
     MODEL_OVERRIDE = ""
 
 ASR_MODEL = os.environ.get("ASR_MODEL", "qwen3-asr-flash")
@@ -213,7 +224,7 @@ async def realtime_session(request: Request):
 
 @app.post("/task/turn")
 async def task_turn(payload: TaskTurnRequest, request: Request):
-    if payload.action == "turn" and not API_KEY:
+    if payload.action == "turn" and payload.travel_update is None and not API_KEY:
         raise HTTPException(503, "在线模型尚未配置，请联系服务提供者；已输入的内容会保留。")
     if not rate_ok("task:" + trusted_peer(request), hosted_budget=payload.action != "end"):
         raise HTTPException(429, "本小时体验次数已达上限，请稍后再试。")

@@ -1,0 +1,36 @@
+name: Candidate checks
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  offline-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      DASHSCOPE_API_KEY: ''
+      REALTIME_WORKSPACE_ID: ''
+      UPSTREAM_PROVIDER: dashscope
+      HOSTED_PREVIEW: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked service dependencies
+        run: python -m pip install -r requirements.txt -c requirements-lock.txt
+      - name: Python service, sources and rules
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Frontend behavior
+        run: node --test tests/*.test.cjs
+      - name: Exact runtime archive
+        run: python scripts/check_runtime.py --ref HEAD
