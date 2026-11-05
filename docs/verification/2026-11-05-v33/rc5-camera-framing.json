@@ -1,0 +1,74 @@
+{
+  "scope": "Synthetic browser geometry; not Huawei camera or WeChat verification",
+  "measurements": [
+    {
+      "width": 320,
+      "height": 568,
+      "fit": "contain",
+      "top": 0,
+      "bottom": 568,
+      "paddingTop": 159,
+      "paddingBottom": 163.875,
+      "sourceWidth": 640,
+      "sourceHeight": 480,
+      "scrollWidth": 320,
+      "viewport": 320,
+      "submittedKinds": [
+        "describe",
+        "read"
+      ]
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "fit": "contain",
+      "top": 0,
+      "bottom": 844,
+      "paddingTop": 159,
+      "paddingBottom": 163.875,
+      "sourceWidth": 640,
+      "sourceHeight": 480,
+      "scrollWidth": 390,
+      "viewport": 390,
+      "submittedKinds": [
+        "describe",
+        "read"
+      ]
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "fit": "contain",
+      "top": 0,
+      "bottom": 932,
+      "paddingTop": 159,
+      "paddingBottom": 163.875,
+      "sourceWidth": 480,
+      "sourceHeight": 640,
+      "scrollWidth": 430,
+      "viewport": 430,
+      "submittedKinds": [
+        "describe",
+        "read"
+      ]
+    },
+    {
+      "width": 780,
+      "height": 390,
+      "fit": "contain",
+      "top": -341,
+      "bottom": -197,
+      "paddingTop": 0,
+      "paddingBottom": 0,
+      "sourceWidth": 1280,
+      "sourceHeight": 720,
+      "scrollWidth": 780,
+      "viewport": 780,
+      "submittedKinds": [
+        "describe",
+        "read"
+      ]
+    }
+  ],
+  "errors": []
+}
