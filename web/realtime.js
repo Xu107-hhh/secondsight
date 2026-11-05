@@ -38,7 +38,12 @@
     };
     function send(session, event) {
       if (!current(session) || session.channel?.readyState !== 'open') return false;
-      session.channel.send(JSON.stringify({ event_id: `ss_${session.generation}_${++session.events}`, ...event }));
+      const eventId = `ss_${session.generation}_${++session.events}`;
+      session.channel.send(JSON.stringify({ event_id: eventId, ...event }));
+      if (event.type === 'response.cancel') {
+        session.cancelEvents.add(eventId);
+        if (session.cancelEvents.size > 64) session.cancelEvents.delete(session.cancelEvents.values().next().value);
+      }
       return true;
     }
     function silence(session) {
@@ -88,10 +93,10 @@
       send(session, { type: 'response.create' });
     }
     function rejectInput(session) {
-      clearTimer(session, 'transcriptTimer');
-      session.inputRejected = true; session.transcriptReady = false;
-      interrupt();
-      notify('listening', '没有听清，请再说一次，或使用文字提问。');
+      // A late response.created has no input turn ID. Close this generation so
+      // an untranscribed answer cannot be mistaken for the next approved turn.
+      if (current(session)) stop({ keepCamera: true,
+        message: '这次没有听清，实时互动已暂停。请重新连接，或使用点按录音和文字提问。' });
     }
     async function play(session) {
       if (!current(session) || !session.transcriptReady || session.userSpeaking || !session.remote || !session.responseId || session.cancelled.has(session.responseId)) return;
@@ -147,19 +152,21 @@
       if (type === 'session.updated') { enableMedia(session); return; }
       if (type === 'error') {
         // Server VAD may have already cancelled the same response when our cancel arrives.
-        if (/cancel|no_active_response|no response/i.test(`${event.error?.code} ${event.error?.message}`) && !session.responding) return;
+        // Only a known harmless error for our own cancel is safe to ignore, even
+        // when a newer response has started. Unrelated errors remain actionable.
+        if (['response_cancel_not_active', 'no_active_response'].includes(event.error?.code)
+            && session.cancelEvents.delete(event.error?.event_id)) return;
         fail(session, '实时连接暂时不可用，请重试或使用点按录音。'); return;
       }
       if (!session.configured) return;
       if (type === 'input_audio_buffer.speech_started') {
-        clearTimer(session, 'transcriptTimer'); session.inputRejected = false;
+        clearTimer(session, 'transcriptTimer');
         session.inputItemId = event.item_id || null; session.transcriptReady = false;
         session.userSpeaking = true; interrupt(); options.onSpeechStart?.({ itemId: session.inputItemId }); return;
       }
       if (type === 'input_audio_buffer.speech_stopped') {
         if (session.inputItemId && event.item_id !== session.inputItemId) return;
         session.userSpeaking = false; options.onSpeechEnd?.({ itemId: session.inputItemId });
-        if (session.inputRejected) return;
         if (!session.transcriptReady && !session.transcriptTimer) session.transcriptTimer = later(session, () => rejectInput(session), 10000);
         notify('thinking', '听到了，正在回答…'); mark(session, 'speech_end'); return;
       }
@@ -168,7 +175,7 @@
         rejectInput(session); return;
       }
       if (type === 'conversation.item.input_audio_transcription.completed') {
-        if ((session.inputItemId && event.item_id !== session.inputItemId) || session.inputRejected) return;
+        if (session.inputItemId && event.item_id !== session.inputItemId) return;
         clearTimer(session, 'transcriptTimer');
         const text = String(event.transcript || '');
         if (!text.trim()) { rejectInput(session); return; }
@@ -189,7 +196,7 @@
         const id = event.response?.id;
         if (!id || session.cancelled.has(id)) return;
         session.responseId = id; session.responding = true; session.text = ''; session.textComplete = false;
-        if (session.userSpeaking || session.inputRejected) { interrupt(); return; }
+        if (session.userSpeaking) { interrupt(); return; }
         if (!session.transcriptReady) {
           // RTP cannot be replayed after a late transcript. Cancel now and request
           // a fresh response only after both intent approval and cancellation finish.
@@ -224,7 +231,7 @@
     async function start({ cameraStream = null, video, withVideo = true, instructions = '' } = {}) {
       stop({ keepCamera: true });
       const session = { generation: ++generation, started: Date.now(), marks: new Set(), timers: new Set(), events: 0,
-        controller: new AbortController(), camera: cameraStream, cancelled: new Set(), instructions,
+        controller: new AbortController(), camera: cameraStream, cancelled: new Set(), cancelEvents: new Set(), instructions,
         audio: options.createAudio ? options.createAudio() : new Audio() };
       active = session; session.audio.autoplay = true; session.audio.muted = true;
       session.audio.setAttribute?.('playsinline', '');

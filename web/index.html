@@ -36,7 +36,7 @@
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M6 24Q24 3 42 24Q24 45 6 24Z"/><circle cx="24" cy="24" r="6"/></svg></span>
       <span><strong>看见 <span class="brand-english">SecondSight</span></strong><span class="brand-tagline">你说话，我看见，事情就办完</span></span>
     </a>
-    <div class="header-tools">
+    <div class="header-tools" id="header-tools">
       <button id="open-saved" type="button" class="quiet-button" aria-label="已保存的结果" aria-haspopup="dialog" aria-controls="saved-dialog">已保存</button>
       <button id="desktop-new-task" type="button" class="quiet-button desktop-chat-only">新对话</button>
       <button id="open-settings" class="quiet-button icon-button" type="button" aria-haspopup="dialog" aria-label="阅读与语音设置"><svg aria-hidden="true"><use href="#i-settings"/></svg><span class="control-caption">设置</span></button>
@@ -48,7 +48,7 @@
       <div><p class="intro-note">你的辅具与出行助手</p><h1 id="welcome-title">读懂辅具，<br>查清出行规定。</h1></div>
       <p class="intro-description">拍照或上传说明页，可以识别文字，也可以说出或输入想问的问题。</p>
     </section>
-    <nav class="scene-nav" aria-label="使用场景">
+    <nav class="scene-nav" id="scene-nav" aria-label="使用场景">
       <button id="scene-look" type="button" aria-pressed="true">帮我看</button>
       <button id="scene-aid" type="button" aria-pressed="false">买对辅具</button>
       <button id="scene-travel" type="button" aria-pressed="false">出行准备</button>
@@ -165,7 +165,7 @@
       </section>
       <section id="composer" class="compose-panel" aria-labelledby="compose-title" tabindex="-1">
         <div class="section-heading"><h2 id="compose-title">有什么想了解的？</h2><span class="small-note">可随时停止</span></div>
-        <div class="interaction-dock">
+        <div class="interaction-dock" id="interaction-dock">
           <div class="desktop-compose-tools desktop-chat-only" role="group" aria-label="对话操作">
             <button id="desktop-camera" type="button" class="quiet-button"><svg aria-hidden="true"><use href="#i-camera"/></svg>拍照</button>
             <button id="desktop-upload" type="button" class="quiet-button"><svg aria-hidden="true"><use href="#i-photo"/></svg>选图片</button>
@@ -295,6 +295,7 @@
       <button id="more-materials" type="button" class="outline-button">照片与查询选项</button>
       <button id="more-text" type="button" class="outline-button">输入文字</button>
       <button id="more-capture" type="button" class="outline-button" hidden>拍照留存</button>
+      <button id="more-camera-switch" type="button" class="outline-button" hidden>切换摄像头</button>
       <button id="more-settings" type="button" class="outline-button">阅读与语音设置</button>
       <button id="more-reset" type="button" class="outline-button" hidden>新对话</button>
     </div>

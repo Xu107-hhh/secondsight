@@ -35,7 +35,7 @@ function fakeClock() {
 function page(overrides = {}) {
   let realtimeOptions; const realtimeCalls = [];
   const realtime = { active: false, state: 'idle', start(value) { realtimeCalls.push(['start', value]); this.active = true; this.state = 'listening'; realtimeOptions.onState('listening', '已连接'); }, stop(value) { if (!this.active) return; realtimeCalls.push(['stop', value]); this.active = false; this.state = 'idle'; realtimeOptions.onState('idle'); }, interrupt() { realtimeCalls.push(['interrupt']); }, resumeAudio() {} };
-  const elements = new Map(); let doc; let recorder; const audios = []; const turns = []; const images = []; const offlineRenders = []; const documentEvents = new Map();
+  const elements = new Map(); let doc; let recorder; const audios = []; const turns = []; const images = []; const offlineRenders = []; const frameDraws = []; const documentEvents = new Map();
   class Element {
     get ownerDocument() { return doc; }
     constructor(id = '') { this.id = id; this.hidden = false; this.open = false; this.disabled = false; this.value = ''; this.checked = false; this.children = []; this.listeners = {}; this.attributes = {}; this.style = { setProperty() {} }; this.classList = { toggle() {} }; }
@@ -55,7 +55,7 @@ function page(overrides = {}) {
     play() { return Promise.resolve(); }
     pause() { this.pauseCalls = (this.pauseCalls || 0) + 1; }
     load() {}
-    getContext() { return { drawImage() {} }; }
+    getContext() { return { drawImage(...args) { frameDraws.push(args); } }; }
     toDataURL() { return 'data:image/jpeg;base64,/9j/dGVzdA=='; }
   }
   const html = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8');
@@ -84,7 +84,7 @@ function page(overrides = {}) {
   window.matchMedia = () => ({ matches: Boolean(overrides.mobile), addEventListener() {} });
   window.confirm = overrides.confirm || (() => true);
   window.RTCPeerConnection = class {};
-  const context = { document: doc, window, navigator: { mediaDevices: { getUserMedia: overrides.getUserMedia || (async () => ({ getTracks: () => tracks })) } }, TaskClient, SceneObserver, TaskAPI: { createTaskAPI: () => api }, MediaRecorder: Recorder, Image: class { constructor() { images.push(this); this.naturalWidth = 100; this.naturalHeight = 100; } }, Blob, URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} }, Audio: class extends Element {
+  const context = { document: doc, window, navigator: { mediaDevices: { getUserMedia: overrides.getUserMedia || (async () => ({ getTracks: () => tracks })), enumerateDevices: overrides.enumerateDevices } }, TaskClient, SceneObserver, TaskAPI: { createTaskAPI: () => api }, MediaRecorder: Recorder, Image: class { constructor() { images.push(this); this.naturalWidth = 100; this.naturalHeight = 100; } }, Blob, URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} }, Audio: class extends Element {
     constructor() { super(); audios.push(this); }
     play() { return overrides.playAudio ? overrides.playAudio(audios.length) : super.play(); }
   }, SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } }, DOMException, AbortController, setTimeout, clearTimeout, setInterval, clearInterval, console, Float32Array, ...overrides.clock };
@@ -95,7 +95,7 @@ function page(overrides = {}) {
   const createElement = doc.createElement;
   doc.createElement = tag => { const element = createElement(); element.tagName = tag.toUpperCase(); return element; };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8'), context);
-  return { get: id => elements.get(id), turns, audios, images, saved, offlineRenders, realtime, realtimeCalls, realtimeOptions: () => realtimeOptions, active: () => doc.activeElement, recorder: () => recorder,
+  return { get: id => elements.get(id), turns, audios, images, saved, offlineRenders, frameDraws, realtime, realtimeCalls, realtimeOptions: () => realtimeOptions, active: () => doc.activeElement, recorder: () => recorder,
     hide() { doc.visibilityState = 'hidden'; documentEvents.get('visibilitychange')?.(); } };
 }
 
@@ -894,6 +894,54 @@ test('TTS arriving after new task does not play or restore an old answer', async
   assert.equal(ui.audios.length, 0); assert.equal(ui.get('answer').hidden, true);
 });
 
+test('speech starts with a complete short sentence and prefetches only its next part', async () => {
+  const calls = [], next = deferred();
+  const first = '这是一瓶饮料。';
+  const remaining = '标签没有显示保质期，请补拍日期标注。';
+  const ui = page({ autoSpeak: true, api: {
+    turn: async () => ({ ...result(), speech: first + remaining }),
+    synthesize: (text, rate, options) => { calls.push({ text, signal: options.signal }); return calls.length === 1 ? Promise.resolve(new Blob(['first'])) : next.promise; },
+  } });
+  ui.get('question').value = '看看这个物品'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(calls[0].text, first);
+  assert.equal(calls[1].text, remaining, 'prepare the next part before the first finishes');
+  assert.equal(ui.audios.length, 1);
+  ui.get('stop-speech').click();
+  assert.equal(calls[1].signal.aborted, true);
+  next.resolve(new Blob(['late second part'])); await tick();
+  assert.equal(ui.audios.length, 1, 'cancelled prefetch must not play');
+});
+
+test('a local voice that never starts falls back promptly without overlapping playback', async () => {
+  const clock = fakeClock(), utterances = []; let cancels = 0, syntheses = 0;
+  const ui = page({ mobile: true, autoSpeak: true, clock,
+    speechSynthesis: { getVoices: () => [{ localService: true, lang: 'zh-CN' }], speak: utterance => utterances.push(utterance), cancel: () => cancels++ },
+    api: { synthesize: async () => { syntheses++; return new Blob(['fallback']); } },
+  });
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  const rt = ui.realtimeOptions(); rt.onSpeechStart({ itemId: 'one' }); rt.onSpeechEnd({ itemId: 'one' });
+  rt.onTranscript('user', '请读机身重量。', true, { itemId: 'one' }); await tick();
+  assert.equal(utterances.length, 1); const before = cancels;
+  clock.advance(2000); await tick();
+  assert.ok(cancels > before, 'cancel the stalled voice before cloud playback');
+  assert.equal(syntheses, 2, 'one playing part and one prefetched part'); assert.equal(ui.audios.length, 1);
+  ui.get('stop-speech').click();
+});
+
+test('a local voice that starts is allowed to finish without the startup fallback', async () => {
+  const clock = fakeClock(); let syntheses = 0;
+  const ui = page({ mobile: true, autoSpeak: true, clock,
+    speechSynthesis: { getVoices: () => [{ localService: true, lang: 'zh-CN' }], speak: utterance => utterance.onstart?.(), cancel() {} },
+    api: { synthesize: async () => { syntheses++; return new Blob(['unexpected']); } },
+  });
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  const rt = ui.realtimeOptions(); rt.onSpeechStart({ itemId: 'one' }); rt.onSpeechEnd({ itemId: 'one' });
+  rt.onTranscript('user', '请读机身重量。', true, { itemId: 'one' }); await tick();
+  clock.advance(2500); await tick();
+  assert.equal(syntheses, 0); assert.equal(ui.audios.length, 0);
+  ui.get('stop-speech').click();
+});
+
 test('late task response cannot survive ending or new task in actual UI', async () => {
   const answer = deferred(); const ui = page({ api: { turn: () => answer.promise } });
   ui.get('question').value = '旧问题'; ui.get('task-form').dispatch('submit');
@@ -988,6 +1036,38 @@ test('mobile camera waits for permission, opens inline and releases when backgro
   assert.equal(opens, 1); assert.equal(ui.get('camera-dialog').open, false);
   assert.match(ui.get('status').textContent, /相机已就绪/);
   ui.hide(); assert.equal(stops, 1); assert.equal(ui.get('camera-video').srcObject, null);
+});
+
+test('portrait preview does not crop the source for look and read operations', async () => {
+  const ui = page({ mobile: true, api: { health: async () => ({ ok: true, local_ocr: false }), visual: async () => ({ text: '测试', has_content: true }) } });
+  await tick(); ui.get('open-camera').click(); await tick();
+  const video = ui.get('camera-video');
+  video.videoWidth = 640; video.videoHeight = 480; video.clientWidth = 390; video.clientHeight = 844;
+  ui.get('quick-describe').click(); await tick();
+  ui.get('quick-read').click(); await tick();
+  assert.ok(ui.frameDraws.length >= 2);
+  for (const draw of ui.frameDraws) assert.deepEqual(draw.slice(1, 5), [0, 0, 640, 480]);
+  ui.hide();
+});
+
+test('camera startup resets supported digital zoom and allows choosing another actual camera', async () => {
+  const calls = [], constraints = []; let stops = 0;
+  const cameras = ['wide', 'tele'];
+  const ui = page({ mobile: true,
+    enumerateDevices: async () => cameras.map(deviceId => ({ kind: 'videoinput', deviceId })),
+    getUserMedia: async options => {
+      calls.push(options); const deviceId = options.video.deviceId?.exact || 'wide';
+      const track = { getSettings: () => ({ deviceId, zoom: 2 }), getCapabilities: () => ({ zoom: { min: 1, max: 4 } }),
+        applyConstraints: async value => constraints.push(value), addEventListener() {}, stop() { stops++; } };
+      return { getTracks: () => [track], getVideoTracks: () => [track] };
+    },
+  });
+  ui.get('open-camera').click(); await tick();
+  assert.equal(constraints[0]?.advanced?.[0]?.zoom, 1);
+  assert.equal(ui.get('more-camera-switch').hidden, false);
+  ui.get('more-camera-switch').click(); await tick();
+  assert.equal(calls[1].video.deviceId.exact, 'tele'); assert.ok(stops >= 1);
+  ui.hide();
 });
 
 test('second camera frame becomes the current question focus and marks the previous answer', async () => {
