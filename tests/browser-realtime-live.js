@@ -35,7 +35,7 @@ async page => {
     await page.frameLocator('iframe[src*=".ms.show"]').first().locator('#realtime-toggle').waitFor({ timeout: 45000 });
     page = page.frames().find(frame => new URL(frame.url()).hostname.endsWith('.ms.show'));
   }
-  await page.waitForFunction(() => document.querySelector('#mic-label')?.textContent === '按住说话', null, { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelector('#health-status')?.textContent === '服务连接正常。', null, { timeout: 30000 });
   await page.locator('#realtime-toggle').click();
   await page.locator('#realtime-confirm').click();
   try {
