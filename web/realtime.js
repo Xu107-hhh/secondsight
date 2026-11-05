@@ -5,12 +5,13 @@
   else root.SecondSightRealtime = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  function canvasVideo(video, camera) {
+  function canvasVideo(video, camera, drawVideo) {
     const settings = camera.getVideoTracks()[0].getSettings();
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d', { alpha: false });
     if (!context || !canvas.captureStream) throw new Error('此浏览器暂不支持实时画面，请使用拍照提问。');
     const draw = () => {
+      if (drawVideo && video.readyState >= 2) { drawVideo(canvas, 960); return; }
       const width = video.videoWidth || settings.width || 640, height = video.videoHeight || settings.height || 480;
       const scale = Math.min(1, 640 / Math.max(width, height));
       const targetWidth = Math.round(width * scale), targetHeight = Math.round(height * scale);
@@ -19,9 +20,9 @@
       if (video.readyState >= 2) context.drawImage(video, 0, 0, canvas.width, canvas.height);
     };
     draw();
-    const stream = canvas.captureStream(2), track = stream.getVideoTracks()[0];
+    const stream = canvas.captureStream(1), track = stream.getVideoTracks()[0];
     track.enabled = false;
-    const timer = setInterval(draw, 500);
+    const timer = setInterval(draw, 1000);
     return { track, stream, stop() { clearInterval(timer); stream.getTracks().forEach(t => t.stop()); } };
   }
   function createRealtime(options = {}) {
@@ -34,7 +35,9 @@
     const mark = (session, name) => {
       if (!current(session) || session.marks.has(name)) return;
       session.marks.add(name);
-      options.onTiming?.(name, Date.now() - session.started);
+      const perTurn = ['speech_end', 'first_text', 'first_audio', 'interrupted'].includes(name);
+      const since = perTurn ? session.turn.stoppedAt || session.turn.startedAt || session.started : session.started;
+      options.onTiming?.(name, Date.now() - since, perTurn ? { turn_id: session.turn.itemId || null } : {});
     };
     function send(session, event) {
       if (!current(session) || session.channel?.readyState !== 'open') return false;
@@ -158,9 +161,10 @@
         session.channel = channel;
         session.updateSent = send(session, { type: 'session.update', session: {
           modalities: ['text', 'audio'], input_audio_format: 'pcm', output_audio_format: 'pcm',
+          audio: { output: { voice: 'Serena' } },
           input_audio_transcription: { model: 'qwen3-asr-flash-realtime' }, smooth_output: false,
           instructions: session.instructions,
-          turn_detection: { type: 'server_vad', prefix_padding_ms: 500, silence_duration_ms: 800, threshold: 0.5, interrupt_response: true, create_response: true },
+          turn_detection: { type: 'semantic_vad', prefix_padding_ms: 500, silence_duration_ms: 800, threshold: 0.5, interrupt_response: true, create_response: true },
         } });
         mark(session, 'session_created'); return;
       }
@@ -190,13 +194,14 @@
         if (event.item_id) session.seenInputs.add(event.item_id);
         clearTimer(session, 'transcriptTimer');
         session.inputItemId = event.item_id || null; session.transcriptReady = false;
-        session.turn = { itemId: session.inputItemId };
+        session.turn = { itemId: session.inputItemId, startedAt: Date.now() };
+        for (const name of ['speech_end', 'first_text', 'first_audio', 'interrupted']) session.marks.delete(name);
         session.userSpeaking = true; interrupt(); options.onSpeechStart?.({ itemId: session.inputItemId }); return;
       }
       if (type === 'input_audio_buffer.speech_stopped') {
         if (session.inputItemId && event.item_id !== session.inputItemId) return;
         if (session.turn.stopped) return;
-        session.turn.stopped = true;
+        session.turn.stopped = true; session.turn.stoppedAt = Date.now();
         // Retain every committed input, including superseded inputs whose ASR
         // has not arrived. Their first response must not inherit a newer gate.
         if (!session.turn.responseSeen && !session.pendingResponseTurns.includes(session.turn)) session.pendingResponseTurns.push(session.turn);
@@ -352,7 +357,7 @@
         await session.audioSender.replaceTrack(null);
         if (!current(session)) return false;
         if (session.camera && withVideo) {
-          session.videoSource = (options.createVideo || canvasVideo)(video, session.camera);
+          session.videoSource = (options.createVideo || canvasVideo)(video, session.camera, options.drawVideo);
           session.videoSource.track.enabled = false;
           session.videoSender = peer.addTrack(session.videoSource.track, session.videoSource.stream);
           await session.videoSender.replaceTrack(null);

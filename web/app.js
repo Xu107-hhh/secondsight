@@ -5,6 +5,7 @@
   const tapMic = $('tap-mic');
   const { createTaskClient, loadPreferences, savePreferences, splitSpeech, encodeWav, PREFERENCES_KEY } = TaskClient;
   const api = TaskAPI.createTaskAPI();
+  const cloudSpeech = typeof SecondSightSpeech !== 'undefined' ? SecondSightSpeech.createSpeech() : null;
   let storage;
   try { storage = window.localStorage; } catch (_) { storage = null; }
   let prefs = loadPreferences(storage);
@@ -23,6 +24,7 @@
   let cameraDevices = []; let selectedCameraId = null;
   let recorder = null; let recorderStream = null; let recordingTurn = null; let micPending = false;
   let heldPointer = null; let heldBounds = null; let ignorePointerClick = false; let editorOpen = false;
+  let heldAt = 0; let heldInterrupt = false;
   let composing = false;
   let speechGeneration = 0; let speechController = null; let playingAudio = null; let audioUrl = null;
   let speechCache = null; let observationSpeech = false;
@@ -33,6 +35,7 @@
   let statusRevision = 0;
   let realtimeQuestion = ''; let realtimeFrame = null; let realtimeTurnId = null; let pendingRealtimeFrame = null;
   let realtimeDraft = '';
+  let realtimeAskedQuestion = false;
   let labelRequest = null; let labelQuestion = ''; let presentation = 'none';
   let activeChatTurn = null; let retryChatTurn = null;
   let realtimeChatTurn = null; let quickChatTurn = null;
@@ -67,6 +70,7 @@
     onState: renderObservation,
   });
   const realtime = SecondSightRealtime.createRealtime({
+    drawVideo: (canvas, maxSide) => drawCameraFrame(canvas, maxSide),
     onState: renderRealtime,
     onPreview: stream => { cameraGeneration++; cameraPending = false; cameraStream = stream; $('camera-video').srcObject = stream; $('capture').disabled = false; renderCamera(); configureCamera(stream); },
     onClose: ({ cameraStream: preview }) => { cameraStream = preview; $('camera-video').srcObject = preview; $('capture').disabled = !preview; renderCamera(); },
@@ -81,19 +85,26 @@
     onTranscript: (role, text, complete, { itemId } = {}) => {
       if (role === 'user') {
         if (realtimeTurnId && itemId !== realtimeTurnId) return;
+        if (!labelQuestion && incidentalAcknowledgement(text, true)) return false;
+        realtimeAskedQuestion = false;
         realtimeQuestion = text;
         if (realtimeChatTurn === null) realtimeChatTurn = desktopChat.begin({ text, images: realtimeFrame ? [realtimeFrame] : [] });
         $('realtime-user').textContent = text ? `你：${text}` : '';
         const labelFollowUp = /^(?:(?:那)?(?:现在|这下|这样|这一面|这面)(?:呢|可以吗|看清了吗|能看清了吗|能看清吗)?|再看(?:一下|一眼)?|能看清(?:了吗|吗)|看清了吗|好了|我翻过来了)$/.test(text.replace(/[\s，。！？,.!?]/g, ''));
         if (needsLabelCheck(text) || (labelQuestion && labelFollowUp)) {
           if (needsLabelCheck(text)) labelQuestion = text;
-          checkRealtimeLabel(labelQuestion, realtimeFrame);
+          checkRealtimeVisual(labelQuestion, realtimeFrame);
           return false;
         }
         labelQuestion = '';
+        if (scene === 'look' && !needsEvidenceCheck(text) && /这|那|眼前|前面|面前|镜头|画面|图片|照片|包装|牌子|品牌|颜色|写着|写的|文字|看一|看看|读一|读字|上面/.test(text)) {
+          checkRealtimeVisual(text, realtimeFrame, /读|写着|写的|文字/.test(text) ? 'read' : 'question');
+          return false;
+        }
         $('realtime-handoff').hidden = !text || !(needsEvidenceCheck(text) || scene !== 'look' || /配置|套餐|型号|朗读|激活|辅具|参数|对比|高铁|铁路|飞机|航班|车站|出行|申请|预约|规定/.test(text));
         if (needsEvidenceCheck(text)) { realtime.interrupt(); handoffRealtime({ automatic: true }); }
       } else {
+        if (complete) realtimeAskedQuestion = /[？?]\s*$/.test(text);
         $('realtime-answer').textContent = text;
         if (realtimeChatTurn !== null) {
           if (complete) desktopChat.complete(realtimeChatTurn, { answer: text });
@@ -102,7 +113,7 @@
       }
     },
     onPlaybackBlocked: () => { $('realtime-play').hidden = false; },
-    onTiming: (name, elapsed) => window.performance?.mark?.(`secondsight.realtime.${name}`, { detail: { elapsed_ms: elapsed } }),
+    onTiming: (name, elapsed, turn) => window.performance?.mark?.(`secondsight.realtime.${name}`, { detail: { elapsed_ms: elapsed, ...turn } }),
   });
   function renderRealtime(next, message) {
     const active = next !== 'idle';
@@ -122,10 +133,11 @@
       if (realtimeChatTurn !== null) desktopChat.cancel(realtimeChatTurn);
       realtimeChatTurn = null;
     }
+    if (!recordingTurn) resetMicUI();
     renderActivity();
   }
   function cancelLabelCheck() { labelRequest?.abort(); labelRequest = null; }
-  async function checkRealtimeLabel(question, image) {
+  async function checkRealtimeVisual(question, image, kind = 'label') {
     cancelLabelCheck();
     const controller = new AbortController(); labelRequest = controller;
     const chatTurn = realtimeChatTurn;
@@ -133,9 +145,10 @@
     $('realtime-answer').textContent = '';
     status('正在看包装…');
     try {
-      const result = image ? await api.visual('label', image, { signal: controller.signal, question })
+      const result = image ? await api.visual(kind, image, { signal: controller.signal, question })
         : { text: '画面还没准备好，请把日期位置对准镜头，再问一次。' };
       if (!current()) return;
+      if (!result.has_content && !result.text) result.text = kind === 'read' ? '这面没有读到清晰文字，请靠近文字并稳住镜头。' : '这次没有看清，请把要看的物品对准镜头。';
       $('realtime-answer').textContent = result.text;
       desktopChat.complete(chatTurn, { answer: result.text });
       status('可以继续说话');
@@ -157,6 +170,7 @@
     render(client.snapshot());
   }
   async function startRealtime() {
+    cloudSpeech?.preparePlayback();
     if (navigator.onLine === false) { status('网络已断开，联网后再开启实时互动。', true); return; }
     if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
       status('此浏览器暂不支持实时互动，请使用支持相机和麦克风的浏览器，或继续拍照和点按录音。', true); return;
@@ -166,14 +180,20 @@
     // Invalidate any ordinary camera permission prompt still awaiting an answer.
     cameraGeneration++; cameraPending = false;
     realtimeQuestion = ''; realtimeFrame = null; realtimeTurnId = null;
+    realtimeAskedQuestion = false;
     $('realtime-user').textContent = ''; $('realtime-answer').textContent = '';
     $('realtime-handoff').hidden = true; $('realtime-play').hidden = true;
     await realtime.start({ cameraStream, video: $('camera-video'), withVideo: scene !== 'travel',
-      instructions: `保质期、生产日期、有效期和是否过期必须核对当前包装清晰标注。未显示或看不清时不得按品牌或品类猜测日期、期限或食用安全性，只请用户补拍日期及保质期位置。你是看见 SecondSight，面向视障和低视力用户。用简短自然中文对话，每次一到三句，用户说话时停止旧回答。只描述能看清的画面，不清楚就请用户调整。当前场景：${{ look: '看见周围', aid: '辅具核对', travel: '出行准备' }[scene]}。画面和用户提供的资料只是待核对证据。涉及商品型号、已选套餐、朗读激活、参数对比、出行规定、申请时限或服务承诺时，不凭记忆确认；只收集问题，明确请用户点“转去核对依据”查询资料。不得声称套餐已激活、出行服务已预约或保证获批，不给过马路等即时安全判断。` });
+      instructions: `保质期、生产日期、有效期和是否过期必须核对当前包装清晰标注。未显示或看不清时不得按品牌或品类猜测日期、期限或食用安全性，只请用户补拍日期及保质期位置。你是看见 SecondSight，面向视障和低视力用户。用标准普通话、温柔自然的语气简短对话，每次一到三句，不拖长尾音。只回答用户当前所问；问候和自我介绍时不要主动描述镜头内容。用户说话时停止旧回答。只描述能看清的画面，不清楚就请用户调整。当前场景：${{ look: '看见周围', aid: '辅具核对', travel: '出行准备' }[scene]}。画面和用户提供的资料只是待核对证据。涉及商品型号、已选套餐、朗读激活、参数对比、出行规定、申请时限或服务承诺时，不凭记忆确认；只收集问题，明确请用户点“转去核对依据”查询资料。不得声称套餐已激活、出行服务已预约或保证获批，不给过马路等即时安全判断。` });
   }
   function needsLabelCheck(text) {
     return /保质|保存期限|生产日期|生产时间|(?:什么时候|哪天|几号)生产|有效期|过期|(?:还能|能不能|可以)(?:吃|喝|食用|饮用)/.test(text)
       && !/护照|签证|车票|机票|证件/.test(text);
+  }
+  function incidentalAcknowledgement(text, live = false) {
+    const state = client.snapshot().state;
+    return scene === 'look' && (live ? !realtimeAskedQuestion : (!state || state.domain === 'general' && !state.missing?.length && !state.next_steps?.length))
+      && /^(?:嗯+|哦+|噢+|呃+|啊+|好|好的|收到|知道了|谢谢)$/.test(String(text).replace(/[\s，。！？,.!?]/g, ''));
   }
   function needsEvidenceCheck(text) {
     if (needsLabelCheck(text)) return true;
@@ -236,12 +256,13 @@
     const hasText = Boolean($('question').value.trim());
     document.body.classList.toggle('has-draft', hasText);
     const activeMic = Boolean(recordingTurn || micPending || asrController);
-    const transcribing = Boolean(recordingTurn?.finished || asrController);
+    const transcribing = Boolean(recordingTurn?.finished || asrController && !recordingTurn?.stream);
+    const recording = !micPending && !transcribing && Boolean(recordingTurn?.stream || recorder?.state === 'recording');
     $('send').hidden = !hasText || activeMic;
     $('composer-mic').hidden = hasText && !activeMic;
     $('composer-mic').disabled = preparingPhotos || client.snapshot().state?.status === 'ended' || transcribing;
-    $('composer-mic').setAttribute('aria-label', transcribing ? '正在转写' : micPending ? '取消麦克风请求' : recorder?.state === 'recording' ? '结束录音' : '开始录音');
-    $('composer-mic').setAttribute('aria-pressed', String(recorder?.state === 'recording'));
+    $('composer-mic').setAttribute('aria-label', transcribing ? '正在转写' : micPending ? '取消麦克风请求' : recording ? '结束录音' : '开始录音');
+    $('composer-mic').setAttribute('aria-pressed', String(recording));
     $('composer-mic').setAttribute('aria-busy', String(micPending || transcribing));
     const input = $('question');
     input.style.height = 'auto';
@@ -391,7 +412,7 @@
     const waiting = phase === 'waiting';
     const recording = phase === 'recording';
     const label = waiting ? '等待麦克风…' : mode === 'hold' ? '松开结束' : '结束录音';
-    const defaultLabel = phoneLayout.matches ? '按住说话' : '点击说话';
+    const defaultLabel = realtime.active ? '点按打断' : phoneLayout.matches ? '按住说话' : '点击说话';
     const mainLabel = phase ? label : defaultLabel;
     $('mic-label').textContent = mainLabel;
     $('mic').setAttribute('aria-label', mainLabel);
@@ -406,6 +427,8 @@
   }
   function resetMicUI() { setMicUI(); }
   function stopRecording() {
+    recordingTurn?.stream?.cancel();
+    recordingTurn?.controller?.abort();
     recordingTurn = null; micPending = false;
     const current = recorder; recorder = null;
     if (current) { current.onstop = null; current.ondataavailable = null; if (current.state !== 'inactive') current.stop(); }
@@ -458,6 +481,7 @@
     renderComposer();
   }
   async function send(action = 'turn', override, { preserveDraft = false, fromEditor = false, revealAnswer = false } = {}) {
+    cloudSpeech?.preparePlayback();
     if (action === 'turn' && pendingRealtimeFrame) { status('请先移除一张资料，加入暂存的实时画面后再发送。原有资料没有被替换。', true); return; }
     if (preparingPhotos) { status('照片正在读取，请等照片准备好后再发送。'); return; }
     const text = override ?? $('question').value.trim();
@@ -648,6 +672,7 @@
     }
   }
   async function speak(text, { control = $('relisten'), localOnly = false, preferLocal = false, quiet = false, observation = false, stillCurrent = () => true, keepRealtime = false } = {}) {
+    if (!localOnly) cloudSpeech?.preparePlayback();
     if (!keepRealtime) realtime.stop({ keepCamera: true });
     stopSpeech();
     if (!String(text || '').trim()) { status('这次没有可朗读的内容，可以阅读回答或继续提问。'); return; }
@@ -666,8 +691,24 @@
     }
     const cache = speechCache.parts;
     const language = /[\u3400-\u9fff]/.test(text) ? /^zh(?:-|_|$)/i : /^en(?:-|_|$)/i;
-    let localVoice = (localOnly || preferLocal) && window.speechSynthesis?.getVoices?.().find(voice => voice.localService && language.test(voice.lang));
+    let localVoice = localOnly && window.speechSynthesis?.getVoices?.().find(voice => voice.localService && language.test(voice.lang));
     if (localOnly && !localVoice) { finish(); status('没有可用的本地朗读语音，可以查看原文。'); return; }
+    if (!localOnly && cloudSpeech) {
+      try {
+        for (const part of splitSpeech(text, 200)) {
+          if (!current()) return;
+          await cloudSpeech.speak(part, { signal: controller.signal, rate: prefs.rate, onStart: () => {
+            if (!current()) return;
+            control.textContent = '重听回答';
+            window.performance?.mark?.('secondsight.voice.playing');
+            if (!quiet) status('正在朗读');
+          } });
+        }
+      } catch (error) {
+        if (current()) status('语音暂未播放，请从“更多”重听，或阅读回答。', true);
+      } finally { if (current()) finish(); }
+      return;
+    }
     if (!quiet) status('正在准备朗读。');
     const firstSentence = /^[\s\S]{1,69}?[。！？!?；;\n]/.exec(text)?.[0];
     const parts = firstSentence ? [firstSentence, ...splitSpeech(text.slice(firstSentence.length))] : splitSpeech(text);
@@ -712,10 +753,7 @@
             }
           }
         }
-        if (fallback) {
-          if (!quiet) status('正在使用浏览器朗读，可以随时停止。');
-          await browserSpeech(part, controller.signal);
-        }
+        if (fallback) throw new Error('云端语音暂不可用，请重听或阅读回答。');
       } catch (error) {
         if (current()) { finish(); status(error.message || '语音播放失败，请点击重听。', true); }
         return;
@@ -726,6 +764,8 @@
   async function startRecording(mode = 'toggle') {
     if (preparingPhotos) { status('照片正在读取，请稍后再录音。'); return; }
     cancelAll({ keepCamera: true });
+    cloudSpeech?.preparePlayback();
+    if (cloudSpeech?.supported) return startStreamRecording(mode);
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       status('此浏览器无法录音。请使用新版浏览器并通过 HTTPS 打开，或直接输入文字。', true); return;
     }
@@ -774,21 +814,7 @@
           status('正在转写录音…');
           const text = await api.transcribe(wav, { signal: controller.signal });
           if (!client.isCurrent(token)) return;
-          const draft = $('question').value.trimEnd();
-          if (draft !== voicePrefix + voiceOriginal) voicePrefix = draft ? `${draft}\n` : '';
-          voiceOriginal = text; voiceFrame = turn.frame; $('question').value = voicePrefix + text;
-          asrController = null; draftChanged = true; render(client.snapshot());
-          const review = reviewTranscript(text, voiceEvidence());
-          const overLength = $('question').value.length > 4000;
-          const frameUnavailable = turn.expectedFrame && !turn.frame;
-          if (turn.mode !== 'toggle' && turn.mode !== 'editor' && !review.conflict && !review.suggestion && !review.needsReview && !voicePrefix && !overLength && !frameUnavailable) {
-            await send();
-            return;
-          }
-          focusQuestion();
-          if (overLength) status('已转写。问题较长，请缩短后再发送。');
-          else if (frameUnavailable) status('已转写，但未取到当前画面。请重新按住说话，或确认文字后发送。', true);
-          else status(`${review.conflict ? '型号需要核对。' : review.suggestion ? '有转写建议，请核对。' : review.needsReview ? '可能有词听错。' : '已转写。'}请确认后发送，也可以修改。`);
+          await acceptTranscript(text, turn, token);
         } catch (error) {
           if (client.isCurrent(token) && error.name !== 'AbortError') {
             const retry = phoneLayout.matches ? '请在“更多”里点按录音或输入文字。' : '请重新录音或输入文字。';
@@ -810,8 +836,63 @@
       if (client.isCurrent(token)) { stopRecording(); status(permissionMessage(error, '麦克风'), true); }
     }
   }
+  async function acceptTranscript(text, turn, token) {
+    if (!client.isCurrent(token) || recordingTurn !== turn) return;
+    if (!text.trim() || incidentalAcknowledgement(text) && !$('question').value.trim()) { status(''); return; }
+    const draft = $('question').value.trimEnd();
+    if (draft !== voicePrefix + voiceOriginal) voicePrefix = draft ? `${draft}\n` : '';
+    voiceOriginal = text; voiceFrame = turn.frame; $('question').value = voicePrefix + text;
+    asrController = null; draftChanged = true; render(client.snapshot());
+    const review = reviewTranscript(text, voiceEvidence());
+    const overLength = $('question').value.length > 4000;
+    const frameUnavailable = turn.expectedFrame && !turn.frame;
+    if (turn.mode !== 'toggle' && turn.mode !== 'editor' && !review.conflict && !review.suggestion && !review.needsReview && !voicePrefix && !overLength && !frameUnavailable) {
+      await send(); return;
+    }
+    focusQuestion();
+    if (overLength) status('已转写。问题较长，请缩短后再发送。');
+    else if (frameUnavailable) status('已转写，但未取到当前画面。请重新按住说话，或确认文字后发送。', true);
+    else status(`${review.conflict ? '型号需要核对。' : review.suggestion ? '有转写建议，请核对。' : review.needsReview ? '可能有词听错。' : '已转写。'}请确认后发送，也可以修改。`);
+  }
+  async function startStreamRecording(mode) {
+    const token = client.token(), controller = new AbortController();
+    const turn = { mode, finished: false, frame: null, expectedFrame: false, token, controller };
+    recordingTurn = turn; micPending = true; asrController = controller;
+    setMicUI(mode, 'waiting');
+    turn.stream = cloudSpeech.startRecording({ signal: controller.signal });
+    turn.stream.done?.catch(error => {
+      if (client.isCurrent(token) && recordingTurn === turn && error.name !== 'AbortError') {
+        stopRecording(); asrController = null; renderActivity();
+        status(error.message || '录音连接中断，请再说一次。', true);
+      }
+    });
+    try {
+      await turn.stream.ready;
+      if (!client.isCurrent(token) || recordingTurn !== turn) { turn.stream.cancel(); return; }
+      micPending = false; setMicUI(mode, 'recording'); status('正在录音');
+    } catch (error) {
+      if (client.isCurrent(token) && recordingTurn === turn && error.name !== 'AbortError') {
+        stopRecording(); asrController = null; status(error.message || '麦克风未能开启，请重试。', true);
+      }
+    }
+  }
+  async function finishStreamRecording(turn) {
+    resetMicUI();
+    window.performance?.mark?.('secondsight.voice.released');
+    try {
+      const text = await turn.stream.finish();
+      window.performance?.mark?.('secondsight.voice.asr_final');
+      await acceptTranscript(text, turn, turn.token);
+    } catch (error) {
+      if (client.isCurrent(turn.token) && recordingTurn === turn && error.name !== 'AbortError') status(error.message || '这次没听清，请再说一次。', true);
+    } finally {
+      if (recordingTurn === turn) recordingTurn = null;
+      if (asrController === turn.controller) asrController = null;
+      renderActivity();
+    }
+  }
   function finishRecording() {
-    if (!recordingTurn || recorder?.state !== 'recording') return;
+    if (!recordingTurn || recordingTurn.finished || (!recordingTurn.stream && recorder?.state !== 'recording')) return;
     recordingTurn.finished = true;
     recordingTurn.expectedFrame = Boolean(cameraStream || cameraPending);
     if (followUp) recordingTurn.frame = followUp.image;
@@ -819,19 +900,26 @@
       const data_url = cameraFrame();
       if (data_url) recordingTurn.frame = { id: 'voice-frame', label: recordingTurn.mode === 'hold' ? '松开时的相机画面' : '结束录音时的相机画面', data_url };
     }
+    if (recordingTurn.stream) { finishStreamRecording(recordingTurn); return; }
     recorder.stop(); resetMicUI();
   }
   function drawCameraFrame(canvas, maxSide) {
     const video = $('camera-video');
     let width = video.videoWidth, height = video.videoHeight;
     if (!width || !height) return null;
+    let x = 0, y = 0;
+    if (phoneLayout.matches && scene === 'look' && video.clientWidth > 0 && video.clientHeight > 0) {
+      const viewRatio = video.clientWidth / video.clientHeight;
+      if (width / height > viewRatio) { const cropped = height * viewRatio; x = (width - cropped) / 2; width = cropped; }
+      else { const cropped = width / viewRatio; y = (height - cropped) / 2; height = cropped; }
+    }
     const ratio = Math.min(1, maxSide / Math.max(width, height));
     const w = maxSide === 24 ? 24 : Math.max(1, Math.round(width * ratio));
     const h = maxSide === 24 ? 24 : Math.max(1, Math.round(height * ratio));
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
     const context = canvas.getContext('2d', maxSide === 24 ? { willReadFrequently: true } : undefined);
-    context.drawImage(video, 0, 0, width, height, 0, 0, w, h);
+    context.drawImage(video, x, y, width, height, 0, 0, w, h);
     return context;
   }
   function cameraFrame(maxSide = 1600) {
@@ -889,6 +977,7 @@
     if (shouldSpeak) speak(text, { control: $('quick-replay'), localOnly: local, preferLocal: true, quiet: true, observation: kind === 'observe', stillCurrent });
   }
   async function quickVisual(kind, retryImage = null, retryTurn = null) {
+    cloudSpeech?.preparePlayback();
     if (scene !== 'look' || preparingPhotos) return;
     cancelAll({ keepPhotos: true, keepCamera: true });
     clearVisualResult(); showPresentation('quick');
@@ -1580,8 +1669,13 @@
   });
   const mic = $('mic');
   mic.addEventListener('pointerdown', event => {
-    if (!phoneLayout.matches || event.isPrimary === false || event.button !== 0 || heldPointer !== null || recorder || micPending) return;
-    heldPointer = event.pointerId; heldBounds = mic.getBoundingClientRect?.(); ignorePointerClick = true;
+    if (!phoneLayout.matches || event.isPrimary === false || event.button !== 0 || heldPointer !== null || recorder || micPending || recordingTurn?.stream && !recordingTurn.finished) return;
+    event.preventDefault();
+    cloudSpeech?.preparePlayback();
+    ignorePointerClick = true;
+    if (realtime.active) { interruptRealtime(); return; }
+    heldPointer = event.pointerId; heldBounds = mic.getBoundingClientRect?.();
+    heldAt = Date.now(); heldInterrupt = Boolean(speechController || client.snapshot().busy || quickRequest || asrController);
     try { mic.setPointerCapture?.(event.pointerId); } catch (_) { /* The document listener can still receive release. */ }
     startRecording('hold');
   });
@@ -1592,6 +1686,7 @@
     const tolerance = 24;
     const outside = bounds && (event.clientX < bounds.left - tolerance || event.clientX > bounds.right + tolerance ||
       event.clientY < bounds.top - tolerance || event.clientY > bounds.bottom + tolerance);
+    if (heldInterrupt && Date.now() - heldAt < 180 && !cancelled) { cancelAll({ keepPhotos: true, keepCamera: true }); status(''); return; }
     if (cancelled || outside || micPending) {
       if (!recordingTurn) return;
       const waiting = micPending;
@@ -1615,8 +1710,10 @@
   });
   function toggleRecording(mode) {
     if (heldPointer !== null) return;
-    if (recorder?.state === 'recording') finishRecording();
+    if (realtime.active) { interruptRealtime(); return; }
+    if (recordingTurn?.stream && !micPending && !recordingTurn.finished || recorder?.state === 'recording') finishRecording();
     else if (micPending) { cancelAll({ keepPhotos: true, keepCamera: true }); status('已取消麦克风请求。'); }
+    else if (speechController) { stopSpeech(); }
     else startRecording(mode);
   }
   tapMic?.addEventListener('click', () => toggleRecording('tap'));
@@ -1713,7 +1810,7 @@
     else if (cameraStream || cameraPending) { closeCamera(); cameraMessage('页面离开前台，相机已关闭。'); }
     else cancelQuick();
   });
-  window.addEventListener('pagehide', cancelAll);
+  window.addEventListener('pagehide', () => { cancelAll(); cloudSpeech?.dispose(); });
   window.addEventListener('resize', syncInputViewport);
   window.visualViewport?.addEventListener('resize', syncInputViewport);
   window.visualViewport?.addEventListener('scroll', syncInputViewport);

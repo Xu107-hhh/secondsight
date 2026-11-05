@@ -5,6 +5,11 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 const track = kind => ({ kind, enabled: true, readyState: 'live', stop() { this.readyState = 'ended'; }, addEventListener() {} });
 const stream = (...tracks) => ({ getTracks: () => tracks, getAudioTracks: () => tracks.filter(t => t.kind === 'audio'), getVideoTracks: () => tracks.filter(t => t.kind === 'video') });
+test('native realtime uses the same explicit Serena voice and semantic turn detection', async () => {
+  const s = fixture(); await s.ready();
+  assert.equal(s.sent[0].session.audio.output.voice, 'Serena');
+  assert.equal(s.sent[0].session.turn_detection.type, 'semantic_vad');
+});
 function fixture(overrides = {}) {
   const mic = track('audio'), camera = track('video'), canvas = track('video');
   const sent = [], replacements = [], states = [], transcripts = [], marks = [], closed = [];
@@ -39,7 +44,7 @@ test('media stays detached until session.created and session.updated; audio RTP 
   assert.ok(s.peer.senders.every(sender => sender.track === null));
   s.event({ type: 'session.created' });
   assert.equal(s.sent[0].type, 'session.update');
-  assert.equal(s.sent[0].session.turn_detection.type, 'server_vad');
+  assert.equal(s.sent[0].session.turn_detection.type, 'semantic_vad');
   assert.ok(s.peer.senders.every(sender => sender.track === null));
   s.event({ type: 'session.updated' }); await tick();
   assert.deepEqual(s.replacements, [null, null, 'audio', 'video']);
@@ -739,7 +744,7 @@ test('realtime frames follow intrinsic video dimensions through metadata and rot
   let drawFrame, stopped = false;
   const sandbox = { module: { exports: {} }, AbortController,
     document: { createElement: () => canvas },
-    setInterval(fn, ms) { assert.equal(ms, 500); drawFrame = fn; return 1; },
+    setInterval(fn, ms) { assert.equal(ms, 1000); drawFrame = fn; return 1; },
     clearInterval() { stopped = true; },
   };
   require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../web/realtime.js'), 'utf8'), sandbox);

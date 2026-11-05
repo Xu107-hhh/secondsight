@@ -104,7 +104,7 @@
         try { ws.send(JSON.stringify({ type: 'finish' })); }
         catch (_) { fail('语音连接已中断，请重试。'); }
       }
-      const handle = { ready: ready.promise, finish() {
+      const handle = { ready: ready.promise, done: result.promise, finish() {
         if (ended || finishing) return result.promise;
         finishing = true;
         if (!capture) { settle(null); return result.promise; }

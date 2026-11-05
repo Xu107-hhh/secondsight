@@ -92,6 +92,7 @@ function page(overrides = {}) {
   context.SecondSightChat = SecondSightChat;
   context.SecondSightJourney = SecondSightJourney;
   context.SecondSightSaved = SecondSightSaved;
+  if (overrides.speech) context.SecondSightSpeech = { createSpeech: () => overrides.speech };
   const createElement = doc.createElement;
   doc.createElement = tag => { const element = createElement(); element.tagName = tag.toUpperCase(); return element; };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8'), context);
@@ -219,14 +220,14 @@ test('saved detail leads with results, avoids duplicate metadata and folds compl
   assert.ok(descendants(sources).some(e => e.textContent === response.evidence[0].quote));
 });
 
-test('realtime requires its own consent and ordinary recording ends realtime', async () => {
+test('realtime requires its own consent and the mic interrupts without closing the live connection', async () => {
   const ui = page({ mobile: true });
   ui.get('realtime-toggle').click();
   assert.equal(ui.get('realtime-consent').open, true); assert.equal(ui.realtimeCalls.length, 0);
   ui.get('realtime-confirm').click(); await tick();
   assert.equal(ui.realtimeCalls[0][0], 'start'); assert.equal(ui.get('realtime-panel').hidden, false);
   ui.get('tap-mic').click(); await tick();
-  assert.equal(ui.realtimeCalls.at(-1)[0], 'stop'); assert.equal(ui.recorder().state, 'recording');
+  assert.equal(ui.realtimeCalls.at(-1)[0], 'interrupt'); assert.equal(ui.realtime.active, true); assert.equal(ui.recorder(), undefined);
   ui.hide();
 });
 test('realtime handoff preserves prior photos and draft and prepares an evidence question', async () => {
@@ -249,19 +250,20 @@ test('background and scene switches stop realtime while compare needs two known 
   ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
   ui.get('scene-travel').click(); assert.equal(ui.realtime.active, false);
 });
-test('a new spoken turn hides handoff until its matching transcript arrives', async () => {
+test('inline reading does not open handoff and ignores an old turn transcript', async () => {
   const ui = page({ mobile: true });
   ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
   const rt = ui.realtimeOptions();
   rt.onSpeechStart({ itemId: 'one' }); rt.onTranscript('user', '请把文字朗读给我听。', true, { itemId: 'one' });
-  assert.equal(ui.get('realtime-handoff').hidden, false);
+  assert.equal(ui.get('realtime-handoff').hidden, true);
   rt.onSpeechStart({ itemId: 'two' });
   assert.equal(ui.get('realtime-handoff').hidden, true);
   rt.onTranscript('user', '旧朗读问题', true, { itemId: 'one' });
   assert.equal(ui.get('realtime-handoff').hidden, true);
   rt.onTranscript('user', '再朗读一下这段文字。', true, { itemId: 'two' });
-  ui.get('realtime-handoff').click();
-  assert.match(ui.get('question').value, /再朗读一下这段文字/); assert.doesNotMatch(ui.get('question').value, /旧朗读问题/);
+  assert.equal(ui.get('question').value, '');
+  assert.equal(ui.realtime.active, true);
+  assert.doesNotMatch(descendants(ui.get('desktop-chat')).map(e => e.textContent).join(' '), /旧朗读问题/);
 });
 test('full photo collection keeps realtime question and queues its frame until a slot is freed', async () => {
   const ui = page({ mobile: true }); await uploadPhotos(ui, 4);
@@ -349,8 +351,8 @@ test('a topic change beginning with now or then does not repeat the previous lab
   ui.get('realtime-toggle').click();ui.get('realtime-confirm').click();await tick();
   ui.get('camera-video').videoWidth=1280;ui.get('camera-video').videoHeight=720;
   const rt=ui.realtimeOptions();rt.onSpeechStart({itemId:'a'});rt.onTranscript('user','保质期多久',true,{itemId:'a'});await tick();
-  rt.onSpeechStart({itemId:'b'});assert.notEqual(rt.onTranscript('user','那这个杯子是什么颜色',true,{itemId:'b'}),false);
-  assert.equal(checks.length,1);assert.equal(ui.realtime.active,true);ui.hide();
+  rt.onSpeechStart({itemId:'b'});assert.equal(rt.onTranscript('user','那这个杯子是什么颜色',true,{itemId:'b'}),false);
+  assert.equal(checks.length,2);assert.equal(checks[1][0],'question');assert.equal(ui.realtime.active,true);ui.hide();
 });
 test('ending realtime also stops replay of an ordinary realtime answer', async () => {
   const ui = page({ mobile: true });
@@ -471,7 +473,7 @@ test('realtime failure settles the pending conversation row and readiness has a 
   const ui=page({mobile:true});ui.get('open-camera').click();await tick();
   assert.equal(ui.get('camera-ready-status').textContent,'相机已开启');
   ui.get('realtime-toggle').click();ui.get('realtime-confirm').click();await tick();
-  const r=ui.realtimeOptions();r.onSpeechStart({itemId:'a'});r.onTranscript('user','看看',true,{itemId:'a'});
+  const r=ui.realtimeOptions();r.onSpeechStart({itemId:'a'});r.onTranscript('user','聊聊天',true,{itemId:'a'});
   r.onState('speaking','正在回答');r.onState('listening','这次未能完成回答，请再说一次，或使用文字提问。');
   const row=ui.get('desktop-chat').children.at(-1),states=descendants(row).filter(e=>e.className==='chat-state');
   assert.equal(states[0].hidden,false);assert.doesNotMatch(states[0].textContent,/正在回答/);ui.hide();
@@ -1055,7 +1057,7 @@ test('speech starts with a complete short sentence and prefetches only its next 
   assert.equal(ui.audios.length, 1, 'cancelled prefetch must not play');
 });
 
-test('a local voice that never starts falls back promptly without overlapping playback', async () => {
+test('online answers do not wait for or use an available device voice', async () => {
   const clock = fakeClock(), utterances = []; let cancels = 0, syntheses = 0;
   const ui = page({ mobile: true, autoSpeak: true, clock,
     speechSynthesis: { getVoices: () => [{ localService: true, lang: 'zh-CN' }], speak: utterance => utterances.push(utterance), cancel: () => cancels++ },
@@ -1064,24 +1066,24 @@ test('a local voice that never starts falls back promptly without overlapping pl
   ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
   const rt = ui.realtimeOptions(); rt.onSpeechStart({ itemId: 'one' }); rt.onSpeechEnd({ itemId: 'one' });
   rt.onTranscript('user', '请读机身重量。', true, { itemId: 'one' }); await tick();
-  assert.equal(utterances.length, 1); const before = cancels;
+  assert.equal(utterances.length, 0);
   clock.advance(2000); await tick();
-  assert.ok(cancels > before, 'cancel the stalled voice before cloud playback');
   assert.equal(syntheses, 2, 'one playing part and one prefetched part'); assert.equal(ui.audios.length, 1);
   ui.get('stop-speech').click();
 });
 
-test('a local voice that starts is allowed to finish without the startup fallback', async () => {
+test('cloud voice failure is surfaced without changing to an unrelated device voice', async () => {
   const clock = fakeClock(); let syntheses = 0;
   const ui = page({ mobile: true, autoSpeak: true, clock,
     speechSynthesis: { getVoices: () => [{ localService: true, lang: 'zh-CN' }], speak: utterance => utterance.onstart?.(), cancel() {} },
-    api: { synthesize: async () => { syntheses++; return new Blob(['unexpected']); } },
+    api: { synthesize: async () => { syntheses++; throw new Error('unavailable'); } },
   });
   ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
   const rt = ui.realtimeOptions(); rt.onSpeechStart({ itemId: 'one' }); rt.onSpeechEnd({ itemId: 'one' });
   rt.onTranscript('user', '请读机身重量。', true, { itemId: 'one' }); await tick();
   clock.advance(2500); await tick();
-  assert.equal(syntheses, 0); assert.equal(ui.audios.length, 0);
+  assert.equal(syntheses, 1); assert.equal(ui.audios.length, 0);
+  assert.match(ui.get('status').textContent, /云端语音暂不可用/);
   ui.get('stop-speech').click();
 });
 
@@ -1182,7 +1184,7 @@ test('mobile camera waits for permission, opens inline and releases when backgro
   ui.hide(); assert.equal(stops, 1); assert.equal(ui.get('camera-video').srcObject, null);
 });
 
-test('portrait preview does not crop the source for look and read operations', async () => {
+test('mobile live look and reading use the same central region as the cover preview', async () => {
   const ui = page({ mobile: true, api: { health: async () => ({ ok: true, local_ocr: false }), visual: async () => ({ text: '测试', has_content: true }) } });
   await tick(); ui.get('open-camera').click(); await tick();
   const video = ui.get('camera-video');
@@ -1190,8 +1192,111 @@ test('portrait preview does not crop the source for look and read operations', a
   ui.get('quick-describe').click(); await tick();
   ui.get('quick-read').click(); await tick();
   assert.ok(ui.frameDraws.length >= 2);
-  for (const draw of ui.frameDraws) assert.deepEqual(draw.slice(1, 5), [0, 0, 640, 480]);
+  const width = 480 * 390 / 844;
+  for (const draw of ui.frameDraws) {
+    assert.ok(Math.abs(draw[1] - (640 - width) / 2) < 1);
+    assert.equal(draw[2], 0);
+    assert.ok(Math.abs(draw[3] - width) < 1);
+    assert.equal(draw[4], 480);
+  }
   ui.hide();
+});
+
+test('streamed hold finishes once with release frame and ignores a late cancelled transcript', async () => {
+  const final = deferred(); let finishes = 0, cancelled = 0;
+  const speech = { supported: true, preparePlayback() {}, startRecording: () => ({ ready: Promise.resolve(), finish() { finishes++; return final.promise; }, cancel() { cancelled++; } }) };
+  const ui = page({ mobile: true, speech });
+  ui.get('open-camera').click(); await tick();
+  Object.assign(ui.get('camera-video'), { videoWidth: 640, videoHeight: 480 });
+  ui.get('mic').dispatch('pointerdown', { pointerId: 8, button: 0 }); await tick();
+  assert.equal(ui.get('mic-label').textContent, '松开结束');
+  ui.get('mic').dispatch('pointerup', { pointerId: 8 });
+  ui.get('mic').dispatch('click', { detail: 1 });
+  assert.equal(finishes, 1);
+  ui.get('new-task').click(); final.resolve('这是什么'); await tick();
+  assert.equal(ui.turns.length, 0); assert.ok(cancelled > 0);
+});
+
+test('streamed speech sends a complete current question without using buffered ASR', async () => {
+  let oldASR = 0;
+  const ui = page({ mobile: true, speech: { supported: true, preparePlayback() {}, startRecording: () => ({ ready: Promise.resolve(), finish: async () => '眼前是什么', cancel() {} }) },
+    api: { transcribe: async () => { oldASR++; return '旧转写'; } } });
+  ui.get('mic').dispatch('pointerdown', { pointerId: 9, button: 0 }); await tick();
+  ui.get('mic').dispatch('pointerup', { pointerId: 9 }); await tick();
+  assert.equal(oldASR, 0); assert.equal(ui.turns.length, 1); assert.equal(ui.turns[0].text, '眼前是什么');
+});
+
+test('streaming editor recording can be stopped and a later provider failure resets the mic', async () => {
+  let reject; const done = new Promise((_, fail) => { reject = fail; }); done.catch(() => {});
+  const ui = page({ mobile: true, speech: { supported: true, preparePlayback() {}, startRecording: () => ({ ready: Promise.resolve(), done, finish: () => done, cancel() {} }) } });
+  ui.get('type-question').click(); ui.get('composer-mic').click(); await tick();
+  assert.equal(ui.get('composer-mic').disabled, false);
+  assert.equal(ui.get('composer-mic').attributes['aria-pressed'], 'true');
+  assert.equal(ui.get('composer-mic').attributes['aria-label'], '结束录音');
+  reject(new Error('录音连接中断')); await tick();
+  assert.equal(ui.get('mic-label').textContent, '按住说话');
+  assert.equal(ui.get('composer-mic').disabled, false);
+  assert.match(ui.get('status').textContent, /连接中断/);
+});
+
+test('tap-started streaming recording ends on a normal central touch without starting again', async () => {
+  let starts = 0, finishes = 0;
+  const ui = page({ mobile: true, speech: { supported: true, preparePlayback() {}, startRecording() { starts++; return { ready: Promise.resolve(), finish: async () => { finishes++; return '读一下'; }, cancel() {} }; } } });
+  ui.get('tap-mic').click(); await tick();
+  ui.get('mic').dispatch('pointerdown', { pointerId: 10, button: 0 });
+  ui.get('mic').dispatch('pointerup', { pointerId: 10 });
+  ui.get('mic').dispatch('click', { detail: 1 }); await tick();
+  assert.equal(starts, 1); assert.equal(finishes, 1);
+});
+
+test('realtime accepts an acknowledgement when the assistant explicitly asked for confirmation', async () => {
+  const ui = page({ mobile: true });
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  const rt = ui.realtimeOptions();
+  rt.onSpeechStart({ itemId: 'a' }); rt.onTranscript('user', '你好', true, { itemId: 'a' });
+  rt.onTranscript('assistant', '需要我接着介绍吗？', true);
+  rt.onSpeechStart({ itemId: 'b' });
+  assert.notEqual(rt.onTranscript('user', '嗯。', true, { itemId: 'b' }), false);
+  assert.equal(ui.get('desktop-chat').children.length, 2);
+});
+
+test('incidental realtime acknowledgement does not add a visual answer or stop the connection', async () => {
+  const ui = page({ mobile: true });
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  const rt = ui.realtimeOptions();
+  rt.onSpeechStart({ itemId: 'ack' });
+  assert.equal(rt.onTranscript('user', '嗯。', true, { itemId: 'ack' }), false);
+  assert.equal(ui.get('desktop-chat').children.length, 0);
+  assert.equal(ui.realtime.active, true);
+});
+
+test('a realtime visual question is answered from this turn frame in the same conversation', async () => {
+  const calls = [], response = deferred();
+  const ui = page({ mobile: true, api: { visual: async (...args) => { calls.push(args); return response.promise; } } });
+  ui.get('open-camera').click(); await tick();
+  Object.assign(ui.get('camera-video'), { videoWidth: 640, videoHeight: 480 });
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  const rt = ui.realtimeOptions(); rt.onSpeechStart({ itemId: 'object' }); rt.onSpeechEnd({ itemId: 'object' });
+  assert.equal(rt.onTranscript('user', '眼前是什么东西？', true, { itemId: 'object' }), false);
+  assert.equal(calls.length, 1); assert.equal(calls[0][0], 'question');
+  assert.equal(calls[0][2].question, '眼前是什么东西？');
+  response.resolve({ text: '桌上有一个杯子。', has_content: true }); await tick();
+  assert.equal(ui.realtime.active, true); assert.equal(ui.get('desktop-chat').children.length, 1);
+  assert.match(descendants(ui.get('desktop-chat')).map(e => e.textContent).join(' '), /桌上有一个杯子/);
+  assert.equal(ui.get('question').value, '');
+});
+
+test('online speech uses one streaming voice for quick answer and replay without device fallback', async () => {
+  const spoken = []; let local = 0;
+  const ui = page({ mobile: true, autoSpeak: true,
+    speech: { supported: true, preparePlayback() {}, speak: async (text, options) => { spoken.push(text); options.onStart?.(); } },
+    speechSynthesis: { getVoices: () => [{ localService: true, lang: 'zh-CN' }], cancel() {}, speak() { local++; } },
+    api: { visual: async () => ({ text: '一个杯子。', has_content: true }) } });
+  ui.get('open-camera').click(); await tick();
+  Object.assign(ui.get('camera-video'), { videoWidth: 640, videoHeight: 480 });
+  ui.get('quick-describe').click(); await tick();
+  ui.get('more-replay').click(); await tick();
+  assert.deepEqual(spoken, ['一个杯子。', '一个杯子。']); assert.equal(local, 0);
 });
 
 test('camera startup resets supported digital zoom and allows choosing another actual camera', async () => {

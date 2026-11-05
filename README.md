@@ -26,7 +26,7 @@ license: Apache License 2.0
 
 手机打开先进入取景页，可以「帮我看」「买对辅具」或「出行准备」。语音、相册和文字可直接操作。协作基线为GitHub `master`，实际版本见 `VERSION`。[四人总入口#8](https://github.com/Xu107-hhh/secondsight/issues/8)、[V3.3计划](docs/v3.3-plan.md)和[协作指南](docs/团队协作指南.md)记录任务与验收。指定 Intel 电脑的安装步骤见 [V3 赛前交接](docs/v3-prep.md)。
 
-本地rc.7将拍照提问、看一眼、读文字和实时回答统一到手机对话流，完整显示原文，移除逐条重听与全文按钮；更多中仍可重听上一条。相机铺满、新图依据重置及包装核对继续保留。[本轮对话流验收](docs/v3.3-conversation.md)记录测试口径。原[rc.6修复记录](docs/v3.3-mobile-flow.md)保留。
+本地rc.8降低对话气泡背景不透明度，移除手机悬浮停止按钮及过程小字，接入边录边转写和统一Serena流式播报。实时视觉问题在原对话中核对本轮取景，主语音键可打断；普通模型经同题比较暂保留3.8 Flash。[rc.8本地验收记录](docs/v3.3-fluid-voice.md)说明真实云端与手机验收的边界。此前[rc.7对话流记录](docs/v3.3-conversation.md)和[rc.6修复记录](docs/v3.3-mobile-flow.md)保留。
 
 源码版本与魔搭部署版本独立记录。[候选体验空间](https://www.modelscope.cn/studios/XuYi137/secondsight-v31-mobile?mode=full)提供决赛候选预览。部署对应的版本与源码提交见运行页面的 `release.json`。具体边界见 [验证与发布记录](docs/v3.2-verification.md)。[V3 原体验链接](https://www.modelscope.cn/studios/XuYi137/secondsight-v3-mobile?mode=full)保持不变。
 
