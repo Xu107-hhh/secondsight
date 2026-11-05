@@ -24,10 +24,13 @@ async (page) => {
     } });
   });
   await page.addInitScript(() => {
-    localStorage.setItem('secondsight_v2_preferences', JSON.stringify({ autoSpeak: false, font: 'normal', rate: 1 }));
+    const font = new URL(location.href).searchParams.has('fixture-large-text') ? 'largest' : 'normal';
+    localStorage.setItem('secondsight_v2_preferences', JSON.stringify({ autoSpeak: false, font, rate: 1 }));
   });
-  const ready = async (width, height) => {
-    await page.setViewportSize({ width, height }); await page.goto(entry);
+  const ready = async (width, height, largeText = false) => {
+    const url = new URL(entry);
+    if (largeText) url.searchParams.set('fixture-large-text', '1');
+    await page.setViewportSize({ width, height }); await page.goto(url.href);
     await byId('health-status').filter({ hasText: '服务连接正常' }).waitFor({ state: 'attached' });
   };
   const visibleAction = async (hasText, label) => {
@@ -49,6 +52,21 @@ async (page) => {
     check(!await byId('materials-panel').evaluate(node => node.open), `${label}: materials expanded on text entry`);
     check(await byId('task-form').isHidden(), `${label}: legacy form exposed on text entry`);
   };
+
+  for (const [width, height, largeText] of [[390, 844, true], [390, 450, false]]) {
+    await ready(width, height, largeText);
+    const layout = await page.evaluate(() => ({
+      largeText: document.body.classList.contains('large-text'),
+      cameraBottom: document.querySelector('#open-camera').getBoundingClientRect().bottom,
+      dockTop: document.querySelector('.interaction-dock').getBoundingClientRect().top,
+      desktopResetVisible: document.querySelector('#desktop-new-task').getClientRects().length > 0,
+    }));
+    check(layout.largeText === largeText, 'startup did not apply the requested font preference');
+    check(!layout.desktopResetVisible, `${width}x${height}: desktop reset overlaps phone navigation`);
+    check(layout.cameraBottom <= layout.dockTop, `${width}x${height}: camera start overlaps the voice dock`);
+    await noOverflow(`startup ${width}x${height}`);
+    checks.push({ width, height, largeText, startupNoOverlap: true });
+  }
 
   for (const [width, height] of [[390, 844], [320, 568]]) {
     await ready(width, height);
@@ -121,6 +139,7 @@ async (page) => {
     keyboard_scope: 'Viewport-size simulation only; no real soft keyboard.' });
 
   await ready(1440, 900);
+  check(await byId('desktop-new-task').isVisible(), 'desktop new-conversation control was hidden');
   check(await byId('question').isVisible(), 'desktop input is not visible by default');
   check(await byId('close-editor').isHidden(), 'mobile voice-return control must not overlay the desktop input');
   await visibleAction(false, 'desktop empty');
