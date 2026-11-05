@@ -21,6 +21,7 @@ function setup(options = {}) {
   const view = { innerHeight: 800, scrollY: options.scrolledUp ? 0 : 1000 };
   doc = { createElement: tag => new Element(tag), documentElement: { scrollHeight: 1800 }, defaultView: view };
   const container = new Element('section'); container.ownerDocument = doc;
+  if (options.scrollBox) Object.assign(container, { clientHeight: 240, scrollHeight: 1000, scrollTop: options.scrolledUp ? 100 : 760 });
   const chat = impl.createChat({ container, onReplay: (...args) => replayed.push(args), onImage: image => opened.push(image), onFollowUp: value => followed.push(value), onChange: count => counts.push(count), onRetry: id => retried.push(id) });
   const all = (root = container) => [root, ...root.children.flatMap(child => all(child))];
   const byClass = (name, root) => all(root).filter(el => el.className.split(' ').includes(name));
@@ -121,4 +122,35 @@ test('failed turn is clearly labelled and only the current failed request can re
   assert.equal(ui.byClass('chat-retry').length, 1);
   ui.chat.begin({ text: '换个问题' });
   assert.equal(retry.hidden, true);
+});
+
+test('streaming answers update one complete-text paragraph and commit replay only on completion', () => {
+  const ui=setup(); const id=ui.chat.begin({text:'读这张图'});
+  ui.chat.update(id,'第一段\n第二段');ui.chat.update(id,'第一段\n第二段\n第三段');
+  assert.equal(ui.byClass('chat-answer-text').length,1);
+  assert.equal(ui.byClass('chat-answer-text')[0].textContent,'第一段\n第二段\n第三段');
+  assert.equal(ui.chat.lastReply,null);
+  ui.chat.complete(id,{answer:'第一段\n第二段\n第三段',speech:'完整播报',local:true});
+  assert.equal(ui.byClass('chat-answer-text').length,1);
+  assert.deepEqual(ui.chat.lastReply,{text:'完整播报',localOnly:true});
+  assert.equal(ui.chat.update(id,'迟到内容'),false);
+  ui.chat.separate('已切换新图片');assert.equal(ui.chat.lastReply,null);
+  assert.equal(ui.byClass('chat-separator')[0].textContent,'已切换新图片');
+});
+
+test('cancelled streaming answers reject late fragments',()=>{
+  const ui=setup(),id=ui.chat.begin({text:'当前画面'});ui.chat.update(id,'看到了');ui.chat.cancel(id);
+  assert.equal(ui.chat.update(id,'迟到的旧数字'),false);
+  assert.equal(ui.chat.complete(id,{answer:'迟到的旧数字'}),false);
+  assert.equal(ui.byClass('chat-answer-text')[0].textContent,'看到了');
+  assert.equal(ui.byClass('chat-state')[0].hidden,false);
+});
+
+test('bounded conversation follows its own scrollbar only when reader is already at bottom',()=>{
+  for(const scrolledUp of [false,true]){
+    const ui=setup({scrollBox:true,scrolledUp}),id=ui.chat.begin({text:'继续问'});
+    const before=ui.container.scrollTop;ui.chat.update(id,'新的完整文字');
+    assert.equal(ui.container.scrollTop,scrolledUp?before:1000);
+    assert.equal(ui.scrolls.length,0,'never move the page to follow a bounded log');
+  }
 });

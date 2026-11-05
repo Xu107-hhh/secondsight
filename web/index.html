@@ -133,7 +133,7 @@
             <p class="example-note">选择后可编辑问题，再发送。</p>
           </section>
         </div>
-        <section id="desktop-chat" class="desktop-chat-only" aria-label="对话记录" aria-live="off"></section>
+        <section id="desktop-chat" class="desktop-chat-only" aria-label="对话记录" role="log" aria-live="off" tabindex="0"></section>
         <section id="journey-draft" class="journey-draft" aria-labelledby="journey-draft-title" tabindex="-1" hidden></section>
         <section id="journey-results" class="journey-results" aria-label="分段行程核对结果" hidden></section>
         <details id="result-options" hidden><summary>结果选项</summary><div id="result-save-actions" class="journey-actions" hidden><button id="save-result" type="button" class="outline-button">保存这次结果</button><button id="export-result" type="button" class="outline-button">导出文本</button><p id="save-status" class="help-text" role="status" aria-live="polite"></p></div></details>
@@ -284,6 +284,7 @@
         <button id="open-camera" class="primary-button" type="button" aria-describedby="camera-help">开启相机</button>
       </div>
       <p id="camera-help" role="status" aria-atomic="true">开启后对准物品或文字。</p>
+      <p id="camera-ready-status" class="camera-ready-status" role="status" aria-live="polite" aria-atomic="true"></p>
       <div class="dialog-actions">
         <button id="capture" type="button" class="primary-button" disabled hidden>定格这张</button>
         <button id="read-current" type="button" class="outline-button" hidden>本机读字</button>
@@ -297,6 +298,7 @@
     <div class="dialog-heading"><h2 id="more-title">更多操作</h2><button id="close-more" type="button" class="quiet-button">关闭</button></div>
     <div class="more-options">
       <button id="open-saved" type="button" class="outline-button" aria-haspopup="dialog" aria-controls="saved-dialog">保存的清单</button>
+      <button id="more-replay" type="button" class="outline-button" disabled>重听上一条</button>
       <button id="more-observe" type="button" class="outline-button" aria-describedby="observe-help">自动观察 / 画面变化提醒</button>
       <button id="more-tap" type="button" class="outline-button">点按录音</button>
       <button id="more-upload" type="button" class="outline-button">从相册选图</button>

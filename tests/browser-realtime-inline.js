@@ -106,8 +106,8 @@ async page => {
     if(i<2) await page.waitForFunction(()=>/没有读到|保质期.*12/.test(document.querySelector('#realtime-answer').textContent),null,{timeout:25000});
     else await page.waitForFunction(()=>/红/.test(document.querySelector('#realtime-answer').textContent),null,{timeout:25000});
     await page.waitForFunction(n=>window.sequenceProbe.audio.slice(n).some(e=>e.type==='playing'),start.audio,{timeout:20000});
-    rounds.push(await page.evaluate(({i,start})=>({i,answer:document.querySelector('#realtime-answer').textContent,active:!document.querySelector('#realtime-panel').hidden,draft:document.querySelector('#question').value,photos:document.querySelectorAll('#photos .photo-item').length,elapsed_ms:performance.now()-start.at,audio:window.sequenceProbe.audio.slice(start.audio),events:window.sequenceProbe.events.slice(start.events)}),{i,start}));
-    await browserPage.screenshot({path:`output/playwright/rc6-realtime-${i}.png`});
+    rounds.push(await page.evaluate(({i,start})=>({i,answer:document.querySelector('#realtime-answer').textContent,chat:document.querySelector('#desktop-chat .chat-turn:last-child')?.textContent,chatCount:document.querySelectorAll('#desktop-chat .chat-turn').length,active:!document.querySelector('#realtime-panel').hidden,draft:document.querySelector('#question').value,photos:document.querySelectorAll('#photos .photo-item').length,elapsed_ms:performance.now()-start.at,audio:window.sequenceProbe.audio.slice(start.audio),events:window.sequenceProbe.events.slice(start.events)}),{i,start}));
+    await browserPage.screenshot({path:`output/playwright/rc7-realtime-${i}.png`});
   }
   await page.locator('#realtime-toggle').click();
   const before=await page.evaluate(()=>window.sequenceProbe.audio.filter(e=>e.type==='playing').length);await page.waitForTimeout(1400);

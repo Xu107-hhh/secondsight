@@ -1,0 +1,30 @@
+{
+  "checks": [
+    {
+      "consecutive_turns": 3,
+      "history_visible": true,
+      "image_snapshots": true,
+      "focus_preserved": true,
+      "old_evidence_preserved": true
+    },
+    {
+      "retry_same_bubble": true,
+      "historical_image_dialog": true
+    },
+    {
+      "pending_visible": true,
+      "cancelled_late_reply_ignored": true,
+      "reset_clears_thread": true
+    }
+  ],
+  "submitted_questions": [
+    "请看看这张图，遥控器在哪里？用周围物品说明位置。",
+    "再说明一下右边有什么",
+    "第三个问题：请看新图片",
+    "请测试失败重试",
+    "请测试失败重试",
+    "等待中的问题"
+  ],
+  "errors": [],
+  "scope": "Desktop UI and mocked requests only; no live model, physical audio, real phone keyboard or TalkBack acceptance."
+}

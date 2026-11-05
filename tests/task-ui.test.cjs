@@ -419,6 +419,64 @@ async function uploadPhotos(ui, count = 1) {
   for (let i = 0; i < count; i++) { ui.images[start + i].onload(); await tick(); }
 }
 
+test('photo, quick reading and realtime fragments share one full-text conversation',async()=>{
+  const long='第一行文字\n第二行日期与说明。'.repeat(35);
+  const ui=page({mobile:true,api:{health:async()=>({ok:true,local_ocr:false}),visual:async kind=>({text:kind==='label'?'保质期12个月。':long,has_content:true})}});
+  await uploadPhotos(ui);ui.get('question').value='这是什么';ui.get('task-form').dispatch('submit');await tick();
+  ui.get('quick-read').click();await tick();
+  assert.ok(descendants(ui.get('desktop-chat')).some(e=>e.textContent===long),'full OCR text stays in the shared log');
+  ui.get('realtime-toggle').click();ui.get('realtime-confirm').click();await tick();
+  ui.get('camera-video').videoWidth=1280;ui.get('camera-video').videoHeight=720;
+  const rt=ui.realtimeOptions();rt.onSpeechStart({itemId:'one'});rt.onTranscript('user','这是什么颜色',true,{itemId:'one'});
+  rt.onTranscript('assistant','红色',false);rt.onTranscript('assistant','这是红色杯子。',true);
+  let rows=descendants(ui.get('desktop-chat')).filter(e=>e.className==='chat-turn');
+  assert.equal(rows.length,3);assert.ok(descendants(rows[2]).some(e=>e.textContent==='这是红色杯子。'));
+  rt.onSpeechStart({itemId:'two'});rt.onTranscript('user','保质期多久',true,{itemId:'two'});await tick();
+  rows=descendants(ui.get('desktop-chat')).filter(e=>e.className==='chat-turn');assert.equal(rows.length,4);
+  assert.ok(descendants(rows[3]).some(e=>e.textContent==='保质期12个月。'));assert.equal(ui.realtime.active,true);
+  ui.hide();
+});
+
+test('quick failure retries the same message',async()=>{
+  let fail=true;
+  const ui=page({mobile:true,api:{health:async()=>({ok:true,local_ocr:false}),visual:async()=>{if(fail)throw new Error('识别失败');return {text:'重试文字',has_content:true};}}});
+  await uploadPhotos(ui);ui.get('quick-read').click();await tick();
+  const row=ui.get('desktop-chat').children[0];
+  const retry=descendants(row).find(e=>e.className==='chat-retry');assert.ok(retry&&!retry.hidden);
+  fail=false;retry.click();await tick();
+  assert.equal(ui.get('desktop-chat').children.length,1);assert.ok(descendants(row).some(e=>e.textContent==='重试文字'));
+});
+
+test('camera-ready copy is not persistent and replay last answer is available in More',async()=>{
+  const ui=page({mobile:true});ui.get('open-camera').click();await tick();
+  assert.equal(ui.get('status').textContent,'');assert.equal(ui.get('camera-help').textContent,'相机已开启');
+  ui.get('question').value='看看';ui.get('task-form').dispatch('submit');await tick();
+  ui.get('more').click();assert.equal(ui.get('more-replay').disabled,false);ui.get('more-replay').click();await tick();
+  assert.equal(ui.audios.length,1);ui.get('stop-speech').click();
+});
+
+test('replaying a previous answer cancels a pending label check and prevents late speech',async()=>{
+  const wait=deferred(),spoken=[];let signal;
+  const ui=page({mobile:true,autoSpeak:true,api:{visual:(_kind,_image,opts)=>{signal=opts.signal;return wait.promise;},synthesize:async text=>{spoken.push(text);return new Blob(['voice']);}}});
+  ui.get('realtime-toggle').click();ui.get('realtime-confirm').click();await tick();
+  ui.get('camera-video').videoWidth=1280;ui.get('camera-video').videoHeight=720;
+  const r=ui.realtimeOptions();r.onSpeechStart({itemId:'a'});r.onTranscript('user','什么颜色',true,{itemId:'a'});r.onTranscript('assistant','这是红色。',true);
+  r.onSpeechStart({itemId:'b'});r.onTranscript('user','保质期多久',true,{itemId:'b'});
+  ui.get('more').click();ui.get('more-replay').click();await tick();
+  assert.equal(signal.aborted,true);wait.resolve({has_content:true,text:'迟到的保质期12个月。'});await tick();
+  assert.ok(!spoken.join('').includes('保质期'));assert.equal(ui.realtime.active,true);ui.hide();
+});
+
+test('realtime failure settles the pending conversation row and readiness has a live announcement',async()=>{
+  const ui=page({mobile:true});ui.get('open-camera').click();await tick();
+  assert.equal(ui.get('camera-ready-status').textContent,'相机已开启');
+  ui.get('realtime-toggle').click();ui.get('realtime-confirm').click();await tick();
+  const r=ui.realtimeOptions();r.onSpeechStart({itemId:'a'});r.onTranscript('user','看看',true,{itemId:'a'});
+  r.onState('speaking','正在回答');r.onState('listening','这次未能完成回答，请再说一次，或使用文字提问。');
+  const row=ui.get('desktop-chat').children.at(-1),states=descendants(row).filter(e=>e.className==='chat-state');
+  assert.equal(states[0].hidden,false);assert.doesNotMatch(states[0].textContent,/正在回答/);ui.hide();
+});
+
 test('inline composer swaps empty microphone for send and preserves its draft when closed', () => {
   const ui = page({ mobile: true });
   ui.get('type-question').click();
@@ -1119,7 +1177,8 @@ test('mobile camera waits for permission, opens inline and releases when backgro
   assert.equal(ui.get('scene-look').attributes['aria-pressed'], 'true');
   ui.get('open-camera').click(); await tick();
   assert.equal(opens, 1); assert.equal(ui.get('camera-dialog').open, false);
-  assert.match(ui.get('status').textContent, /相机已就绪/);
+  assert.equal(ui.get('status').textContent, '');
+  assert.equal(ui.get('camera-help').textContent, '相机已开启');
   ui.hide(); assert.equal(stops, 1); assert.equal(ui.get('camera-video').srcObject, null);
 });
 

@@ -1,0 +1,373 @@
+{
+  "scope": "Synthetic media with actual cloud/WebRTC, not physical phone acoustics",
+  "rounds": [
+    {
+      "i": 0,
+      "answer": "这面没有读到清楚的日期和保质期标注，请把包装背面或日期位置对准镜头。",
+      "chat": "你看一下这个产品的保质期。看见正在回答…这面没有读到清楚的日期和保质期标注，请把包装背面或日期位置对准镜头。重听问这张图",
+      "chatCount": 1,
+      "active": true,
+      "draft": "",
+      "photos": 0,
+      "elapsed_ms": 4961.60000000149,
+      "audio": [
+        {
+          "type": "playing",
+          "kind": "local-speech",
+          "at": 14884.89999999851
+        }
+      ],
+      "events": [
+        {
+          "type": "input_audio_buffer.speech_started",
+          "at": 10468.29999999702
+        },
+        {
+          "type": "conversation.item.created",
+          "at": 10700.79999999702
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 10701
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 10703.89999999851
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 10710.89999999851
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 10815.599999997765
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 10819
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 11473.699999999255
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 11473.79999999702
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 11480.099999997765
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 12214.39999999851
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 12216.79999999702
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 12225
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 12233
+        },
+        {
+          "type": "input_audio_buffer.speech_stopped",
+          "at": 13021
+        },
+        {
+          "type": "input_audio_buffer.committed",
+          "at": 13027.599999997765
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 13199.099999997765
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 13202.099999997765
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.completed",
+          "at": 13218.5,
+          "transcript": "看一下这个产品的保质期。"
+        },
+        {
+          "type": "response.created",
+          "at": 13291,
+          "status": "in_progress"
+        },
+        {
+          "type": "response.output_item.added",
+          "at": 13291.099999997765
+        },
+        {
+          "type": "conversation.item.created",
+          "at": 13291.199999999255
+        },
+        {
+          "type": "response.content_part.added",
+          "at": 13291.199999999255
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 13291.199999999255,
+          "delta": "我看"
+        },
+        {
+          "type": "response.audio_transcript.done",
+          "at": 13405,
+          "transcript": "我看"
+        },
+        {
+          "type": "response.audio.done",
+          "at": 13405.099999997765
+        },
+        {
+          "type": "response.content_part.done",
+          "at": 13405.199999999255
+        },
+        {
+          "type": "response.output_item.done",
+          "at": 13405.199999999255
+        },
+        {
+          "type": "response.done",
+          "at": 13405.199999999255,
+          "status": "cancelled"
+        }
+      ]
+    },
+    {
+      "i": 1,
+      "answer": "保质期：12个月。生产日期：2026年10月1日。",
+      "chat": "你现在能看清了吗？看见正在回答…保质期：12个月。生产日期：2026年10月1日。重听问这张图",
+      "chatCount": 2,
+      "active": true,
+      "draft": "",
+      "photos": 0,
+      "elapsed_ms": 4193.300000000745,
+      "audio": [
+        {
+          "type": "playing",
+          "kind": "local-speech",
+          "at": 19801.599999997765
+        }
+      ],
+      "events": [
+        {
+          "type": "input_audio_buffer.speech_started",
+          "at": 16572.89999999851
+        },
+        {
+          "type": "conversation.item.created",
+          "at": 16682.199999999255
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 16682.29999999702
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 16685.199999999255
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 16899.599999997765
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 16903.099999997765
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 16911.599999997765
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 17543.099999997765
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 17548.5
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 17556.39999999851
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 17556.599999997765
+        },
+        {
+          "type": "input_audio_buffer.speech_stopped",
+          "at": 18131.29999999702
+        },
+        {
+          "type": "input_audio_buffer.committed",
+          "at": 18136.29999999702
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.completed",
+          "at": 18315.29999999702,
+          "transcript": "现在能看清了吗？"
+        },
+        {
+          "type": "response.created",
+          "at": 18498.599999997765,
+          "status": "in_progress"
+        },
+        {
+          "type": "response.output_item.added",
+          "at": 18498.79999999702
+        },
+        {
+          "type": "conversation.item.created",
+          "at": 18498.79999999702
+        },
+        {
+          "type": "response.content_part.added",
+          "at": 18500.5
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 18503.099999997765,
+          "delta": "现在"
+        },
+        {
+          "type": "response.audio_transcript.done",
+          "at": 18599.89999999851,
+          "transcript": "现在"
+        },
+        {
+          "type": "response.audio.done",
+          "at": 18600
+        },
+        {
+          "type": "response.content_part.done",
+          "at": 18600
+        },
+        {
+          "type": "response.output_item.done",
+          "at": 18600
+        },
+        {
+          "type": "response.done",
+          "at": 18600,
+          "status": "cancelled"
+        }
+      ]
+    },
+    {
+      "i": 2,
+      "answer": "这个杯子是深红色的。",
+      "chat": "你这个杯子是什么颜色？看见正在回答…这个杯子是深红色的。",
+      "chatCount": 3,
+      "active": true,
+      "draft": "",
+      "photos": 0,
+      "elapsed_ms": 3156.800000000745,
+      "audio": [
+        {
+          "type": "playing",
+          "at": 23635.5,
+          "kind": "realtime"
+        }
+      ],
+      "events": [
+        {
+          "type": "input_audio_buffer.speech_started",
+          "at": 21260.199999999255
+        },
+        {
+          "type": "conversation.item.created",
+          "at": 21399
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 21399.099999997765
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 21406.89999999851
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 22271.89999999851
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 22271.89999999851
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 22271.89999999851
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 22275.29999999702
+        },
+        {
+          "type": "input_audio_buffer.speech_stopped",
+          "at": 23099.599999997765
+        },
+        {
+          "type": "input_audio_buffer.committed",
+          "at": 23105.699999999255
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 23267.29999999702
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.delta",
+          "at": 23270.89999999851
+        },
+        {
+          "type": "conversation.item.input_audio_transcription.completed",
+          "at": 23277,
+          "transcript": "这个杯子是什么颜色？"
+        },
+        {
+          "type": "response.created",
+          "at": 23559.199999999255,
+          "status": "in_progress"
+        },
+        {
+          "type": "response.output_item.added",
+          "at": 23561.099999997765
+        },
+        {
+          "type": "conversation.item.created",
+          "at": 23561.099999997765
+        },
+        {
+          "type": "response.content_part.added",
+          "at": 23561.099999997765
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 23561.099999997765,
+          "delta": "这个"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 23657.89999999851,
+          "delta": "杯子是深红色的"
+        },
+        {
+          "type": "response.audio_transcript.delta",
+          "at": 23659.699999999255,
+          "delta": "。"
+        }
+      ]
+    }
+  ],
+  "stopped": {
+    "hidden": true,
+    "latePlaying": 0
+  }
+}
