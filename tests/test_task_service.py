@@ -185,7 +185,7 @@ class TaskServiceTests(unittest.IsolatedAsyncioTestCase):
                 fact("sale_configuration", "OCR版", "已选商品选项：Snow 12 OCR版",
                      origin="image", image_id="photo-2", subject="Snow 12")]),
             reply(answer="Luna 6机身重228克。", evidence=[
-                dict(source_id="aid-zoomax-luna6", quote="设备重228克。")]),
+                dict(source_id="aid-zoomax-luna6")]),
         )
         service = TaskService(complete=complete)
         first = await service.process_turn({"text": "这台 Snow 12 买来就能朗读吗？", "images": [image()]})

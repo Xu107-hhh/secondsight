@@ -1,0 +1,248 @@
+"""Journey contracts use deterministic time and offline extraction fixtures."""
+import copy
+import json
+import unittest
+from datetime import datetime, timedelta
+
+from task_service import TaskError, TaskService
+
+
+NOW = datetime.fromisoformat("2026-11-05T08:00:00+08:00")
+
+
+def leg(id="rail-1", mode="rail", hours=24, **updates):
+    data = dict(id=id, mode=mode, operator="CR" if mode == "rail" else "MU",
+                marketing_carrier=None if mode == "rail" else "MU",
+                services=["visual_assistance"], scope="mainland_domestic",
+                departure_at=(NOW + timedelta(hours=hours)).isoformat(), origin=None, destination=None)
+    data.update(updates)
+    return data
+
+
+class TravelJourneyTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.calls = []
+        self.replies = []
+        self.now = NOW
+
+        async def complete(messages):
+            self.calls.append(messages)
+            return json.dumps(self.replies.pop(0), ensure_ascii=False)
+
+        self.service = TaskService(complete, now=lambda: self.now)
+
+    async def empty(self):
+        return await self.service.process_turn({"action": "travel_draft"})
+
+    async def update(self, state, upserts=(), remove_ids=(), **updates):
+        update = dict(task_id=state["id"], base_revision=state["revision"],
+                      upserts=list(upserts), remove_ids=list(remove_ids))
+        update.update(updates)
+        return await self.service.process_turn({"state": state, "travel_update": update})
+
+    async def create(self, *legs):
+        fresh = await self.empty()
+        return await self.update(fresh["state"], legs)
+
+    async def test_manual_bootstrap_and_two_legs_work_without_model(self):
+        result = await self.create(leg(), leg("air-1", "air", services=["guide_dog"]))
+        self.assertEqual(self.calls, [])
+        self.assertEqual(result["state"]["schema_version"], 2)
+        self.assertEqual(len(result["journey_view"]["legs"]), 2)
+        self.assertEqual(result["journey_view"]["changed_leg_ids"], ["rail-1", "air-1"])
+        self.assertTrue(all(l["result"]["status"] == "has_guidance" for l in result["journey_view"]["legs"]))
+        public = {k: v for k, v in result.items() if k != "state"}
+        self.assertNotIn("signature", json.dumps(public))
+
+    async def test_draft_preserves_confirmed_state_and_anchors_relative_time(self):
+        first = await self.create(leg())
+        before = copy.deepcopy(first["state"])
+        self.replies.append(dict(upserts=[dict(id="rail-1", departure_at="2026-11-06T10:00:00+08:00")],
+                                 remove_ids=[], missing=[], summary="明天十点发车"))
+        draft = await self.service.process_turn({"state": before, "action": "travel_draft", "text": "高铁改为明天上午十点"})
+        self.assertEqual(draft["state"], before)
+        self.assertEqual(draft["travel_draft"]["base_revision"], before["revision"])
+        self.assertEqual(draft["travel_draft"]["task_id"], before["id"])
+        self.assertIn(NOW.isoformat(), json.dumps(self.calls[-1]))
+        self.assertIn("2026-11-06", draft["travel_draft"]["upserts"][0]["departure_at"])
+        self.assertEqual(len(self.calls), 1)
+
+    async def test_existing_journey_text_is_a_draft_not_auto_confirmation(self):
+        first = await self.create(leg())
+        self.replies.append(dict(upserts=[dict(id="rail-1", departure_at=None)], remove_ids=[], missing=[], summary="时间待确认"))
+        response = await self.service.process_turn({"state": first["state"], "text": "高铁时间不确定了"})
+        self.assertIn("travel_draft", response)
+        self.assertEqual(response["state"], first["state"])
+
+    async def test_ambiguous_two_air_legs_are_not_guessed(self):
+        first = await self.create(leg("outbound", "air"), leg("return", "air"))
+        self.replies.append(dict(upserts=[dict(id="outbound", operator="CA")], remove_ids=[], missing=[], summary="改国航"))
+        response = await self.service.process_turn({"state": first["state"], "action": "travel_draft", "text": "飞机改国航"})
+        self.assertEqual(response["travel_draft"]["upserts"], [])
+        self.assertIn("哪一段", "".join(response["travel_draft"]["missing"]))
+
+    async def test_partial_update_null_reset_and_carrier_evidence_withdrawal(self):
+        first = await self.create(leg(), leg("air-1", "air", services=["guide_dog"]))
+        second = await self.update(first["state"], [dict(id="air-1", operator="CA", marketing_carrier="CA")])
+        self.assertEqual(second["state"]["journey"]["legs"][0], first["state"]["journey"]["legs"][0])
+        air = second["journey_view"]["legs"][1]
+        self.assertEqual(air["services"], ["guide_dog"])
+        self.assertTrue(any(e["source_id"] == "air-airchina-guide-dog" for e in air["result"]["evidence"]))
+        self.assertFalse(any(e["source_id"].startswith("air-ceair") for e in second["evidence"]))
+        third = await self.update(second["state"], [dict(id="air-1", operator=None, departure_at=None)])
+        self.assertEqual(third["journey_view"]["legs"][1]["result"]["status"], "needs_info")
+        self.assertEqual(third["journey_view"]["legs"][1]["result"]["evidence"], [])
+
+    async def test_stale_task_id_revision_and_conflicting_mutations_are_rejected(self):
+        first = await self.create(leg())
+        for upserts, remove_ids, override in (
+            ([dict(id="rail-1", operator=None)], [], dict(base_revision=0)),
+            ([], [], dict(task_id="wrong-task")),
+            ([dict(id="rail-1", operator=None)], ["rail-1"], {}),
+            ([dict(id="rail-1"), dict(id="rail-1")], [], {}),
+            ([leg("air-1", "air"), leg("air-2", "air")], [], {}),
+            ([dict(id="new-leg", operator="CR")], [], {}),
+            ([dict(id="rail-1", mode="air")], [], {}),
+        ):
+            with self.subTest(override=override, upserts=upserts), self.assertRaises(TaskError) as caught:
+                await self.update(first["state"], upserts, remove_ids, **override)
+            self.assertIn(caught.exception.status_code, (409, 422))
+        self.assertEqual(len(first["state"]["journey"]["legs"]), 1)
+
+    async def test_empty_after_removing_all_legs_is_valid(self):
+        first = await self.create(leg())
+        result = await self.update(first["state"], remove_ids=["rail-1"])
+        self.assertEqual(result["journey_view"]["legs"], [])
+        self.assertEqual(result["evidence"], [])
+
+    async def test_every_confirmation_rechecks_all_thresholds_at_current_time(self):
+        first = await self.create(leg(hours=6), leg("air-1", "air"))
+        self.now += timedelta(minutes=1)
+        second = await self.update(first["state"], [dict(id="air-1", origin="上海")])
+        rail_result = second["journey_view"]["legs"][0]["result"]
+        self.assertIn("现场", rail_result["answer"])
+        self.assertIn("时间", second["answer"])
+        self.assertEqual(rail_result["evaluated_at"], self.now.isoformat())
+
+    async def test_unsupported_leg_does_not_erase_supported_leg(self):
+        result = await self.create(leg(), leg("air-1", "air", scope="other"))
+        self.assertEqual([l["result"]["status"] for l in result["journey_view"]["legs"]], ["has_guidance", "unsupported"])
+        self.assertTrue(result["journey_view"]["legs"][0]["result"]["evidence"])
+        self.assertEqual(result["journey_view"]["legs"][1]["result"]["evidence"], [])
+
+    async def test_legacy_signature_verified_before_journey_defaults(self):
+        legacy = self.service._state(None)
+        legacy.pop("schema_version")
+        legacy.pop("journey")
+        signed = copy.deepcopy(self.service._sign(legacy))
+        result = await self.service.process_turn({"state": signed, "action": "travel_draft"})
+        self.assertEqual(result["state"], signed)
+        signed["journey"] = {"legs": []}
+        with self.assertRaises(TaskError):
+            await self.service.process_turn({"state": signed, "action": "travel_draft"})
+
+    async def test_invalid_time_zone_and_unsupported_service_are_rejected(self):
+        for updates in (dict(departure_at="2026-11-05T10:00:00"), dict(departure_at="2026-11-05T10:00:00Z"),
+                        dict(services=["wheelchair"]), dict(services=["guide_dog", "guide_dog"])):
+            with self.subTest(updates=updates), self.assertRaises(TaskError):
+                await self.create(leg(**updates))
+
+    async def test_sale_platform_and_flight_number_do_not_prove_actual_carrier(self):
+        self.replies.append(dict(upserts=[leg("air-1", "air")], remove_ids=[], missing=[], summary="东航航班"))
+        response = await self.service.process_turn({"action": "travel_draft", "text": "平台买的MU1234国内票，承运方不知道"})
+        draft = response["travel_draft"]
+        self.assertIsNone(draft["upserts"][0]["operator"])
+        self.assertIn("实际承运", "".join(draft["missing"]))
+
+    async def test_relative_time_uses_server_clock_even_if_model_guesses_wrong_date(self):
+        self.replies.append(dict(upserts=[leg(departure_at="2025-01-01T08:00:00+08:00")], remove_ids=[], missing=[], summary="明天十点"))
+        response = await self.service.process_turn({"action": "travel_draft", "text": "大陆高铁明天上午十点发车，需要进站协助"})
+        self.assertEqual(response["travel_draft"]["upserts"][0]["departure_at"], "2026-11-06T10:00:00+08:00")
+        self.assertIn("2026-11-06", response["travel_draft"]["summary"])
+
+    async def test_ambiguous_time_is_null_not_a_guessed_deadline(self):
+        self.replies.append(dict(upserts=[leg()], remove_ids=[], missing=[], summary="明天下午"))
+        response = await self.service.process_turn({"action": "travel_draft", "text": "大陆高铁明天下午或者后天，时间不确定"})
+        self.assertIsNone(response["travel_draft"]["upserts"][0]["departure_at"])
+        self.assertTrue(response["travel_draft"]["missing"])
+
+    async def test_draft_conflicts_never_change_confirmed_state(self):
+        first = await self.create(leg())
+        self.replies.append(dict(upserts=[dict(id="rail-1", mode="air")], remove_ids=[], missing=[], summary="改飞机"))
+        response = await self.service.process_turn({"state": first["state"], "action": "travel_draft", "text": "高铁改飞机"})
+        self.assertEqual(response["state"], first["state"])
+        self.assertEqual(response["travel_draft"]["upserts"], [])
+        self.assertTrue(response["travel_draft"]["missing"])
+
+    async def test_patch_cannot_smuggle_unconfirmed_text_or_use_another_action(self):
+        initial = await self.empty()
+        update = dict(task_id=initial["state"]["id"], base_revision=0, upserts=[leg()], remove_ids=[])
+        for extra in (dict(text="改国际"), dict(action="evidence"), dict(action="end")):
+            with self.subTest(extra=extra), self.assertRaises(TaskError):
+                await self.service.process_turn({"state": initial["state"], "travel_update": update, **extra})
+
+    async def test_extractor_cannot_substitute_different_operating_carrier(self):
+        self.replies.append(dict(upserts=[leg("air-1", "air", operator="CA", marketing_carrier="CA")], remove_ids=[], missing=[], summary="国航"))
+        response = await self.service.process_turn({"action": "travel_draft", "text": "东航实际承运的MU1234国内航班"})
+        self.assertIsNone(response["travel_draft"]["upserts"][0]["operator"])
+
+    async def test_new_draft_does_not_invent_domestic_scope_or_requested_services(self):
+        self.replies.append(dict(upserts=[leg("air-1", "air", services=["guide_dog"])], remove_ids=[], missing=[], summary="乘机"))
+        response = await self.service.process_turn({"action": "travel_draft", "text": "我要坐MU1234航班"})
+        draft = response["travel_draft"]["upserts"][0]
+        self.assertIsNone(draft["scope"])
+        self.assertEqual(draft["services"], [])
+
+    async def test_out_of_scope_natural_request_does_not_become_visual_assistance(self):
+        self.replies.append(dict(upserts=[leg("air-1", "air")], remove_ids=[], missing=[], summary="申请协助"))
+        response = await self.service.process_turn({"action": "travel_draft", "text": "帮我申请国内东航轮椅服务"})
+        self.assertEqual(response["travel_draft"]["upserts"], [])
+        self.assertIn("轮椅", "".join(response["travel_draft"]["missing"]))
+
+    async def test_draft_missing_fields_are_derived_even_if_model_omits_questions(self):
+        self.replies.append(dict(upserts=[dict(id="air-1", mode="air")], remove_ids=[], missing=[], summary="新增飞机"))
+        response = await self.service.process_turn({"action": "travel_draft", "text": "新增一段飞机"})
+        self.assertTrue(response["travel_draft"]["missing"])
+
+    async def test_two_relative_departures_are_anchored_per_explicit_segment(self):
+        self.replies.append(dict(upserts=[leg(departure_at="2025-01-01T10:00:00+08:00"),
+                                         leg("air-1", "air", departure_at="2025-01-01T12:00:00+08:00")],
+                                 remove_ids=[], missing=[], summary="两段行程"))
+        response = await self.service.process_turn({"action": "travel_draft", "text":
+            "第一段大陆高铁明天上午十点发车，需要进站协助；第二段大陆国内航班后天中午十二点起飞，东航实际承运MU1234，带导盲犬。"})
+        self.assertEqual([entry["departure_at"] for entry in response["travel_draft"]["upserts"]],
+                         ["2026-11-06T10:00:00+08:00", "2026-11-07T12:00:00+08:00"])
+
+    async def test_shared_airport_does_not_disambiguate_two_air_legs(self):
+        first = await self.create(leg("outbound", "air", origin="上海", destination="北京"),
+                                  leg("return", "air", origin="北京", destination="上海"))
+        self.replies.append(dict(upserts=[dict(id="outbound", departure_at=None)], remove_ids=[], missing=[], summary="改时间"))
+        response = await self.service.process_turn({"state": first["state"], "action": "travel_draft", "text": "上海那段时间不确定"})
+        self.assertEqual(response["travel_draft"]["upserts"], [])
+        self.assertIn("哪一段", "".join(response["travel_draft"]["missing"]))
+
+    async def test_relative_first_leg_does_not_clear_second_absolute_date(self):
+        self.replies.append(dict(upserts=[leg(departure_at="2026-11-06T10:00:00+08:00"),
+                                         leg("air-1", "air", departure_at="2026-11-10T12:00:00+08:00")],
+                                 remove_ids=[], missing=[], summary="两段行程"))
+        response = await self.service.process_turn({"action": "travel_draft", "text":
+            "第一段大陆高铁明天上午十点发车，需要进站协助；第二段大陆国内航班2026年11月10日12点起飞，东航实际承运MU1234。"})
+        self.assertEqual(response["travel_draft"]["upserts"][1]["departure_at"], "2026-11-10T12:00:00+08:00")
+
+    async def test_midnight_is_not_silently_changed_to_noon(self):
+        for phrase, expected in (("明天凌晨十二点", "2026-11-06T00:00:00+08:00"), ("明天晚上十二点", None)):
+            self.replies.append(dict(upserts=[leg()], remove_ids=[], missing=[], summary=phrase))
+            response = await self.service.process_turn({"action": "travel_draft", "text": "大陆高铁" + phrase + "发车"})
+            self.assertEqual(response["travel_draft"]["upserts"][0]["departure_at"], expected)
+
+    async def test_extraction_summary_cannot_announce_approval_or_guaranteed_flight(self):
+        self.replies.append(dict(upserts=[], remove_ids=[], missing=["已预约成功，保证登机"], summary="导盲犬服务已预约成功，保证登机，无需再申请。"))
+        response = await self.service.process_turn({"action": "travel_draft", "text": "帮我看看东航国内导盲犬服务怎么申请"})
+        for field in (response["answer"], response["speech"], response["travel_draft"]["summary"]):
+            self.assertNotIn("已预约成功", field)
+            self.assertNotIn("保证登机", field)
+        self.assertNotIn("已预约成功", "".join(response["travel_draft"]["missing"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
