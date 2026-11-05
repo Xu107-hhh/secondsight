@@ -1,0 +1,41 @@
+{
+  "scope": "Captured failed development extraction of a synthetic single-air itinerary",
+  "raw_model": {
+    "upserts": [
+      {
+        "id": "leg_1",
+        "mode": "air",
+        "marketing_carrier": "CA",
+        "operator": "CA",
+        "flight_number": "CA1801",
+        "departure_at": "2026-11-07T19:28:25+08:00",
+        "services": [
+          "guide_dog"
+        ],
+        "scope": "mainland_domestic"
+      }
+    ],
+    "remove_ids": [],
+    "missing": [
+      "origin",
+      "destination"
+    ],
+    "summary": "新增一段国航实际承运的国内航班行程，需确认出发地和目的地。"
+  },
+  "validation": {
+    "attempt": 2,
+    "status": "failed",
+    "error": "行程草稿格式无效，请重试或手动填写卡片。",
+    "raw_validation": [
+      {
+        "type": "extra_forbidden",
+        "loc": [
+          "upserts",
+          0,
+          "flight_number"
+        ],
+        "msg": "Extra inputs are not permitted"
+      }
+    ]
+  }
+}
