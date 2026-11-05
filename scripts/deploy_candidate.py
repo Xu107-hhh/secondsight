@@ -17,7 +17,7 @@ from pathlib import Path
 import httpx
 
 
-CANDIDATE = "XuYi137/secondsight-finals"
+CANDIDATE = "XuYi137/secondsight-v31-mobile"
 ALLOW = ["Dockerfile", "requirements.txt", "requirements-lock.txt", "server.py", "realtime_service.py",
          "task_service.py", "travel_rules.py", "local_ocr.py", "data", "web"]
 
@@ -73,6 +73,7 @@ def main():
         if not args.apply:
             print(json.dumps({**release, "dry_run": True}))
             return
+        api("PATCH", "/settings", {"display_name": "看见 SecondSight"})
         # git archive exports only the allowlisted committed runtime, including new modules.
         with io.BytesIO(subprocess.check_output(["git", "-C", str(repo), "archive", "--format=zip", args.source, "--", *ALLOW])) as archive_file:
             with zipfile.ZipFile(archive_file) as archive:
