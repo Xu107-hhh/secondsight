@@ -16,7 +16,7 @@
   const sceneHints = {
     look: '对准物品或文字，可以看一眼、读文字或开口问。',
     aid: '对准包装、铭牌或从相册选图，再提问。',
-    travel: '例如：高铁还有 24 小时发车，我想申请重点旅客进站引导。也可以问其他出行方式。',
+    travel: '可整理最多两段国内铁路，或本版支持的国内航空行程（东航 MU、上航 FM、国航 CA）。先确认行程草稿，再核对规定。',
   };
   let scene = 'look';
   let cameraStream = null; let cameraGeneration = 0; let cameraPending = false;
@@ -32,6 +32,8 @@
   let statusRevision = 0;
   let realtimeQuestion = ''; let realtimeFrame = null; let realtimeTurnId = null; let pendingRealtimeFrame = null;
   let activeChatTurn = null; let retryChatTurn = null;
+  let journeyUI = null; let selectedSaved = null;
+  const savedResults = SecondSightSaved.createStore(storage);
   const client = createTaskClient(api, { onChange: render });
   const desktopChat = SecondSightChat.createChat({
     container: $('desktop-chat'),
@@ -202,6 +204,10 @@
   }
   function render(snapshot) {
     const { state, result, busy, error, history } = snapshot;
+    journeyUI?.render(snapshot);
+    $('journey-tools').hidden = scene !== 'travel';
+    $('travel-manual').disabled = busy;
+    $('result-save-actions').hidden = !result || Boolean(snapshot.travelDraft) || busy;
     const ended = state?.status === 'ended';
     document.body.classList.toggle('has-task', Boolean(state));
     $('compose-title').textContent = state ? '继续提问或补充' : '有什么想了解的？';
@@ -211,6 +217,8 @@
     $('photos').setAttribute('aria-busy', String(preparingPhotos));
     const visibleError = !busy && !draftChanged ? error : '';
     $('error-panel').hidden = !visibleError;
+    if (visibleError && snapshot.retryAction === 'travel_draft') $('error-panel').setAttribute('data-travel-draft-error', 'true');
+    else $('error-panel').removeAttribute('data-travel-draft-error');
     $('error-text').textContent = visibleError;
     $('retry').hidden = busy || draftChanged || !snapshot.canRetry;
     if (busy) status('正在核对信息，请稍等。');
@@ -369,9 +377,16 @@
     draftChanged = false; keepDraftOnRetry = preserveDraft;
     status(action === 'end' ? '正在结束当前任务…' : '正在核对信息，请稍等。');
     const images = action === 'turn' ? (frame ? [frame] : photos) : [];
+    if (action === 'turn' && scene === 'travel' && text && !frame) {
+      retryChatTurn = null; desktopChat.disableRetry();
+      const response = await client.submit({ action: 'travel_draft', text });
+      if (response?.travel_draft) showTravelDraft(response);
+      return;
+    }
     const chatTurn = desktopChat.begin({ text: text || ({ evidence: '核对当前对话的依据', next: '下一步怎么做', end: '结束当前对话' }[action] || '请看看这些图片。'), images });
     activeChatTurn = chatTurn; retryChatTurn = null;
     const result = await client.submit({ text, images, action, reuse_aid: $('reuse-aid').checked, focus_image_id: frame?.id || ocrPhotoId });
+    if (result?.travel_draft) { desktopChat.cancel(chatTurn); activeChatTurn = null; showTravelDraft(result); return; }
     finishChatTurn(chatTurn, result);
     if (!result) { if (voiceOriginal && client.snapshot().canRetry) showEditor(true); return; }
     if (action === 'turn') followUp = null;
@@ -1079,6 +1094,7 @@
     followUp = null; clearVisualResult();
     speechCache = null;
     $('question').value = ''; $('reuse-aid').checked = false; client.newTask(); renderPhotos();
+    $('save-status').textContent = '';
   }
   function knownProducts() {
     return [...new Set((client.snapshot().state?.facts || []).filter(fact => fact.key === 'product_model').map(fact => String(fact.value).trim()).filter(Boolean))];
@@ -1091,6 +1107,7 @@
     const hasContent = snapshot.busy || snapshot.history.length || photos.length || preparingPhotos || $('question').value.trim();
     if (hasContent && !window.confirm('切换场景会开始新对话，并清空本次照片、草稿和回答。确定切换吗？')) return;
     resetTask(); scene = next;
+    $('journey-tools').hidden = next !== 'travel';
     document.body.setAttribute('data-scene', next);
     for (const key of Object.keys(sceneHints)) $(`scene-${key}`).setAttribute('aria-pressed', String(scene === key));
     $('camera').hidden = scene === 'travel'; $('camera-help').textContent = sceneHints[scene];
@@ -1138,13 +1155,142 @@
       if (generation === photoGeneration) { preparingPhotos = false; render(client.snapshot()); }
     }
   }
+  function showTravelDraft(response) {
+    if (!response?.travel_draft || !client.snapshot().travelDraft) return;
+    $('question').value = ''; clearVoiceDraft(); showEditor(false); renderVoiceReview();
+    status('行程草稿已准备好。请逐项修改并确认条件，尚未查询或预约服务。');
+    journeyUI.focus();
+  }
+  async function manualTravel(seed) {
+    cancelAll(); draftChanged = false;
+    if (client.snapshot().state?.status === 'ended') client.newTask();
+    if (!client.snapshot().state) {
+      const response = await client.submit({ action: 'travel_draft' });
+      if (!response) return;
+    }
+    const legs = seed || client.snapshot().state?.journey?.legs || [];
+    client.setTravelDraft({ upserts: legs.length ? legs.map(SecondSightJourney.legInput) : [SecondSightJourney.legInput({ id: 'leg-1' })],
+      summary: seed ? '已在新对话填入上次确认的条件。请更新出发日期、运营方和所需服务后再次确认。旧结果不会作为当前依据。' : '可手动填写或修改行程，不需要等待语音或文字识别。' });
+    showTravelDraft({ travel_draft: client.snapshot().travelDraft });
+  }
+  async function confirmTravel(update) {
+    const { travelDraft, state } = client.snapshot();
+    if (!travelDraft || travelDraft.task_id !== state?.id || travelDraft.base_revision !== state?.revision) { status('行程草稿已失效，请重新填写。', true); return; }
+    stopSpeech(); stopRecording(); realtime.stop(); observer.pause();
+    const text = update.upserts.map(SecondSightJourney.describeLeg).join('\n\n') || '确认移除行程';
+    const chatTurn = desktopChat.begin({ text }); activeChatTurn = chatTurn; retryChatTurn = null;
+    const response = await client.confirmTravelDraft(update);
+    finishChatTurn(chatTurn, response);
+    if (!response) return;
+    $('save-status').textContent = '';
+    status('已按确认条件逐段核对。请分别查看待确认事项和下一步。');
+    presentAnswer(response, prefs.autoSpeak);
+    $('journey-results').scrollIntoView?.({ block: 'start' });
+    $('journey-results').tabIndex = -1; $('journey-results').focus();
+  }
+  function downloadResult(value) {
+    const blob = new Blob(['\uFEFF', SecondSightSaved.toText(value)], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob); const link = document.createElement('a');
+    link.href = url; link.download = `看见核对结果-${value.saved_at.slice(0, 10)}.txt`; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  function showSavedResult(id) {
+    selectedSaved = savedResults.get(id); if (!selectedSaved) return;
+    $('saved-detail').hidden = false;
+    $('saved-detail-title').textContent = selectedSaved.title;
+    $('saved-detail-time').textContent = `保存于 ${SecondSightSaved.formatTime(selectedSaved.saved_at)}`;
+    const body = $('saved-detail-body'); body.replaceChildren();
+    const appendList = (parent, label, values) => {
+      if (!values.length) return;
+      parent.append(node('h4', '', label)); const list = node('ul', 'plain-list');
+      for (const value of values) list.append(node('li', '', value)); parent.append(list);
+    };
+    const appendResult = (parent, result) => {
+      parent.append(node('p', 'saved-text', result.answer));
+      appendList(parent, '待确认', result.missing); appendList(parent, '下一步', result.next_steps); appendList(parent, '适用条件与提醒', result.warnings);
+      if (result.evaluated_at) parent.append(node('p', 'small-note', `规则核对时间：${SecondSightSaved.formatTime(result.evaluated_at)}`));
+    };
+    if (selectedSaved.legs.length) {
+      for (const [index, leg] of selectedSaved.legs.entries()) {
+        const section = node('section', 'saved-leg');
+        section.append(node('h4', '', `第 ${index + 1} 段 · ${leg.mode === 'rail' ? '铁路' : '航空'}`)); appendResult(section, leg.result);
+        const conditions = node('details', 'saved-conditions'); conditions.append(node('summary', '', '本段已确认条件'), node('p', 'saved-text', SecondSightJourney.describeLeg(leg, index)));
+        section.append(conditions); body.append(section);
+      }
+      appendList(body, '整体待确认', selectedSaved.missing.filter(value => !selectedSaved.legs.some(leg => leg.result.missing.includes(value))));
+      appendList(body, '整体提醒', selectedSaved.warnings.filter(value => !selectedSaved.legs.some(leg => leg.result.warnings.includes(value))));
+    } else appendResult(body, selectedSaved.result);
+    if (selectedSaved.confirmed_inputs.facts.length) {
+      const conditions = node('details', 'saved-conditions'); conditions.append(node('summary', '', '已确认条件'));
+      for (const fact of selectedSaved.confirmed_inputs.facts) conditions.append(node('p', 'saved-text', `${fact.subject} ${fact.key}：${fact.value} ${fact.unit}`.trim()));
+      body.append(conditions);
+    }
+    const sources = [...new Map(selectedSaved.sources.map(source => [JSON.stringify(source), source])).values()];
+    if (sources.length) {
+      const details = node('details', 'saved-sources'); details.append(node('summary', '', `来源与核验日期（${sources.length}）`));
+      for (const source of sources) {
+        const section = node('section', 'saved-source'); section.append(node('h4', '', source.title || '来源'), node('p', 'small-note', `来源核验日期：${source.verified_on || '未提供'}`));
+        if (source.location) section.append(node('p', '', `位置：${source.location}`));
+        if (source.quote) section.append(node('blockquote', 'saved-text', source.quote));
+        if (source.url) { const link = node('a', '', '打开来源原文（新窗口）'); link.href = source.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; section.append(link); }
+        details.append(section);
+      }
+      body.append(details);
+    }
+    $('saved-detail').focus(); $('saved-detail').scrollIntoView?.({ block: 'start' });
+  }
+  function renderSaved() {
+    $('saved-list').replaceChildren(); $('saved-status').textContent = savedResults.error();
+    const items = savedResults.list();
+    if (!items.length) $('saved-list').append(node('p', 'help-text', '还没有保存的结果。回答后可点击“保存这次结果”。'));
+    for (const item of items) {
+      const row = node('article', 'saved-row'); row.append(node('h3', '', item.title), node('p', 'small-note', `保存于 ${SecondSightSaved.formatTime(item.saved_at)}`));
+      const view = node('button', 'outline-button', '查看结果'); view.type = 'button'; view.setAttribute('aria-label', `查看${item.title}`); view.addEventListener('click', () => showSavedResult(item.id));
+      const remove = node('button', 'quiet-button', '删除这份'); remove.type = 'button'; remove.setAttribute('aria-label', `删除${item.title}`);
+      remove.addEventListener('click', () => {
+        if (savedResults.remove(item.id)) { if (selectedSaved?.id === item.id) { selectedSaved = null; $('saved-detail').hidden = true; } renderSaved(); $('saved-status').textContent = '已删除这份保存结果。'; $('saved-list').tabIndex = -1; $('saved-list').focus(); }
+        else $('saved-status').textContent = savedResults.error();
+      });
+      row.append(view, remove); $('saved-list').append(row);
+    }
+  }
+  async function recheckSaved() {
+    if (!selectedSaved) return;
+    const inputs = SecondSightSaved.recheckInputs(selectedSaved);
+    $('saved-dialog').close(); resetTask();
+    scene = inputs.legs.length || inputs.domain === 'travel' ? 'travel' : inputs.domain === 'aid' ? 'aid' : 'look';
+    document.body.setAttribute('data-scene', scene);
+    for (const key of Object.keys(sceneHints)) $(`scene-${key}`).setAttribute('aria-pressed', String(scene === key));
+    $('camera').hidden = scene === 'travel'; $('camera-help').textContent = sceneHints[scene]; render(client.snapshot());
+    if (inputs.legs.length) { await manualTravel(inputs.legs); return; }
+    $('question').value = [inputs.goal, ...inputs.facts.map(fact => `${fact.subject} ${fact.key}：${fact.value} ${fact.unit}`.trim())].filter(Boolean).join('\n');
+    edited(); focusQuestion(); status('已新建对话。请确认或修改上次条件，再发送重新核对；旧结果未作为当前依据。');
+  }
+  journeyUI = SecondSightJourney.createUI({ draftContainer: $('journey-draft'), resultContainer: $('journey-results'),
+    onConfirm: confirmTravel, onCancel: () => { client.cancel(); status('已取消本次行程修改，已确认结果仍保留。'); $('travel-manual').focus(); },
+    onReplay: text => speak(text), onEdit: () => manualTravel(), onStatus: status });
+  $('travel-manual').addEventListener('click', () => manualTravel());
+  $('save-result').addEventListener('click', () => {
+    const snapshot = client.snapshot(); if (!snapshot.result || snapshot.travelDraft || snapshot.busy) return;
+    const value = SecondSightSaved.project(snapshot.result);
+    $('save-status').textContent = savedResults.save(value) ? '已保存在此浏览器，可从“已保存”查看。' : savedResults.error();
+  });
+  $('export-result').addEventListener('click', () => { const value = client.snapshot().result; if (value) downloadResult(SecondSightSaved.project(value)); });
+  $('open-saved').addEventListener('click', () => { stopSpeech(); renderSaved(); showDialog($('saved-dialog')); });
+  $('close-saved').addEventListener('click', () => $('saved-dialog').close());
+  $('saved-export').addEventListener('click', () => { if (selectedSaved) downloadResult(selectedSaved); });
+  $('saved-recheck').addEventListener('click', recheckSaved);
+  const travelExamples = {
+    rail: '我乘坐国内高铁，还有 24 小时发车，想申请重点旅客进站引导。请先整理行程草稿，供我确认。',
+    air: '我的国内航班原计划东航，现改成国航实际承运，航班号以 CA 开头，48 小时后出发，需要视障协助并携带导盲犬。请先整理改航司后的行程草稿，供我确认。',
+  };
   const examples = [
     ['example-look-find', '请看看这张图，遥控器在哪里？用周围物品说明位置。', 'scenes/s2-sofa-remote.jpg', '找物示例（AI 生成图片）'],
     ['example-look-read', '请读出这页说明里的文字，再用中文告诉我它主要说了什么。看不清的地方不要猜。', 'examples/snow12-versions.png', 'Snow 12 厂家手册第18页'],
     ['example-aid-device', '我在考虑买这款 Snow 12，在家看纸质书，看累了希望听朗读。这台买来就能把文字读给我听吗？', 'examples/snow12-device.webp', 'Snow 12 厂家场景图（非店铺所选套餐）'],
     ['example-aid-manual', '这页 Snow 12 说明中的不同版本有什么区别？朗读功能是否需要激活，还需要问卖家哪些信息？', 'examples/snow12-versions.png', 'Snow 12 厂家手册第18页'],
-    ['example-travel-24', '高铁还有 24 小时发车，我想申请重点旅客进站引导，现在怎么申请？'],
-    ['example-travel-4', '高铁只剩 4 小时发车，我想申请重点旅客进站引导，现在怎么申请？'],
+    ['example-travel-24', travelExamples.rail],
+    ['example-travel-4', travelExamples.air],
   ];
   for (const [id, text, imagePath, label] of examples) $(id)?.addEventListener('click', () => loadExample(text, imagePath, label));
   function checkAidConfiguration() {
@@ -1163,7 +1309,8 @@
   $('aid-check-config')?.addEventListener('click', checkAidConfiguration);
   $('aid-compare')?.addEventListener('click', () => { const products = knownProducts(); if (products.length === 2) chooseQuestion(`请对比 ${products.join(' 和 ')} 的功能、重量和使用条件，告诉我还需要向卖家确认什么。`); });
   $('travel-start')?.addEventListener('click', () => chooseQuestion('我想申请高铁重点旅客进站引导，需要准备什么？'));
-  for (const hours of [24, 4]) $(`travel-hours-${hours}`)?.addEventListener('click', () => chooseQuestion(`高铁还有 ${hours} 小时发车，我想申请重点旅客进站引导，现在怎么申请？`));
+  $('travel-hours-24')?.addEventListener('click', () => chooseQuestion(travelExamples.rail));
+  $('travel-hours-4')?.addEventListener('click', () => chooseQuestion(travelExamples.air));
   $('travel-apply-window')?.addEventListener('click', () => chooseQuestion('高铁重点旅客进站引导的线上和现场申请时限分别是多少？'));
   $('travel-follow-up')?.addEventListener('click', focusQuestion);
   $('realtime-toggle').addEventListener('click', () => {
@@ -1307,7 +1454,9 @@
     cancelAll({ keepCamera: true }); status('正在重试上次请求，保留原来的文字与照片。');
     const chatTurn = retryChatTurn;
     if (chatTurn !== null && desktopChat.retry(chatTurn)) activeChatTurn = chatTurn;
-    const result = await client.retry(); finishChatTurn(chatTurn, result); if (!result) return;
+    const result = await client.retry();
+    if (result?.travel_draft) { if (chatTurn !== null) desktopChat.cancel(chatTurn); activeChatTurn = null; showTravelDraft(result); return; }
+    finishChatTurn(chatTurn, result); if (!result) return;
     followUp = null;
     if (!keepDraftOnRetry) { $('question').value = ''; clearVoiceDraft(); showEditor(false); renderVoiceReview(); }
     if (result.state.status === 'ended') { pendingRealtimeFrame = null; photos = []; renderPhotos(); $('reuse-aid').checked = false; }

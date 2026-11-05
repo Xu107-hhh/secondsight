@@ -94,3 +94,65 @@ test('WAV conversion uses 16k mono PCM and preserves duration', () => {
   assert.equal(view.getUint32(40, true), 32000);
   assert.equal(bytes.byteLength, 32044);
 });
+
+test('travel extraction preserves the last confirmed result and never adds a draft to history', async () => {
+  const confirmed = response();
+  const draft = { task_id: 'task-a', base_revision: 1, upserts: [{ id: 'l1', mode: 'rail' }], remove_ids: [], missing: [], summary: '请确认' };
+  const sent = [];
+  const client = impl.createTaskClient({ turn: async body => { sent.push(body); return body.action === 'travel_draft' ? { ...confirmed, travel_draft: draft } : confirmed; } });
+  await client.submit({ text: '旧问题' });
+  await client.submit({ action: 'travel_draft', text: '明天高铁' });
+  assert.deepEqual(client.snapshot().travelDraft, draft);
+  assert.deepEqual(client.snapshot().result, confirmed);
+  assert.equal(client.snapshot().history.length, 1);
+  await client.confirmTravelDraft({ upserts: [{ id: 'l1', mode: 'air', operator: 'MU' }], remove_ids: [] });
+  assert.equal(sent[2].text, '', 'structured confirmation must not mix a natural-language turn');
+  assert.deepEqual(sent[2].travel_update, { task_id: 'task-a', base_revision: 1, upserts: [{ id: 'l1', mode: 'air', operator: 'MU' }], remove_ids: [] });
+  assert.equal(client.snapshot().travelDraft, null);
+});
+
+test('cancel, changed input and new tasks invalidate a draft; late or mismatched drafts cannot be confirmed', async () => {
+  const wait = deferred();
+  const client = impl.createTaskClient({ turn: () => wait.promise });
+  const pending = client.submit({ action: 'travel_draft', text: '明天高铁' });
+  client.cancel(); wait.resolve({ ...response(), travel_draft: { task_id: 'task-a', base_revision: 1, upserts: [] } }); await pending;
+  assert.equal(client.snapshot().travelDraft, null);
+  assert.equal(await client.confirmTravelDraft({ upserts: [] }), null);
+  const valid = impl.createTaskClient({ turn: async () => ({ ...response(), travel_draft: { task_id: 'task-a', base_revision: 1, upserts: [], remove_ids: [] } }) });
+  await valid.submit({ action: 'travel_draft' }); valid.inputChanged();
+  assert.equal(valid.snapshot().travelDraft, null);
+  await valid.submit({ action: 'travel_draft' }); valid.newTask();
+  assert.equal(await valid.confirmTravelDraft({ upserts: [] }), null);
+  const wrong = impl.createTaskClient({ turn: async () => ({ ...response(), travel_draft: { task_id: 'old-task', base_revision: 1, upserts: [] } }) });
+  await wrong.submit({ action: 'travel_draft' });
+  assert.equal(wrong.snapshot().travelDraft, null);
+  assert.match(wrong.snapshot().error, /行程草稿/);
+});
+
+test('manual and recheck draft binding uses only the new task identity', async () => {
+  const sent = [];
+  const client = impl.createTaskClient({ turn: async body => { sent.push(body); return { ...response(0), state: { id: 'new-task', revision: 0 }, travel_draft: { task_id: 'new-task', base_revision: 0, upserts: [], remove_ids: [] } }; } });
+  await client.submit({ action: 'travel_draft' });
+  client.setTravelDraft({ upserts: [{ id: 'l1', mode: 'rail' }], remove_ids: [], summary: '重新确认' });
+  assert.equal(client.snapshot().travelDraft.task_id, 'new-task');
+  assert.equal(client.snapshot().travelDraft.base_revision, 0);
+  assert.equal(sent[0].state, null);
+});
+
+test('a server-detected travel draft in a normal turn is still unconfirmed', async () => {
+  const client = impl.createTaskClient({ turn: async () => ({ ...response(), travel_draft: { task_id: 'task-a', base_revision: 1, upserts: [], remove_ids: [], missing: ['选择行程段'] } }) });
+  await client.submit({ action: 'turn', text: '改成明天' });
+  assert.equal(client.snapshot().result, null);
+  assert.equal(client.snapshot().history.length, 0);
+  assert.deepEqual(client.snapshot().travelDraft.missing, ['选择行程段']);
+});
+
+test('manual fallback clears a failed extraction retry without changing confirmed state', async () => {
+  let calls = 0;
+  const client = impl.createTaskClient({ turn: async () => { if (calls++) throw new Error('提取失败'); return response(); } });
+  await client.submit({ text: '已有结果' }); await client.submit({ action: 'travel_draft', text: '修改行程' });
+  assert.equal(client.snapshot().canRetry, true);
+  client.setTravelDraft({ upserts: [{ id: 'l1', mode: 'rail' }] });
+  assert.equal(client.snapshot().error, ''); assert.equal(client.snapshot().canRetry, false);
+  assert.equal(client.snapshot().state.id, 'task-a');
+});

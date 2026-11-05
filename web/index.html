@@ -6,14 +6,16 @@
   <meta name="theme-color" content="#f7f2ea">
   <title>看见 SecondSight · 辅具信息与出行规定</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23a34e34'/%3E%3Cpath d='M7 24Q24 4 41 24Q24 44 7 24Z' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='24' cy='24' r='6' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=3.2-mobile-layout.1">
-  <link rel="stylesheet" href="desktop.css?v=3.2-chat.2">
+  <link rel="stylesheet" href="style.css?v=3.3">
+  <link rel="stylesheet" href="desktop.css?v=3.3">
   <script defer src="task-api.js?v=3.1-mobile"></script>
-  <script defer src="task-client.js?v=3"></script>
+  <script defer src="task-client.js?v=3.3"></script>
+  <script defer src="journey.js?v=3.3"></script>
+  <script defer src="saved-results.js?v=3.3"></script>
   <script defer src="observe.js?v=3.1-local-lite"></script>
   <script defer src="realtime.js?v=3.2-realtime.1"></script>
   <script defer src="desktop-chat.js?v=3.2-chat.2"></script>
-  <script defer src="app.js?v=3.2-chat.2"></script>
+  <script defer src="app.js?v=3.3"></script>
 </head>
 <body data-scene="look">
   <svg class="icon-definitions" aria-hidden="true"><defs>
@@ -35,6 +37,7 @@
       <span><strong>看见 <span class="brand-english">SecondSight</span></strong><span class="brand-tagline">你说话，我看见，事情就办完</span></span>
     </a>
     <div class="header-tools">
+      <button id="open-saved" type="button" class="quiet-button" aria-label="已保存的结果" aria-haspopup="dialog" aria-controls="saved-dialog">已保存</button>
       <button id="desktop-new-task" type="button" class="quiet-button desktop-chat-only">新对话</button>
       <button id="open-settings" class="quiet-button icon-button" type="button" aria-haspopup="dialog" aria-label="阅读与语音设置"><svg aria-hidden="true"><use href="#i-settings"/></svg><span class="control-caption">设置</span></button>
       <button id="more" type="button" class="quiet-button icon-button mobile-only" aria-label="更多操作" aria-haspopup="dialog" aria-controls="more-dialog" aria-expanded="false"><svg aria-hidden="true"><use href="#i-more"/></svg><span class="control-caption">更多</span></button>
@@ -50,6 +53,7 @@
       <button id="scene-aid" type="button" aria-pressed="false">买对辅具</button>
       <button id="scene-travel" type="button" aria-pressed="false">出行准备</button>
     </nav>
+    <div id="journey-tools" class="journey-actions" hidden><button id="travel-manual" type="button" class="outline-button">手动填写 / 修改行程</button><span class="help-text">最多两段国内铁路 / 国内航空（MU、FM、CA），确认后逐段核对</span></div>
     <aside id="desktop-materials" aria-label="当前资料">
     <div class="desktop-material-heading"><h2>图片与资料</h2></div>
     <section id="aid-welcome" class="scene-welcome mobile-only" aria-labelledby="aid-welcome-title">
@@ -70,7 +74,7 @@
       <h2 id="travel-welcome-title">出发前，心里有底</h2>
       <p class="scene-description">说出你的行程和需要的帮助，<br>查清办理方式与申请时限。</p>
       <button id="travel-start" type="button" class="travel-entry"><span class="entry-icon"><svg aria-hidden="true"><use href="#i-train"/></svg></span><span><strong>高铁进站引导</strong><small>查询重点旅客服务</small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
-      <div class="travel-examples" aria-label="填写示例"><span>距离发车</span><button id="travel-hours-24" type="button">还有 24 小时</button><button id="travel-hours-4" type="button">还有 4 小时</button></div>
+      <div class="travel-examples" aria-label="填写行程草稿示例"><span>填入问题</span><button id="travel-hours-24" type="button">高铁还有 24 小时</button><button id="travel-hours-4" type="button">航班改成国航</button></div>
     </section>
     <div id="camera-home" class="camera-home" hidden></div>
       <details id="materials-panel">
@@ -123,13 +127,16 @@
               <button id="example-aid-manual" class="desktop-example" type="button"><img src="examples/snow12-versions.png" alt="" width="96" height="72"><span><strong>不同版本有什么区别？</strong><small>厂家手册 · 看懂功能与激活</small></span></button>
             </div>
             <div class="examples-travel">
-              <button id="example-travel-24" class="desktop-example" type="button"><svg aria-hidden="true"><use href="#i-train"/></svg><span><strong>还有 24 小时，怎样申请？</strong><small>高铁重点旅客进站引导</small></span></button>
-              <button id="example-travel-4" class="desktop-example" type="button"><svg aria-hidden="true"><use href="#i-train"/></svg><span><strong>只剩 4 小时，还能办理吗？</strong><small>根据剩余时间核对办理渠道</small></span></button>
+              <button id="example-travel-24" class="desktop-example" type="button"><svg aria-hidden="true"><use href="#i-train"/></svg><span><strong>高铁还有 24 小时，想申请引导</strong><small>填入铁路问题，发送后确认草稿</small></span></button>
+              <button id="example-travel-4" class="desktop-example" type="button"><svg aria-hidden="true"><use href="#i-document"/></svg><span><strong>航班改成国航，需重新确认什么？</strong><small>填入改航司问题，发送后确认草稿</small></span></button>
             </div>
             <p class="example-note">选择后可编辑问题，再发送。</p>
           </section>
         </div>
         <section id="desktop-chat" class="desktop-chat-only" aria-label="对话记录" aria-live="off"></section>
+        <section id="journey-draft" class="journey-draft" aria-labelledby="journey-draft-title" tabindex="-1" hidden></section>
+        <section id="journey-results" class="journey-results" aria-label="分段行程核对结果" hidden></section>
+        <div id="result-save-actions" class="journey-actions" hidden><button id="save-result" type="button" class="outline-button">保存这次结果</button><button id="export-result" type="button" class="outline-button">导出文本</button><p id="save-status" class="help-text" role="status" aria-live="polite"></p></div>
         <div id="desktop-query-actions" class="desktop-chat-only" role="group" aria-label="继续核对当前对话" hidden>
           <button id="desktop-query-evidence" type="button" class="quiet-button">核对依据</button>
           <button id="desktop-query-next" type="button" class="quiet-button">下一步怎么做</button>
@@ -229,7 +236,7 @@
 
         <div id="error-panel" class="error-panel" hidden><p id="error-text"></p><button id="retry" type="button" class="outline-button">重试这次请求</button></div>
         <div class="task-actions"><button id="new-task" type="button" class="quiet-button">新对话</button></div>
-        <p class="help-text">对话和照片仅留在当前页面，刷新或新对话后清空。</p>
+        <p class="help-text">对话和照片仅留在当前页面。主动保存的结果留在此浏览器，可单独删除。</p>
       </section>
       <details id="task-panel" class="task-panel" hidden>
         <summary id="task-title">对话信息与待确认事项</summary>
@@ -241,6 +248,18 @@
     </div>
   </main>
   <footer class="page-footer"><p>看见 SecondSight <span>陪你核对每一步</span></p><nav aria-label="演示与评测"><a href="eval-v2.html">任务评测</a><a href="eval.html">早期版本评测</a></nav></footer>
+  <dialog id="saved-dialog" aria-labelledby="saved-title">
+    <div class="dialog-heading"><h2 id="saved-title">已保存的结果</h2><button id="close-saved" type="button" class="quiet-button">关闭</button></div>
+    <p class="help-text">只保存在此浏览器，不会跨设备同步；不保存照片、录音或聊天记录。清理浏览器数据后无法恢复。</p>
+    <p id="saved-status" role="status" aria-live="polite" class="help-text"></p>
+    <div id="saved-list"></div>
+    <section id="saved-detail" aria-label="保存结果详情" tabindex="-1" hidden>
+      <h3 id="saved-detail-title"></h3><p id="saved-detail-time" class="small-note"></p>
+      <p class="saved-notice">这是历史快照，不代表当前规定；出发前请重新核对。</p>
+      <div class="journey-actions"><button id="saved-export" type="button" class="outline-button">导出这份文本</button><button id="saved-recheck" type="button" class="primary-button">新对话重新核对</button></div>
+      <div id="saved-detail-body"></div>
+    </section>
+  </dialog>
   <dialog id="chat-image-dialog" aria-labelledby="chat-image-title">
     <div class="dialog-heading"><h2 id="chat-image-title">消息图片</h2><button id="chat-image-close" type="button" class="quiet-button">关闭</button></div>
     <img id="chat-image-full" alt="">
@@ -303,7 +322,7 @@
     <label for="font-size">文字大小</label><select id="font-size"><option value="normal">标准</option><option value="large">大字</option><option value="largest">特大字</option></select>
     <label for="speech-rate">朗读语速</label><select id="speech-rate"><option value="0.8">慢一点</option><option value="1">标准速度</option><option value="1.2">快一点</option><option value="1.4">更快</option></select>
     <label class="check-row" for="auto-speak"><input id="auto-speak" type="checkbox" checked><span>自动朗读识别原文和回答</span></label>
-    <p class="help-text">正在使用读屏软件时，可关闭自动朗读，按自己的节奏阅读。</p><p class="help-text">只在此浏览器保存字号、语速与朗读偏好，不保存任务或照片。</p>
+    <p class="help-text">正在使用读屏软件时，可关闭自动朗读，按自己的节奏阅读。</p><p class="help-text">字号、语速、朗读偏好和主动保存的结果仅保存在此浏览器。照片和录音不会保存。</p>
     <button id="clear-storage" type="button" class="outline-button">清除本地偏好</button>
     <details class="advanced-settings"><summary>连接信息</summary><p id="health-status">正在检查服务连接…</p><button id="check-health" type="button" class="outline-button">重新检查</button></details><p id="settings-status" class="help-text"></p>
   </dialog>

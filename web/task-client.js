@@ -54,11 +54,11 @@
   }
   function createTaskClient(api, { onChange = () => {} } = {}) {
     let generation = 0; let controller = null; let state = null; let result = null;
-    let busy = false; let error = ''; let failed = null; let history = [];
-    const snapshot = () => ({ state, result, busy, error, canRetry: Boolean(failed), history: [...history] });
+    let busy = false; let error = ''; let failed = null; let history = []; let travelDraft = null;
+    const snapshot = () => ({ state, result, busy, error, travelDraft, canRetry: Boolean(failed), retryAction: failed?.action || null, history: [...history] });
     const emit = () => onChange(snapshot());
     function cancel() {
-      generation++; controller?.abort(); controller = null; busy = false; emit();
+      generation++; controller?.abort(); controller = null; busy = false; travelDraft = null; emit();
     }
     async function run(payload) {
       cancel(); const token = generation; controller = new AbortController();
@@ -66,6 +66,15 @@
       try {
         const data = await api.turn(clone(payload), { signal: controller.signal });
         if (token !== generation) return null;
+        if (payload.action === 'travel_draft' || data.travel_draft) {
+          const draft = data.travel_draft;
+          if (!draft || draft.task_id !== data.state.id || draft.base_revision !== data.state.revision
+            || (state && (draft.task_id !== state.id || draft.base_revision !== state.revision))) {
+            throw new Error('行程草稿已失效，请重新补充行程。');
+          }
+          state = clone(data.state); travelDraft = clone(draft); busy = false; controller = null;
+          emit(); return clone(data);
+        }
         state = clone(data.state); result = clone(data); busy = false; controller = null;
         if (payload.action === 'end') history = [];
         history.push({ text: payload.text, action: payload.action, result });
@@ -81,8 +90,20 @@
       snapshot, cancel, inputChanged: cancel,
       token: () => generation, isCurrent: token => token === generation,
       newTask() { cancel(); state = null; result = null; error = ''; failed = null; history = []; emit(); },
-      submit({ text = '', images = [], action = 'turn', reuse_aid = false, focus_image_id = null } = {}) {
+      setTravelDraft({ upserts = [], remove_ids = [], missing = [], summary = '请确认行程条件。' } = {}) {
+        if (!state || busy) return false;
+        error = ''; failed = null;
+        travelDraft = { task_id: state.id, base_revision: state.revision, upserts: clone(upserts), remove_ids: [...remove_ids], missing: [...missing], summary };
+        emit(); return true;
+      },
+      confirmTravelDraft({ upserts = [], remove_ids = [] } = {}) {
+        if (!travelDraft || busy || travelDraft.task_id !== state?.id || travelDraft.base_revision !== state?.revision) return Promise.resolve(null);
+        const travel_update = { task_id: state.id, base_revision: state.revision, upserts: clone(upserts), remove_ids: [...remove_ids] };
+        return run({ state: clone(state), text: '', images: [], action: 'turn', reuse_aid: false, travel_update });
+      },
+      submit({ text = '', images = [], action = 'turn', reuse_aid = false, focus_image_id = null, travel_update } = {}) {
         const payload = { state: clone(state), text, images: images.map(({ id, data_url, label }) => ({ id, data_url, label })), action, reuse_aid: reuse_aid === true };
+        if (travel_update) payload.travel_update = clone(travel_update);
         if (action === 'turn' && images.some(({ id }) => id === focus_image_id)) payload.focus_image_id = focus_image_id;
         return run(payload);
       },
