@@ -20,11 +20,11 @@ models: #关联模型
 license: Apache License 2.0
 ---
 
-# 看见 SecondSight V3.2 rc.4
+# 看见 SecondSight V3.2 rc.5
 
 以视障用户为核心，帮助读懂辅具商品信息、查清适用的出行规定。直接输入或粘贴问题，也可以添加商品截图、拍照或说话，不要求先填写用户档案。各场景共用输入方式；手动切换场景会先确认，再开始新任务并清空本次照片、草稿和回答。
 
-手机打开先进入取景页，可以「帮我看」「买对辅具」或「出行准备」。语音、相册和文字可直接操作。本轮分支为 `feat/secondsight-v3.2-finals`，版本为 `3.2.0-rc.4`；四人分工、赛前一天与现场48小时安排、当前验证和待验收项统一见 [V3.2 决赛交接](docs/v3.2-finals.md)。指定 Intel 电脑的安装步骤见 [V3 赛前交接](docs/v3-prep.md)。
+手机打开先进入取景页，可以「帮我看」「买对辅具」或「出行准备」。语音、相册和文字可直接操作。协作基线为 `master`，版本为 `3.2.0-rc.5`。四人分工、现场安排和验收项见 [V3.2 决赛交接](docs/v3.2-finals.md)。指定 Intel 电脑的安装步骤见 [V3 赛前交接](docs/v3-prep.md)。
 
 源码版本与魔搭部署版本独立记录。[候选体验空间](https://www.modelscope.cn/studios/XuYi137/secondsight-v31-mobile?mode=full)提供决赛候选预览。部署对应的版本与源码提交见运行页面的 `release.json`。具体边界见 [验证与发布记录](docs/v3.2-verification.md)。[V3 原体验链接](https://www.modelscope.cn/studios/XuYi137/secondsight-v3-mobile?mode=full)保持不变。
 
@@ -50,7 +50,7 @@ license: Apache License 2.0
 需要 Python 3.12；前端为静态 HTML/CSS/JavaScript，无需构建。
 
 ```powershell
-git clone --branch feat/secondsight-v3.2-finals https://github.com/Xu107-hhh/secondsight.git
+git clone https://github.com/Xu107-hhh/secondsight.git
 Set-Location -LiteralPath 'secondsight'
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-ocr.txt
@@ -108,4 +108,4 @@ node --test tests/*.test.cjs
 
 任务与照片只保留在当前页面，刷新或新对话后清空；浏览器仅保存字号、语速和自动朗读偏好。任务状态由单个服务进程签名，服务重启后需要新建对话。联网问答、转写和实时互动使用云服务；安装OCR依赖的本机版可离线读字，手机线上版仍联网处理。当前不提供账号同步或系统级语音唤醒。
 
-仓库保持私有。队友从 `feat/secondsight-v3.2-finals` 开工作分支，由队长统一审核、合并和发布；推送源码不等于更新魔搭。V3.2 实施前回退点为 `v3.1.0-local-baseline-20261104`（`d98379e`），本机备份位置见决赛交接。初赛代码与资料保留在 `v1-finalist-20261028` 标签（`76aa96e`）及 Git 历史中。
+仓库保持私有。队友从 `master` 开工作分支，提交 PR 后由队长统一审核、合并和发布。魔搭部署单独记录其源码提交。V3.2 实施前回退点为 `v3.1.0-local-baseline-20261104`（`d98379e`），本机备份位置见决赛交接。初赛代码与资料保留在 `v1-finalist-20261028` 标签（`76aa96e`）及 Git 历史中。
