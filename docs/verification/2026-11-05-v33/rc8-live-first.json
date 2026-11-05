@@ -1,0 +1,66 @@
+{
+  "scope": "Actual cloud with synthetic portrait media in Chromium; no acoustic/physical-phone claim",
+  "entry": "http://127.0.0.1:18082/",
+  "started": "2026-11-05T16:28:17.697Z",
+  "rounds": [],
+  "checks": [],
+  "errors": [
+    {
+      "phase": "setup-or-ordinary",
+      "message": "locator.waitFor: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#health-status').filter({ hasText: '服务连接正常' }) to be visible\u001b[22m\n\u001b[2m    43 × locator resolved to hidden <p id=\"health-status\">服务连接正常。</p>\u001b[22m\n"
+    }
+  ],
+  "pageErrors": [],
+  "failureSnapshot": {
+    "at": 20081.89999999851,
+    "user": "",
+    "answer": "",
+    "ordinaryAnswer": "",
+    "status": "",
+    "chatCount": 0,
+    "draft": "",
+    "editor": false,
+    "realtimeActive": false,
+    "peerCount": 0,
+    "peerStates": [],
+    "events": [],
+    "audio": [],
+    "requests": [
+      {
+        "path": "/task/health",
+        "at": 59,
+        "method": "GET",
+        "status": 200,
+        "headersAt": 62.399999998509884
+      }
+    ],
+    "sockets": []
+  },
+  "probe": {
+    "at": 20085.199999999255,
+    "user": "",
+    "answer": "",
+    "ordinaryAnswer": "",
+    "status": "",
+    "chatCount": 0,
+    "draft": "",
+    "editor": false,
+    "realtimeActive": false,
+    "peerCount": 0,
+    "peerStates": [],
+    "events": [],
+    "audio": [],
+    "requests": [
+      {
+        "path": "/task/health",
+        "at": 59,
+        "method": "GET",
+        "status": 200,
+        "headersAt": 62.399999998509884
+      }
+    ],
+    "sockets": []
+  },
+  "finished": "2026-11-05T16:28:37.826Z",
+  "pass": false
+}
