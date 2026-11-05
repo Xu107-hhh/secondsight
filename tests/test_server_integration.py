@@ -56,6 +56,22 @@ class TaskIntegrationTests(unittest.TestCase):
         response = self.client.post('/task/turn', json={'text': ['wrong type']})
         self.assertEqual(response.status_code, 422)
 
+    def test_workspace_configuration_routes_http_and_sdk_to_the_same_space(self):
+        import dashscope
+        with patch.object(dashscope, 'set_region') as configure, patch.object(
+            dashscope, 'base_compatible_api_url', 'https://llm-test.cn-beijing.maas.aliyuncs.com/compatible-mode/v1'
+        ):
+            endpoint = server.configure_dashscope_workspace('llm-test', 'cn-beijing')
+        configure.assert_called_once_with('cn-beijing', workspace_id='llm-test')
+        self.assertEqual(endpoint, 'https://llm-test.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions')
+
+    def test_unconfigured_workspace_keeps_legacy_gateway(self):
+        import dashscope
+        with patch.object(dashscope, 'set_region') as configure:
+            self.assertEqual(server.configure_dashscope_workspace('', 'cn-beijing'),
+                             'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions')
+        configure.assert_not_called()
+
     def test_manual_journey_confirmation_does_not_require_cloud_credentials(self):
         with patch.object(server, 'API_KEY', ''), patch.object(
             server.task_service, 'complete', AsyncMock(side_effect=AssertionError('No cloud call expected'))
