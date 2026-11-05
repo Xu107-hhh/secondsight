@@ -24,6 +24,7 @@ function fixture(overrides = {}) {
     fetch: overrides.fetch || (async (url, options) => { requests.push([url, options]); return { ok: true, json: async () => ({ ok: true, configured: true }), text: async () => 'v=0\no=answer\n' }; }),
     clock, onState: (...args) => states.push(args), onTranscript: (...args) => { transcripts.push(args); return overrides.onTranscript?.(...args); },
     onSpeechStart: overrides.onSpeechStart,
+    onSpeechEnd: overrides.onSpeechEnd,
     onClose: value => closed.push(value), onTiming: (...args) => marks.push(args),
   });
   const event = data => dc.onmessage?.({ data: JSON.stringify(data) });
@@ -266,6 +267,7 @@ for (const skipped of [1, 2]) test(`ordinary turn recovers after ${skipped} exte
     assert.equal(s.audio.plays, 0);
     s.event({ type: 'response.done', response: { id: `ambiguous${i}`, status: 'cancelled' } });
     s.event({ type: 'response.done', response: { id: `ambiguous${i}`, status: 'cancelled' } });
+    const recovery = [...s.timers.values()].find(timer => timer.ms === 250); assert.ok(recovery); recovery.fn();
     assert.equal(s.sent.filter(event => event.type === 'response.create').length, i + 1);
   }
   s.event({ type: 'response.created', response: { id: 'fresh' } });
@@ -345,6 +347,168 @@ test('stop clears external response ownership and old events cannot affect a res
   assert.equal(next.audio.plays, 1); assert.equal(s.audio.plays, 0); assert.equal(s.realtime.active, true);
   assert.deepEqual(s.transcripts.filter(item => item[0] === 'assistant').map(item => item[1]), ['蓝色。']);
   assert.equal(next.sent.filter(event => event.type === 'response.create').length, 0); s.realtime.stop();
+});
+
+test('superseded untranscribed input cannot inherit the next ordinary turn approval', async () => {
+  const s = fixture({ onTranscript: (role, text) => role === 'user' && text.includes('标签') ? false : undefined }); await s.ready();
+  s.peer.ontrack({ streams: [stream(track('audio'))] });
+  s.event({ type: 'input_audio_buffer.speech_started', item_id: 'old-label' });
+  s.event({ type: 'input_audio_buffer.speech_stopped', item_id: 'old-label' });
+  s.event({ type: 'input_audio_buffer.speech_started', item_id: 'new-normal' });
+  s.event({ type: 'input_audio_buffer.speech_stopped', item_id: 'new-normal' });
+  s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'new-normal', transcript: '什么颜色？' });
+  s.event({ type: 'response.created', response: { id: 'old-label-response' } });
+  s.event({ type: 'response.text.done', response_id: 'old-label-response', text: '保质期到2027年1月1日。' });
+  s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'old-label', transcript: '读标签日期。' });
+  assert.equal(s.audio.plays, 0); assert.equal(s.transcripts.filter(item => item[0] === 'assistant').length, 0);
+  s.event({ type: 'response.done', response: { id: 'old-label-response', status: 'cancelled' } });
+  assert.equal(s.sent.filter(event => event.type === 'response.create').length, 0);
+  s.event({ type: 'response.created', response: { id: 'new-normal-response' } });
+  s.event({ type: 'response.text.done', response_id: 'new-normal-response', text: '蓝色。' });
+  assert.equal(s.audio.plays, 1); assert.equal(s.transcripts.at(-1)[1], '蓝色。'); s.realtime.stop();
+});
+
+for (const fallback of [false, true]) test(`late cancelled response does not duplicate the next automatic answer, fallback sent=${fallback}`, async () => {
+  const s = fixture({ onTranscript: (role, text) => role === 'user' && text.includes('标签') ? false : undefined }); await s.ready();
+  s.peer.ontrack({ streams: [stream(track('audio'))] });
+  for (const [item, transcript] of [['label', '读标签。'], ['normal', '什么颜色？']]) {
+    s.event({ type: 'input_audio_buffer.speech_started', item_id: item });
+    s.event({ type: 'input_audio_buffer.speech_stopped', item_id: item });
+    s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: item, transcript });
+  }
+  s.event({ type: 'response.created', response: { id: 'label-response' } });
+  s.event({ type: 'response.done', response: { id: 'label-response', status: 'cancelled' } });
+  assert.equal(s.sent.filter(event => event.type === 'response.create').length, 0);
+  const recovery = [...s.timers.values()].find(timer => timer.ms === 250); assert.ok(recovery);
+  if (fallback) recovery.fn();
+  s.event({ type: 'response.created', response: { id: 'normal-auto' } });
+  s.event({ type: 'response.text.done', response_id: 'normal-auto', text: '蓝色。' });
+  s.event({ type: 'response.done', response: { id: 'normal-auto', status: 'completed' } });
+  if (fallback) {
+    s.event({ type: 'response.created', response: { id: 'normal-manual' } });
+    s.event({ type: 'response.text.done', response_id: 'normal-manual', text: '重复的蓝色回答。' });
+    s.event({ type: 'response.done', response: { id: 'normal-manual', status: 'cancelled' } });
+  } else recovery.fn();
+  assert.equal(s.sent.filter(event => event.type === 'response.create').length, fallback ? 1 : 0);
+  assert.deepEqual(s.transcripts.filter(item => item[0] === 'assistant').map(item => item[1]), ['蓝色。']);
+  assert.equal(s.audio.plays, 1); assert.equal(s.realtime.active, true); s.realtime.stop();
+});
+
+test('old speech event duplicates cannot reopen a completed turn and cancel the current answer', async () => {
+  const starts = [], ends = [], s = fixture({ onTranscript: (role, text) => role === 'user' && text.includes('标签') ? false : undefined,
+    onSpeechStart: value => starts.push(value.itemId), onSpeechEnd: value => ends.push(value.itemId) }); await s.ready();
+  s.peer.ontrack({ streams: [stream(track('audio'))] });
+  for (const [item, transcript] of [['label', '读标签。'], ['normal', '什么颜色？']]) {
+    s.event({ type: 'input_audio_buffer.speech_started', item_id: item });
+    s.event({ type: 'input_audio_buffer.speech_stopped', item_id: item });
+    s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: item, transcript });
+    s.event({ type: 'response.created', response: { id: `${item}-response` } });
+    if (item === 'label') s.event({ type: 'response.done', response: { id: 'label-response', status: 'cancelled' } });
+  }
+  const cancels = s.sent.filter(event => event.type === 'response.cancel').length;
+  s.event({ type: 'input_audio_buffer.speech_started', item_id: 'label' });
+  s.event({ type: 'input_audio_buffer.speech_stopped', item_id: 'label' });
+  s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'label', transcript: '读标签。' });
+  s.event({ type: 'input_audio_buffer.speech_stopped', item_id: 'normal' });
+  assert.deepEqual(starts, ['label', 'normal']); assert.deepEqual(ends, ['label', 'normal']);
+  assert.equal(s.sent.filter(event => event.type === 'response.cancel').length, cancels);
+  assert.equal(s.realtime.state, 'speaking'); assert.equal(s.audio.muted, false);
+  assert.equal(s.transcripts.filter(item => item[0] === 'user').length, 2);
+  s.event({ type: 'response.text.done', response_id: 'normal-response', text: '蓝色。' });
+  assert.equal(s.transcripts.at(-1)[1], '蓝色。'); s.realtime.stop();
+});
+
+for (const errorFirst of [true, false]) test(`correlated fallback creation failure preserves the automatic response, error first=${errorFirst}`, async () => {
+  const s = fixture({ onTranscript: (role, text) => role === 'user' && text.includes('标签') ? false : undefined }); await s.ready();
+  s.peer.ontrack({ streams: [stream(track('audio'))] });
+  for (const [item, transcript] of [['label', '读标签。'], ['normal', '什么颜色？']]) {
+    s.event({ type: 'input_audio_buffer.speech_started', item_id: item });
+    s.event({ type: 'input_audio_buffer.speech_stopped', item_id: item });
+    s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: item, transcript });
+  }
+  s.event({ type: 'response.created', response: { id: 'label-response' } });
+  s.event({ type: 'response.done', response: { id: 'label-response', status: 'cancelled' } });
+  [...s.timers.values()].find(timer => timer.ms === 250).fn();
+  const requested = s.sent.find(event => event.type === 'response.create'); assert.ok(requested);
+  const rejected = () => s.event({ type: 'error', error: { event_id: requested.event_id, code: 'response_already_in_progress', message: 'private-provider-diagnostic' } });
+  if (errorFirst) rejected();
+  assert.equal(s.realtime.active, true);
+  s.event({ type: 'response.created', response: { id: 'normal-auto' } });
+  if (!errorFirst) rejected();
+  assert.equal(s.realtime.active, true); assert.equal(s.realtime.state, 'speaking');
+  s.event({ type: 'response.text.done', response_id: 'normal-auto', text: '蓝色。' });
+  s.event({ type: 'response.done', response: { id: 'normal-auto', status: 'completed' } });
+  s.event({ type: 'input_audio_buffer.speech_started', item_id: 'next' });
+  s.event({ type: 'input_audio_buffer.speech_stopped', item_id: 'next' });
+  s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'next', transcript: '是什么形状？' });
+  s.event({ type: 'response.created', response: { id: 'next-auto' } });
+  s.event({ type: 'response.text.done', response_id: 'next-auto', text: '圆形。' });
+  assert.equal(s.audio.plays, 2);
+  assert.deepEqual(s.transcripts.filter(item => item[0] === 'assistant').map(item => item[1]), ['蓝色。', '圆形。']);
+  assert.doesNotMatch(JSON.stringify(s.states), /private-provider/); s.realtime.stop();
+});
+
+for (const action of ['next-turn', 'stop']) test(`stale response recovery timer cannot create an answer after ${action}`, async () => {
+  const s = fixture({ onTranscript: (role, text) => role === 'user' && text.includes('标签') ? false : undefined }); await s.ready();
+  for (const [item, transcript] of [['label', '读标签。'], ['normal', '什么颜色？']]) {
+    s.event({ type: 'input_audio_buffer.speech_started', item_id: item });
+    s.event({ type: 'input_audio_buffer.speech_stopped', item_id: item });
+    s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: item, transcript });
+  }
+  s.event({ type: 'response.created', response: { id: 'label-response' } });
+  s.event({ type: 'response.done', response: { id: 'label-response', status: 'cancelled' } });
+  const recovery = [...s.timers.values()].find(timer => timer.ms === 250); assert.ok(recovery);
+  if (action === 'stop') s.realtime.stop();
+  else s.event({ type: 'input_audio_buffer.speech_started', item_id: 'next' });
+  recovery.fn();
+  assert.equal(s.sent.filter(event => event.type === 'response.create').length, 0); s.realtime.stop();
+});
+
+test('a newer cancelled response replaces the recovery timer instead of leaving the current turn silent', async () => {
+  const s = fixture({ onTranscript: (role, text) => role === 'user' && text.includes('标签') ? false : undefined }); await s.ready();
+  for (const [item, transcript] of [['label1', '读标签。'], ['label2', '读标签。'], ['normal', '什么颜色？']]) {
+    s.event({ type: 'input_audio_buffer.speech_started', item_id: item });
+    s.event({ type: 'input_audio_buffer.speech_stopped', item_id: item });
+    s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: item, transcript });
+  }
+  s.event({ type: 'response.created', response: { id: 'label-response1' } });
+  s.event({ type: 'response.done', response: { id: 'label-response1', status: 'cancelled' } });
+  const oldRecovery = [...s.timers.values()].find(timer => timer.ms === 250); assert.ok(oldRecovery);
+  s.event({ type: 'response.created', response: { id: 'label-response2' } });
+  s.event({ type: 'response.done', response: { id: 'label-response2', status: 'cancelled' } });
+  oldRecovery.fn();
+  const recovery = [...s.timers.values()].find(timer => timer.ms === 250); assert.ok(recovery);
+  recovery.fn();
+  assert.equal(s.sent.filter(event => event.type === 'response.create').length, 1);
+  s.peer.ontrack({ streams: [stream(track('audio'))] });
+  s.event({ type: 'response.created', response: { id: 'fresh' } });
+  assert.equal(s.audio.plays, 1); s.realtime.stop();
+});
+
+for (const externalNext of [true, false]) test(`late fallback response cannot become the following turn, external=${externalNext}`, async () => {
+  const s = fixture({ onTranscript: (role, text) => role === 'user' && text.includes('标签') ? false : undefined }); await s.ready();
+  s.peer.ontrack({ streams: [stream(track('audio'))] });
+  for (const [item, transcript] of [['label', '读标签。'], ['normal', '什么颜色？']]) {
+    s.event({ type: 'input_audio_buffer.speech_started', item_id: item });
+    s.event({ type: 'input_audio_buffer.speech_stopped', item_id: item });
+    s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: item, transcript });
+  }
+  s.event({ type: 'response.created', response: { id: 'label-response' } });
+  s.event({ type: 'response.done', response: { id: 'label-response', status: 'cancelled' } });
+  [...s.timers.values()].find(timer => timer.ms === 250).fn();
+  s.event({ type: 'response.created', response: { id: 'normal-auto' } });
+  s.event({ type: 'response.text.done', response_id: 'normal-auto', text: '蓝色。' });
+  s.event({ type: 'response.done', response: { id: 'normal-auto', status: 'completed' } });
+  s.event({ type: 'input_audio_buffer.speech_started', item_id: 'next' });
+  s.event({ type: 'input_audio_buffer.speech_stopped', item_id: 'next' });
+  s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'next', transcript: externalNext ? '读标签日期。' : '是什么形状？' });
+  s.event({ type: 'response.created', response: { id: 'normal-manual' } });
+  s.event({ type: 'response.text.done', response_id: 'normal-manual', text: '旧的重复回答。' });
+  s.event({ type: 'response.done', response: { id: 'normal-manual', status: 'cancelled' } });
+  s.event({ type: 'response.created', response: { id: 'next-auto' } });
+  s.event({ type: 'response.text.done', response_id: 'next-auto', text: externalNext ? '2027年1月1日。' : '圆形。' });
+  assert.deepEqual(s.transcripts.filter(item => item[0] === 'assistant').map(item => item[1]), externalNext ? ['蓝色。'] : ['蓝色。', '圆形。']);
+  assert.equal(s.audio.plays, externalNext ? 1 : 2); assert.equal(s.realtime.active, true); s.realtime.stop();
 });
 test('the normal ASR-first conversation does not request an extra response', async () => {
   const s = fixture(); await s.ready();
@@ -460,6 +624,8 @@ test('old ASR errors and timers cannot interrupt a newer turn', async () => {
   s.event({ type: 'input_audio_buffer.speech_started', item_id: 'two' });
   s.event({ type: 'input_audio_buffer.speech_stopped', item_id: 'two' });
   s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'two', transcript: '新问题' });
+  s.event({ type: 'response.created', response: { id: 'old' } });
+  s.event({ type: 'response.done', response: { id: 'old', status: 'cancelled' } });
   s.event({ type: 'response.created', response: { id: 'new' } });
   s.event({ type: 'conversation.item.input_audio_transcription.failed', item_id: 'one' }); oldTimer.fn();
   assert.equal(s.realtime.state, 'speaking'); assert.equal(s.timers.size, 0);
