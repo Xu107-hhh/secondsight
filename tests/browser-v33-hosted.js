@@ -12,6 +12,7 @@ async (page) => {
     await page.reload();
     await page.frameLocator('iframe[src*=".ms.show"]').first().locator('#scene-travel').waitFor();
     app=page.frames().find(frame=>frame.url().includes('xuyi137-secondsight-v31-mobile.ms.show'));
+    await app.waitForFunction(()=>document.querySelector('#health-status')?.textContent==='服务连接正常。');
   };
   await ready();
   const release=await app.evaluate(async()=>(await fetch('/release.json')).json());
