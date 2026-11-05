@@ -1,0 +1,87 @@
+{
+  "scope": "Three development repetitions of the captured single-air question; not a reliability estimate",
+  "records": [
+    {
+      "attempt": 1,
+      "status": 200,
+      "ms": 2695,
+      "draft": {
+        "base_revision": 0,
+        "upserts": [
+          {
+            "id": "leg_1",
+            "mode": "air",
+            "operator": "CA",
+            "marketing_carrier": "CA",
+            "services": [
+              "guide_dog"
+            ],
+            "scope": "mainland_domestic",
+            "departure_at": "2026-11-06T19:34:28.507318+08:00",
+            "origin": null,
+            "destination": null
+          }
+        ],
+        "remove_ids": [],
+        "missing": [],
+        "summary": "已整理待确认的行程条件；确认后按当前时间核对准备建议。出发时间（北京时间）：2026-11-06T19:34:28.507318+08:00。"
+      },
+      "detail": null
+    },
+    {
+      "attempt": 2,
+      "status": 200,
+      "ms": 1895,
+      "draft": {
+        "base_revision": 0,
+        "upserts": [
+          {
+            "id": "leg_1",
+            "mode": "air",
+            "operator": "CA",
+            "marketing_carrier": "CA",
+            "services": [
+              "guide_dog"
+            ],
+            "scope": "mainland_domestic",
+            "departure_at": "2026-11-06T19:34:31.170015+08:00",
+            "origin": null,
+            "destination": null
+          }
+        ],
+        "remove_ids": [],
+        "missing": [],
+        "summary": "已整理待确认的行程条件；确认后按当前时间核对准备建议。出发时间（北京时间）：2026-11-06T19:34:31.170015+08:00。"
+      },
+      "detail": null
+    },
+    {
+      "attempt": 3,
+      "status": 200,
+      "ms": 2974,
+      "draft": {
+        "base_revision": 0,
+        "upserts": [
+          {
+            "id": "leg_1",
+            "mode": "air",
+            "operator": "CA",
+            "marketing_carrier": "CA",
+            "services": [
+              "guide_dog"
+            ],
+            "scope": "mainland_domestic",
+            "departure_at": "2026-11-06T19:34:33.067328+08:00",
+            "origin": null,
+            "destination": null
+          }
+        ],
+        "remove_ids": [],
+        "missing": [],
+        "summary": "已整理待确认的行程条件；确认后按当前时间核对准备建议。出发时间（北京时间）：2026-11-06T19:34:33.067328+08:00。"
+      },
+      "detail": null
+    }
+  ],
+  "validation_context": "Isolated fix worktree before version/documentation metadata commit; runtime diff reviewed and tested."
+}
