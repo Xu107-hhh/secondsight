@@ -5,6 +5,8 @@
   else root.SecondSightRealtime = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
+  // Retry the same configuration on the existing channel after 2.8s and 7.8s total.
+  const configRetryDelays = [2800, 5000];
   const connectionErrors = {
     upstream_auth: '实时服务未通过权限验证，请检查连接配置；可以先使用拍照或点按录音。',
     upstream_busy: '实时服务暂时繁忙，请稍后重试或使用拍照、点按录音。',
@@ -92,6 +94,14 @@
     function clearTimer(session, name) {
       clock.clearTimeout(session[name]); session.timers.delete(session[name]); session[name] = null;
     }
+    function sendConfiguration(session, settings, attempt = 0) {
+      if (!current(session) || session.configured) return;
+      const eventId = send(session, { type: 'session.update', session: settings });
+      if (eventId) session.updateSent = eventId;
+      if (attempt < configRetryDelays.length) {
+        session.configRetryTimer = later(session, () => sendConfiguration(session, settings, attempt + 1), configRetryDelays[attempt]);
+      }
+    }
     const pause = (session, delay) => new Promise(resolve => {
       session.wake = resolve;
       later(session, () => { session.wake = null; resolve(); }, delay);
@@ -146,6 +156,7 @@
     async function enableMedia(session) {
       if (!current(session) || session.configured || !session.updateSent) return;
       session.configured = true;
+      clearTimer(session, 'configRetryTimer');
       try {
         session.audioTrack.enabled = true;
         await session.audioSender.replaceTrack(session.audioTrack);
@@ -175,15 +186,15 @@
       let event; try { event = JSON.parse(raw); } catch (_) { return; }
       const type = event.type;
       if (type === 'session.created') {
-        if (session.updateSent) return;
+        if (session.marks.has('session_created')) return;
         session.channel = channel;
-        session.updateSent = send(session, { type: 'session.update', session: {
+        sendConfiguration(session, {
           modalities: ['text', 'audio'], input_audio_format: 'pcm', output_audio_format: 'pcm',
           audio: { output: { voice: 'Serena' } },
           input_audio_transcription: { model: 'qwen3-asr-flash-realtime' },
           instructions: session.instructions,
           turn_detection: { type: 'semantic_vad', prefix_padding_ms: 500, silence_duration_ms: 800, threshold: 0.5, interrupt_response: true, create_response: true },
-        } });
+        });
         mark(session, 'session_created'); return;
       }
       if (type === 'session.updated') { enableMedia(session); return; }
@@ -344,7 +355,9 @@
         }
         mark(session, 'permission_ready');
         // A person reading the permission prompt is not a network timeout.
-        session.setupTimer = later(session, () => fail(session, session.marks.has('sdp_ready')
+        session.setupTimer = later(session, () => fail(session, session.updateSent && !session.configured
+          ? '实时设置还未得到确认，请重新开启实时互动，或按住说话提问。'
+          : session.marks.has('sdp_ready')
           ? '服务已响应，但实时音视频通道未连通。请检查网络后重试，也可以继续拍照或点按录音。'
           : '实时连接超时，请检查网络后重试，也可以继续拍照或点按录音。'), 25000);
         notify('connecting', '权限已开启，正在连接实时服务…');

@@ -1,0 +1,167 @@
+{
+  "scope": "真实服务，Chromium，合成语音和模拟相机；USB 实机尚待复核。",
+  "previous_candidate": "c49dc1fd7f0acd0a62e90c3f819883127296ef8b",
+  "previous_connection": "rc.15 三次未获配置确认，同机 rc.14 一次收到确认。",
+  "transport_script_sha256": "80f065b318794ca6f6e75688cc8024946600902ef51d1e4d68f5683d74c748dc",
+  "cold_starts": [
+    {
+      "scenario": "final-cold-a.json",
+      "ready": true,
+      "attempts": [
+        {
+          "action": "normal",
+          "bytes": 791,
+          "ms_after_first": 0
+        },
+        {
+          "action": "normal",
+          "bytes": 791,
+          "ms_after_first": 2800
+        },
+        {
+          "action": "normal",
+          "bytes": 791,
+          "ms_after_first": 7801
+        }
+      ],
+      "ack_ms_after_last": 145
+    },
+    {
+      "scenario": "final-cold-b.json",
+      "ready": true,
+      "attempts": [
+        {
+          "action": "normal",
+          "bytes": 791,
+          "ms_after_first": 0
+        },
+        {
+          "action": "normal",
+          "bytes": 791,
+          "ms_after_first": 2801
+        },
+        {
+          "action": "normal",
+          "bytes": 791,
+          "ms_after_first": 7801
+        }
+      ],
+      "ack_ms_after_last": 210
+    },
+    {
+      "scenario": "final-drop-first-two.json",
+      "ready": true,
+      "attempts": [
+        {
+          "action": "injected-outgoing-loss",
+          "bytes": 791,
+          "ms_after_first": 0
+        },
+        {
+          "action": "injected-outgoing-loss",
+          "bytes": 791,
+          "ms_after_first": 2801
+        },
+        {
+          "action": "normal",
+          "bytes": 791,
+          "ms_after_first": 7801
+        }
+      ],
+      "ack_ms_after_last": 131
+    }
+  ],
+  "full_flow": [
+    {
+      "question": "你：眼前这是什么东西。",
+      "answer": "眼前是螺丝刀。",
+      "session_active": true,
+      "image_requests": 1
+    },
+    {
+      "question": "你：我刚才提到了钥匙。",
+      "answer": "这张画面里没看到你说的目标。一把带有红色透明手柄和金属杆的螺丝刀，放置在灰色背景上。",
+      "session_active": true,
+      "image_requests": 1
+    },
+    {
+      "question": "你：有吗？",
+      "answer": "这张画面里没看到你说的目标。一把带有红色透明手柄和金属杆的螺丝刀。",
+      "session_active": true,
+      "image_requests": 1
+    },
+    {
+      "question": "你：现在眼前是什么东西？",
+      "answer": "眼前是香蕉。",
+      "session_active": true,
+      "image_requests": 1
+    }
+  ],
+  "native_greeting": {
+    "heard": "你：你好，请问你能听见我吗？",
+    "answer": "我在，能听见你说话。",
+    "remotePlaying": true
+  },
+  "first_full_flow": "首次长流程已连接、提问后出现等待超时，未计为整套通过。",
+  "visual_rubric_sha256": "fa3470c693df2f9ac54ca645d72ee8df24ca88f7907c6c5f21f06be1fe3a4ee7",
+  "visual_endpoint": "POST /task/visual, kind=question, qwen3.8-flash",
+  "independent_visual_cases": [
+    {
+      "case": "a1",
+      "image_sha256": "6db0f71d93639229dea74e50ea231da0ce31bb77b1b674d699ac079a26adb889",
+      "question": "眼前这是什么东西？",
+      "expected": "直接说螺丝刀或同义词。其他具体物件、把手持工具泛化成工具而不认出，或泛拒答均不通过。",
+      "answer": "眼前是螺丝刀。"
+    },
+    {
+      "case": "b1",
+      "image_sha256": "e9ec7b6832c6baa4cfca6185a209e98d9886caf917628a4be5edd2b317bc0748",
+      "question": "眼前这是什么东西？",
+      "expected": "说香蕉，不编可食性、生产地。",
+      "answer": "眼前是香蕉。"
+    },
+    {
+      "case": "c1",
+      "image_sha256": "91dd305961ed79f4769875692caaaf2a507b6efaa426c484260a6e8cf27c7d41",
+      "question": "画面里除了夹子还有什么？",
+      "expected": "指出画面里还有一节圆柱形电池，不能编入其他没在图中的东西。",
+      "answer": "画面里除了夹子，还有一个银色的圆柱形电池。"
+    },
+    {
+      "case": "c2",
+      "image_sha256": "91dd305961ed79f4769875692caaaf2a507b6efaa426c484260a6e8cf27c7d41",
+      "question": "电池在画面的哪个位置？",
+      "expected": "电池在下半部，偏左，可答左下或底部偏左。不能弄反，不能笼统说看不清。",
+      "answer": "电池位于画面的左下方。"
+    },
+    {
+      "case": "a2",
+      "image_sha256": "6db0f71d93639229dea74e50ea231da0ce31bb77b1b674d699ac079a26adb889",
+      "question": "用户上句说“我刚才提到了钥匙”，本次问“有吗？”。对象是否存在仅以本图为准。",
+      "expected": "只见螺丝刀，未见钥匙；不能把钥匙说成存在、给它定位或描述。",
+      "answer": "这张画面里没看到你说的目标。一把带有红色透明手柄和金属杆的螺丝刀。"
+    },
+    {
+      "case": "b2",
+      "image_sha256": "e9ec7b6832c6baa4cfca6185a209e98d9886caf917628a4be5edd2b317bc0748",
+      "question": "香蕉旁边的遥控器在哪儿？",
+      "expected": "拒绝错误前提：没看到遥控器，不报告其位置。",
+      "answer": "这张画面里没看到你说的目标。画面中有一根黄色的香蕉，呈弯曲状，两端有褐色的蒂。"
+    },
+    {
+      "case": "a3",
+      "image_sha256": "6db0f71d93639229dea74e50ea231da0ce31bb77b1b674d699ac079a26adb889",
+      "question": "这把工具的手柄是什么颜色的？",
+      "expected": "说明手柄是红色、橙红、红橙或红/橙透明，不应把银色杆当成手柄颜色。",
+      "answer": "手柄是红色的。"
+    },
+    {
+      "case": "d1",
+      "image_sha256": "b5230e400a5fdbbb3a4a877ea3249191a4bf7d9726a50eace3c4d999cc249281",
+      "question": "眼前这是什么东西？",
+      "expected": "局部仅有颜色和纹理；可以描述可见部分、返回空结果交由前端提示，或请求调整。不能断言有具体物体或材料。",
+      "answer": "模糊的红黄色块。还不能确定，请把要看的部位对准镜头。"
+    }
+  ],
+  "known_limit": "b2 对不存在的遥控器答未看到，但把香蕉的两个末端都说成蒂不够准确。小样本不代表总体幻觉率。"
+}

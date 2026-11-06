@@ -48,7 +48,7 @@ license: Apache License 2.0
 
 当前来源展示验证见[rc.8 出行依据展示](docs/v3.3-source-display.md)。语音与手机连接记录见[rc.7 手机测试与语音修复](docs/v3.3-phone-test.md)。历史记录：[rc.6 分类出行与双端验证](docs/v3.3-travel-modes.md)、[V3.3验证记录](docs/v3.3-verification.md)、[rc.5 出行简化](docs/v3.3-accessible-travel.md)。当前整合候选在本机验收；可选 HTTPS 手机测试通道按需另行开启。正式线上版本仍以其 `release.json` 为准。
 
-当前开发候选为 **3.3.0-rc.15**。本轮修复实时认物的取帧、追问和物名回答，等待 USB 真机验收，见[实时认物验收记录](docs/v3.3-realtime-object.md)。魔搭最近一次发布记录为 [rc.14](docs/v3.3-release-rc14.md)，线上实际版本以其 `release.json` 为准。
+当前开发候选为 **3.3.0-rc.16**，在 rc.15 的实时认物修复上加入了实时连接配置未获确认时的恢复，等待 USB 真机验收。见[实时连接与认物验收记录](docs/v3.3-realtime-object.md)。魔搭最近一次发布记录为 [rc.14](docs/v3.3-release-rc14.md)，线上实际版本以其 `release.json` 为准。
 
 帮我看与出行的[公共基础](docs/v3.3-shared-foundation.md)已通过 PR #19 交付；辅具新版另行接入。手机进入“帮我看”自动开启后置取景，优先选择可识别的常规主摄并按能力申请高清（[相机修复记录](docs/v3.3-camera-field.md)），底色与其他功能统一，取景底栏透明、更多菜单按状态精简（[rc.11说明](docs/v3.3-compact-menu.md)）；桌面保留手动开启。权限失败、后台恢复与上传照片的行为见[相机与米白界面记录](docs/v3.3-look-camera.md)。
 
