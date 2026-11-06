@@ -1,6 +1,6 @@
 # 看见文档索引
 
-项目总览、安装与运行见[仓库首页](../README.md)，各版本变化见 [CHANGELOG](../CHANGELOG.md)。先查看 [rc.20 发布与验证状态](v3.3-verification.md)，其余过程记录按候选版本和历史阶段列出。
+项目总览、安装与运行见[仓库首页](../README.md)，各版本变化见 [CHANGELOG](../CHANGELOG.md)。先查看 [rc.21 发布与验证状态](v3.3-verification.md)，其余过程记录按候选版本和历史阶段列出。
 
 ## 当前有效（V3.3 决赛）
 
@@ -34,7 +34,7 @@
 | rc.13–14 | [rc.13 云端发布与实时初始化兼容](v3.3-release-rc13.md)、[rc.14 魔搭发布记录](v3.3-release-rc14.md) |
 | rc.15–16 | [实时认物与连接验收](v3.3-realtime-object.md) |
 | rc.17 | [手机镜头选择与真机取景](v3.3-camera-field.md) |
-| rc.18–20 | [三场景整合、播报限流与响度校准的发布记录](v3.3-verification.md)、[CHANGELOG](../CHANGELOG.md) |
+| rc.18–21 | [三场景整合、播报限流、响度与分段衔接的发布记录](v3.3-verification.md)、[CHANGELOG](../CHANGELOG.md) |
 
 ## superpowers 工作流记录
 
