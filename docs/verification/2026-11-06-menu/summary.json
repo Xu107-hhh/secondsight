@@ -1,0 +1,15 @@
+{
+  "version": "3.3.0-rc.11",
+  "baseline": "dae81d3441a8bb47c281bdb930734c9831dc06a6",
+  "node": {
+    "total": 316,
+    "passed": 316
+  },
+  "browser": "dualpreview390/1280,320doublefont,dynamicMore/focus,fullconversation320/390/430,threepositionhold,travelcatalog+saved passed",
+  "review": "no concrete findings; eight focused review tests passed",
+  "profile": "not added; existing preference schema unchanged",
+  "backend": "unchanged; current CI recorded in delivery manifest",
+  "scope": "mocked/synthetic browser inputs; no paid cloud calls; no physical screen-reader claim",
+  "merge": "pending physical acceptance",
+  "deployment": "not performed"
+}

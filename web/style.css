@@ -317,7 +317,7 @@ body.has-task .intro-description { font-size: .79rem; }
   body.camera-active:not([data-scene="look"]) .scene-nav button[aria-pressed="true"] { color: #7d3825; }
   body.camera-active:not([data-scene="look"]) .interaction-dock { background: transparent; }
   body[data-scene="look"] .scene-nav::before { background: var(--paper); border-color: var(--line); }
-  body[data-scene="look"] .interaction-dock { background: rgb(247 242 234 / 92%); }
+  body[data-scene="look"] .interaction-dock { background: transparent; }
   body[data-scene="look"] .quick-tools button::before { background: rgb(255 253 248 / 92%); border-color: var(--line); }
   body.camera-active .interaction-dock #status { align-self: flex-start; padding: 3px 8px; border-radius: 8px; background: #2a2520e6; color: #fff9ef; }
   body.camera-active:not([data-scene="look"]) .quick-tools button, body.camera-active .specialty-tools button { color: #fff9ef; }
@@ -360,7 +360,7 @@ body.has-task .intro-description { font-size: .79rem; }
   dialog { --paper: #f7f2ea; --surface: #fffdf8; --ink: #2c2925; --muted: #71685e; --line: #d9cfc2; background: #fff9ef; color: var(--ink); border: 1px solid var(--line); border-radius: 26px; padding: 20px; }
   dialog::backdrop { background: #241d168c; }
   dialog .primary-button { background: #a34e34; border-color: #a34e34; }
-  #more-dialog .more-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  #more-dialog .more-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
   #more-dialog .more-options button { min-height: 64px; padding: 10px; background: transparent; color: #5a4a3d; border-color: #928578; border-radius: 16px; }
   :focus-visible { outline: 3px solid #a34e34; outline-offset: 3px; }
   body.camera-active:not([data-scene="look"]) :focus-visible { outline-color: var(--camera-accent); }
@@ -387,6 +387,7 @@ body.has-task .intro-description { font-size: .79rem; }
   body.large-text .header-tools { position: static; display: flex; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
   body.large-text .scene-nav { margin-right: 0; }
   body.large-text:not(.editor-open) .interaction-dock { position: relative; inset: auto; margin: 16px 0; background: var(--paper); }
+  body[data-scene="look"].large-text:not(.editor-open) .interaction-dock { background: transparent; }
   body.large-text:not(.editor-open) .camera-home .camera-stage {
     position: relative; inset: auto; height: auto;
     min-height: max(220px, calc(100dvh - 275px)); padding: 24px 4px;

@@ -52,7 +52,7 @@ function page(overrides = {}) {
     getClientRects() { return [1]; }
     getBoundingClientRect() { return overrides.micBounds; }
     showModal() { this.open = true; }
-    close() { this.open = false; this.dispatch('close'); }
+    close() { this.open = false; if (overrides.asyncDialogClose) queueMicrotask(() => this.dispatch('close')); else this.dispatch('close'); }
     click() { this.dispatch('click'); }
     play() { return Promise.resolve(); }
     pause() { this.pauseCalls = (this.pauseCalls || 0) + 1; }
@@ -558,20 +558,21 @@ test('mobile More opens secondary actions and returns focus when closed', () => 
   ui.get('close-more').click();
   assert.equal(ui.get('more-dialog').open, false);
   assert.equal(ui.active(), more);
-  more.click(); ui.get('more-text').click();
-  assert.equal(ui.get('more-dialog').open, false);
+  ui.get('type-question').click();
   assert.equal(ui.active(), ui.get('question'));
 });
 
-test('tap recording from More uses the main control to finish without reopening the dialog', async () => {
+test('screen-reader activation starts and finishes recording through the main control', async () => {
   const ui = page({ mobile: true });
-  ui.get('more').click(); ui.get('more-tap').click(); await tick();
+  ui.get('mic').focus(); ui.get('mic').click(); await tick();
   assert.equal(ui.get('more-dialog').open, false);
   assert.equal(ui.get('mic-label').textContent, '结束录音');
   assert.equal(ui.active(), ui.get('mic'));
   ui.get('mic').dispatch('pointerdown', { pointerId: 1, button: 0 });
   ui.get('mic').click(); await tick();
-  assert.equal(ui.turns.length, 1);
+  assert.equal(ui.turns.length, 0); assert.equal(ui.get('question').value, '语音文本');
+  assert.equal(ui.active(), ui.get('question'));
+  ui.get('task-form').dispatch('submit'); await tick(); assert.equal(ui.turns.length, 1);
   assert.equal(ui.get('mic-label').textContent, '按住说话');
 });
 
@@ -844,7 +845,7 @@ test('releasing a hold before permission resolves stops late microphone tracks w
   ui.get('mic').dispatch('click', { detail: 1 });
   gum.resolve({ getTracks: () => [{ stop() { stops++; } }] }); await tick();
   assert.equal(stops, 1); assert.equal(ui.recorder(), undefined); assert.equal(ui.turns.length, 0);
-  assert.match(ui.get('status').textContent, /点按录音/);
+  assert.match(ui.get('status').textContent, /读屏|键盘/);
 });
 
 test('mobile hold accepts small finger drift but a deliberate drag away still cancels', async () => {
@@ -886,7 +887,7 @@ test('mobile decode failure leaves camera and draft ready for a retry', async ()
   assert.equal(ui.get('question').value, '已有问题');
   assert.equal(ui.get('camera-video').srcObject, stream);
   assert.equal(ui.turns.length, 0);
-  assert.match(ui.get('status').textContent, /录音无法读取.*点按录音/);
+  assert.match(ui.get('status').textContent, /录音无法读取.*(?:读屏|键盘)/);
 });
 
 test('a mobile hold with a possible model error opens confirmation instead of submitting', async () => {
@@ -999,7 +1000,7 @@ test('desktop tap recording exposes its active main button and keeps inline came
     : { getTracks: () => [{ stop() { micStops++; } }] } });
   ui.get('open-camera').click(); await tick();
   assert.equal(ui.get('camera-video').srcObject, videoStream);
-  ui.get('more').click(); ui.get('more-tap').click(); await tick();
+  ui.get('mic').focus(); ui.get('mic').click(); await tick();
   assert.equal(ui.get('mic-label').textContent, '结束录音');
   assert.equal(ui.get('mic').attributes['aria-pressed'], 'true');
   assert.equal(cameraStops, 0);
@@ -1297,23 +1298,21 @@ test('online speech uses one streaming voice for quick answer and replay without
   assert.deepEqual(spoken, ['一个杯子。', '一个杯子。']); assert.equal(local, 0);
 });
 
-test('camera startup resets supported digital zoom and allows choosing another actual camera', async () => {
-  const calls = [], constraints = []; let stops = 0;
-  const cameras = ['wide', 'tele'];
+test('camera startup retains default rear capture and resets supported digital zoom without enumerating devices', async () => {
+  const calls = [], constraints = []; let enumerations = 0;
   const ui = page({ mobile: true,
-    enumerateDevices: async () => cameras.map(deviceId => ({ kind: 'videoinput', deviceId })),
+    enumerateDevices: async () => { enumerations++; return []; },
     getUserMedia: async options => {
-      calls.push(options); const deviceId = options.video.deviceId?.exact || 'wide';
-      const track = { getSettings: () => ({ deviceId, zoom: 2 }), getCapabilities: () => ({ zoom: { min: 1, max: 4 } }),
-        applyConstraints: async value => constraints.push(value), addEventListener() {}, stop() { stops++; } };
+      calls.push(options);
+      const track = { getSettings: () => ({ zoom: 2 }), getCapabilities: () => ({ zoom: { min: 1, max: 4 } }),
+        applyConstraints: async value => constraints.push(value), addEventListener() {}, stop() {} };
       return { getTracks: () => [track], getVideoTracks: () => [track] };
     },
   });
   ui.get('open-camera').click(); await tick();
   assert.equal(constraints[0]?.advanced?.[0]?.zoom, 1);
-  assert.equal(ui.get('more-camera-switch').hidden, false);
-  ui.get('more-camera-switch').click(); await tick();
-  assert.equal(calls[1].video.deviceId.exact, 'tele'); assert.ok(stops >= 1);
+  assert.equal(calls[0].video.facingMode.ideal, 'environment'); assert.equal(calls[0].audio, false);
+  assert.equal(enumerations, 0); assert.equal(ui.get('more-camera-switch'), undefined);
   ui.hide();
 });
 
@@ -1878,4 +1877,85 @@ test('automatic mobile look does not relatch an old denial after a newer explici
   reject(new DOMException('old denied', 'NotAllowedError')); await tick();
   ui.get('scene-look').click(); await tick();
   assert.equal(opens, 3); assert.ok(ui.get('camera-video').srcObject);
+});
+
+
+function visibleMoreItems(ui) {
+  const html = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8');
+  const menu = /class="more-options">([\s\S]*?)<\/div>/.exec(html)[1];
+  return [...menu.matchAll(/id="([^"]+)"/g)].map(([, id]) => id).filter(id => !ui.get(id).hidden);
+}
+
+test('simplified More contains only settings for a fresh look scene and removes duplicate aliases globally', () => {
+  for (const mobile of [false, true]) {
+    const ui = page({ mobile }); ui.get('more').click();
+    assert.deepEqual(visibleMoreItems(ui), ['more-settings']);
+    for (const id of ['more-camera-switch', 'more-tap', 'more-upload', 'more-text', 'more-capture', 'more-observe']) assert.equal(ui.get(id), undefined);
+    for (const id of ['mic', 'type-question', 'upload', 'observe-toggle', 'capture']) assert.ok(ui.get(id));
+    assert.doesNotMatch(ui.get('voice-help').textContent, /更多/);
+  }
+});
+
+test('simplified More shows replay and reset only with a reply or current content', async () => {
+  const ui = page({ mobile: true });
+  ui.get('question').value = '保留草稿'; ui.get('more').click();
+  assert.deepEqual(visibleMoreItems(ui), ['more-settings', 'more-reset']); ui.get('close-more').click();
+  ui.get('task-form').dispatch('submit'); await tick(); ui.get('more').click();
+  assert.deepEqual(visibleMoreItems(ui), ['more-replay', 'more-settings', 'more-reset']);
+  ui.get('more-reset').click(); ui.get('more').click();
+  assert.deepEqual(visibleMoreItems(ui), ['more-settings']);
+});
+
+test('simplified More keeps saved results in specialties and materials only for relevant aid content', async () => {
+  for (const scene of ['aid', 'travel']) {
+    const ui = page({ mobile: true }); ui.get(`scene-${scene}`).click(); ui.get('more').click();
+    assert.deepEqual(visibleMoreItems(ui), ['open-saved', 'more-settings']); ui.get('close-more').click();
+    await uploadPhotos(ui); ui.get('more').click();
+    assert.deepEqual(visibleMoreItems(ui), scene === 'aid'
+      ? ['open-saved', 'more-materials', 'more-settings', 'more-reset']
+      : ['open-saved', 'more-settings', 'more-reset']);
+    ui.get('close-more').click(); ui.get('question').value = '核对条件'; ui.get('task-form').dispatch('submit'); await tick(); ui.get('more').click();
+    assert.deepEqual(visibleMoreItems(ui), scene === 'aid'
+      ? ['open-saved', 'more-replay', 'more-materials', 'more-settings', 'more-reset']
+      : ['open-saved', 'more-replay', 'more-settings', 'more-reset']);
+  }
+});
+
+test('simplified More opening and closing preserves narration, draft and conversation', async () => {
+  const audio = deferred(); let signal;
+  const ui = page({ mobile: true, autoSpeak: true, api: { synthesize: async (_text, _rate, options) => { signal = options.signal; return audio.promise; } } });
+  ui.get('question').value = '帮我看看'; ui.get('task-form').dispatch('submit'); await tick();
+  ui.get('question').value = '另一句尚未发送的文字';
+  const rows = ui.get('desktop-chat').children.slice(), status = ui.get('status').textContent;
+  ui.get('more').focus(); ui.get('more').click(); ui.get('close-more').click();
+  assert.equal(signal.aborted, false); assert.equal(ui.get('question').value, '另一句尚未发送的文字');
+  assert.deepEqual(ui.get('desktop-chat').children, rows); assert.equal(ui.get('status').textContent, status);
+  assert.equal(ui.active(), ui.get('more'));
+  ui.get('stop').click(); audio.resolve(new Blob(['audio'])); await tick();
+});
+
+test('simplified More settings and saved dialogs return focus while materials moves focus into its content', async () => {
+  const ui = page({ mobile: true });
+  ui.get('more').focus(); ui.get('more').click(); ui.get('more-settings').click();
+  assert.equal(ui.get('more-dialog').open, false); assert.equal(ui.get('settings-dialog').open, true);
+  ui.get('close-settings').click(); assert.equal(ui.active(), ui.get('more'));
+  ui.get('scene-aid').click(); ui.get('more').focus(); ui.get('more').click(); ui.get('open-saved').click();
+  assert.equal(ui.get('more-dialog').open, false); assert.equal(ui.get('saved-dialog').open, true);
+  ui.get('close-saved').click(); assert.equal(ui.active(), ui.get('more'));
+  await uploadPhotos(ui); ui.get('more').click(); ui.get('more-materials').click();
+  assert.equal(ui.get('more-dialog').open, false); assert.equal(ui.get('materials-panel').open, true);
+  assert.equal(ui.active(), ui.get('materials-summary'));
+});
+
+
+test('simplified More asynchronous close cannot pull focus out of the saved dialog or materials', async () => {
+  const ui = page({ mobile: true, asyncDialogClose: true }); ui.get('scene-aid').click();
+  ui.get('more').focus(); ui.get('more').click(); ui.get('open-saved').click(); ui.get('close-saved').focus();
+  await tick(); assert.equal(ui.active(), ui.get('close-saved'));
+  ui.get('close-saved').click(); await tick(); assert.equal(ui.active(), ui.get('more'));
+  await uploadPhotos(ui); ui.get('more').click(); ui.get('more-materials').click();
+  await tick(); assert.equal(ui.active(), ui.get('materials-summary'));
+  ui.get('more').click(); ui.get('more-settings').click(); ui.get('close-settings').focus();
+  await tick(); assert.equal(ui.active(), ui.get('close-settings'));
+  ui.get('close-settings').click(); await tick(); assert.equal(ui.active(), ui.get('more'));
 });

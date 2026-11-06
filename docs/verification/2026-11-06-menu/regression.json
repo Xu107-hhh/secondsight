@@ -1,0 +1,185 @@
+[
+  {
+    "name": "browser-fluid-ui",
+    "passed": true,
+    "result": {
+      "scope": "Chromium layout, synthetic camera and mocked replies",
+      "checks": [
+        {
+          "width": 390,
+          "height": 844,
+          "metrics": {
+            "height": 338,
+            "scroll": 1520,
+            "font": "16px",
+            "clamp": "none"
+          },
+          "fullText": true,
+          "sharedModes": true,
+          "readerPosition": true,
+          "newImageIsolation": true,
+          "retry": true
+        },
+        {
+          "width": 320,
+          "height": 568,
+          "metrics": {
+            "height": 227,
+            "scroll": 1520,
+            "font": "16px",
+            "clamp": "none"
+          },
+          "fullText": true,
+          "sharedModes": true,
+          "readerPosition": true,
+          "newImageIsolation": true,
+          "retry": true
+        },
+        {
+          "width": 430,
+          "height": 932,
+          "metrics": {
+            "height": 373,
+            "scroll": 1520,
+            "font": "16px",
+            "clamp": "none"
+          },
+          "fullText": true,
+          "sharedModes": true,
+          "readerPosition": true,
+          "newImageIsolation": true,
+          "retry": true
+        }
+      ],
+      "errors": []
+    }
+  },
+  {
+    "name": "browser-fluid-hold",
+    "passed": true,
+    "result": {
+      "checks": [
+        {
+          "position": "center",
+          "heldLabel": "松开结束",
+          "requests": 1
+        },
+        {
+          "position": "icon",
+          "heldLabel": "松开结束",
+          "requests": 1
+        },
+        {
+          "position": "edge",
+          "heldLabel": "松开结束",
+          "requests": 1
+        }
+      ],
+      "errors": [],
+      "events": [
+        {
+          "type": "pointerdown",
+          "target": "mic",
+          "label": "按住说话"
+        },
+        {
+          "type": "gotpointercapture",
+          "target": "mic",
+          "label": "松开结束"
+        },
+        {
+          "type": "pointerup",
+          "target": "mic",
+          "label": "松开结束"
+        },
+        {
+          "type": "lostpointercapture",
+          "target": "mic",
+          "label": "按住说话"
+        },
+        {
+          "type": "pointerdown",
+          "target": "mic",
+          "label": "按住说话"
+        },
+        {
+          "type": "gotpointercapture",
+          "target": "mic",
+          "label": "松开结束"
+        },
+        {
+          "type": "pointerup",
+          "target": "mic",
+          "label": "松开结束"
+        },
+        {
+          "type": "lostpointercapture",
+          "target": "mic",
+          "label": "按住说话"
+        },
+        {
+          "type": "pointerdown",
+          "target": "mic",
+          "label": "按住说话"
+        },
+        {
+          "type": "gotpointercapture",
+          "target": "mic",
+          "label": "松开结束"
+        },
+        {
+          "type": "pointerup",
+          "target": "mic",
+          "label": "松开结束"
+        },
+        {
+          "type": "lostpointercapture",
+          "target": "mic",
+          "label": "按住说话"
+        }
+      ]
+    }
+  },
+  {
+    "name": "browser-travel-sources",
+    "passed": true,
+    "result": {
+      "checks": [
+        {
+          "width": 1280,
+          "textScale": 1,
+          "columns": 2,
+          "railCards": 5,
+          "airCards": 6,
+          "answerCards": 3,
+          "savedCards": 3,
+          "keyboard": true
+        },
+        {
+          "width": 390,
+          "textScale": 1,
+          "columns": 1,
+          "railCards": 5,
+          "airCards": 6,
+          "answerCards": 3,
+          "savedCards": 3,
+          "keyboard": true
+        },
+        {
+          "width": 320,
+          "textScale": 2,
+          "columns": 1,
+          "railCards": 5,
+          "airCards": 6,
+          "answerCards": 3,
+          "savedCards": 3,
+          "keyboard": true
+        }
+      ],
+      "catalogs": 4,
+      "turns": 3,
+      "errors": [],
+      "limitation": "Simulated desktop/mobile viewports and keyboard; no actual VoiceOver/TalkBack validation."
+    }
+  }
+]

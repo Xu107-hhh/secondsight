@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f7f2ea">
   <title>看见 SecondSight · 辅具信息与出行规定</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23a34e34'/%3E%3Cpath d='M7 24Q24 4 41 24Q24 44 7 24Z' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='24' cy='24' r='6' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=3.3.0-rc.10">
+  <link rel="stylesheet" href="style.css?v=3.3.0-rc.11">
   <link rel="stylesheet" href="desktop.css?v=3.3-travel-modes">
   <script defer src="task-api.js?v=3.3.0-rc.9"></script>
   <script defer src="task-client.js?v=3.3-travel-handoff.1"></script>
@@ -18,7 +18,7 @@
   <script defer src="realtime.js?v=3.3.0-rc.9"></script>
   <script defer src="speech.js?v=3.3.0-rc.9"></script>
   <script defer src="desktop-chat.js?v=3.3.0-rc.9"></script>
-  <script defer src="app.js?v=3.3.0-rc.10"></script>
+  <script defer src="app.js?v=3.3.0-rc.11"></script>
 </head>
 <body data-scene="look">
   <svg class="icon-definitions" aria-hidden="true"><defs>
@@ -291,15 +291,9 @@
   <dialog id="more-dialog" aria-labelledby="more-title">
     <div class="dialog-heading"><h2 id="more-title">更多操作</h2><button id="close-more" type="button" class="quiet-button">关闭</button></div>
     <div class="more-options">
-      <button id="open-saved" type="button" class="outline-button" aria-haspopup="dialog" aria-controls="saved-dialog">保存的清单</button>
-      <button id="more-replay" type="button" class="outline-button" disabled>重听上一条</button>
-      <button id="more-observe" type="button" class="outline-button" aria-describedby="observe-help">自动观察 / 画面变化提醒</button>
-      <button id="more-tap" type="button" class="outline-button">点按录音</button>
-      <button id="more-upload" type="button" class="outline-button">从相册选图</button>
-      <button id="more-materials" type="button" class="outline-button">照片与查询选项</button>
-      <button id="more-text" type="button" class="outline-button">输入文字</button>
-      <button id="more-capture" type="button" class="outline-button" hidden>拍照留存</button>
-      <button id="more-camera-switch" type="button" class="outline-button" hidden>切换摄像头</button>
+      <button id="open-saved" type="button" class="outline-button" hidden aria-haspopup="dialog" aria-controls="saved-dialog">保存的清单</button>
+      <button id="more-replay" type="button" class="outline-button" hidden disabled>重听上一条</button>
+      <button id="more-materials" type="button" class="outline-button" hidden>照片与查询选项</button>
       <button id="more-settings" type="button" class="outline-button">阅读与语音设置</button>
       <button id="more-reset" type="button" class="outline-button" hidden>新对话</button>
     </div>
