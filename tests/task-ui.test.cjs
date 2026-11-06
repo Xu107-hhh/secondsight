@@ -42,6 +42,7 @@ function page(overrides = {}) {
     get ownerDocument() { return doc; }
     constructor(id = '') { this.id = id; this.srcObject = null; this.hidden = false; this.open = false; this.disabled = false; this.value = ''; this.checked = false; this.children = []; this.listeners = {}; this.attributes = {}; this.style = { setProperty() {} }; this.classList = { toggle() {} }; }
     addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
+    removeEventListener(type, fn) { this.listeners[type] = (this.listeners[type] || []).filter(listener => listener !== fn); }
     dispatch(type, properties = {}) { const event = { preventDefault() {}, target: this, ...properties }; for (const fn of this.listeners[type] || []) fn(event); }
     append(...items) { this.children.push(...items); }
     replaceChildren(...items) { this.children = items; }
@@ -54,7 +55,10 @@ function page(overrides = {}) {
     showModal() { this.open = true; }
     close() { this.open = false; if (overrides.asyncDialogClose) queueMicrotask(() => this.dispatch('close')); else this.dispatch('close'); }
     click() { this.dispatch('click'); }
-    play() { return Promise.resolve(); }
+    play() {
+      if (this.id === 'camera-video') { this.videoWidth ??= 640; this.videoHeight ??= 480; this.readyState ??= 4; this.paused = false; }
+      return Promise.resolve();
+    }
     pause() { this.pauseCalls = (this.pauseCalls || 0) + 1; }
     load() {}
     getContext() { return { drawImage(...args) { frameDraws.push(args); } }; }
@@ -1783,6 +1787,22 @@ test('saved recheck synchronizes transport guide visibility when returning from 
 });
 
 
+test('a granted camera without a usable first frame releases the stream and permits a manual retry', async () => {
+  for (const stallsAtPlay of [true, false]) {
+    const clock = fakeClock(); let stops = 0;
+    const ui = page({ mobile: true, clock, getUserMedia: async () => ({getTracks: () => [{stop() { stops++; }}]}) });
+    const video = ui.get('camera-video');
+    Object.assign(video, { videoWidth: 0, videoHeight: 0, readyState: 0, play: () => stallsAtPlay ? new Promise(() => {}) : Promise.resolve() });
+    ui.get('open-camera').click(); await tick();
+    clock.advance(12000); await tick();
+    assert.equal(stops, 1);
+    assert.equal(video.srcObject, null);
+    assert.equal(ui.get('open-camera').disabled, false);
+    assert.match(ui.get('camera-help').textContent, /没有收到.*画面/);
+    ui.hide();
+  }
+});
+
 test('automatic mobile look starts rear preview alone and preserves initial focus', async () => {
   const media = [], calls = [];
   const stream = { getTracks: () => [{ stop() {} }] };
@@ -1821,6 +1841,39 @@ test('automatic mobile look blocks permission retries until explicit retry succe
   assert.equal(opens, 1);
   ui.get('open-camera').click(); await tick(); assert.equal(opens, 2);
   ui.hide(); ui.show(); await tick(); assert.equal(opens, 3);
+});
+
+test('slow camera permission leaves one request alive and offers manual retry', async () => {
+  const clock = fakeClock(), waiting = deferred(); let opens = 0;
+  const stream = { getTracks: () => [{ stop() {} }] };
+  const ui = page({ mobile: true, autoCamera: true, clock, getUserMedia: () => { opens++; return waiting.promise; } });
+  const button = ui.get('open-camera'); assert.equal(button.disabled, true);
+  clock.advance(15000);
+  assert.equal(button.disabled, false); assert.match(button.textContent, /重新|重试/);
+  assert.match(ui.get('status').textContent, /相机/); assert.equal(opens, 1);
+  ui.show(); assert.equal(opens, 1, 'a delayed response must not automatically open a second request');
+  waiting.resolve(stream); await tick();
+  assert.equal(ui.get('camera-video').srcObject, stream, 'the original permission prompt can still succeed');
+  assert.equal(button.hidden, true); assert.equal(ui.get('status').textContent, '');
+  ui.hide();
+});
+
+test('manual camera retry ignores a stale success or denial and keeps the new preview', async () => {
+  for (const denied of [false, true]) {
+    const clock = fakeClock(); let resolveOld, rejectOld, opens = 0, oldStops = 0, newStops = 0;
+    const oldRequest = new Promise((resolve, reject) => { resolveOld = resolve; rejectOld = reject; });
+    const newStream = { getTracks: () => [{ stop() { newStops++; } }] };
+    const ui = page({ mobile: true, autoCamera: true, clock, getUserMedia: async () => ++opens === 1 ? oldRequest : newStream });
+    clock.advance(15000); const button = ui.get('open-camera');
+    assert.equal(button.disabled, false); button.click(); await tick(); assert.equal(opens, 2);
+    if (denied) rejectOld(new DOMException('denied', 'NotAllowedError'));
+    else resolveOld({ getTracks: () => [{ stop() { oldStops++; } }] });
+    await tick(); clock.advance(15000);
+    assert.equal(ui.get('camera-video').srcObject, newStream); assert.equal(oldStops, denied ? 0 : 1);
+    assert.equal(newStops, 0); assert.equal(ui.get('status').textContent, '');
+    ui.hide(); ui.show(); await tick(); assert.equal(opens, 3, 'an old denial cannot block future auto-preview');
+    ui.hide();
+  }
 });
 
 test('automatic mobile look starts on visible entry and releases each hidden preview', async () => {
@@ -1965,6 +2018,58 @@ function visibleMoreItems(ui) {
   const menu = /class="more-options">([\s\S]*?)<\/div>/.exec(html)[1];
   return [...menu.matchAll(/id="([^"]+)"/g)].map(([, id]) => id).filter(id => !ui.get(id).hidden);
 }
+
+test('look offers lens recovery only in the appropriate place and opens one replacement on demand', async () => {
+  for (const lens of ['main', 'tele', 'unconfirmed']) {
+    const streams = [], stopped = [];
+    const capture = {
+      async acquireCamera() {
+        const stream = { getTracks: () => [{ stop: () => stopped.push(stream) }] }; streams.push(stream); return stream;
+      },
+      async configurePreview() {},
+      lensStatus: stream => stream === streams[0] ? lens : 'main',
+    };
+    const ui = page({ mobile: true, autoCamera: true, cameraCapture: capture }); await tick();
+    assert.equal(ui.get('recheck-tele').hidden, lens !== 'tele');
+    ui.get('more').click();
+    assert.equal(visibleMoreItems(ui).includes('more-recheck-lens'), lens === 'unconfirmed');
+    if (lens === 'unconfirmed') ui.get('more-recheck-lens').click();
+    else {
+      ui.get('close-more').click();
+      if (lens === 'tele') ui.get('recheck-tele').click();
+    }
+    await tick();
+    assert.equal(streams.length, lens === 'main' ? 1 : 2);
+    assert.equal(stopped.length, lens === 'main' ? 0 : 1);
+    assert.equal(ui.get('camera-video').srcObject, streams.at(-1));
+    assert.equal(ui.get('recheck-tele').hidden, true);
+    ui.get('more').click(); assert.ok(!visibleMoreItems(ui).includes('more-recheck-lens'));
+    ui.hide();
+  }
+});
+
+test('stale recheck actions cannot interrupt active realtime or visual recognition', async () => {
+  const pending = deferred(), streams = []; let stops = 0;
+  const capture = {
+    async acquireCamera() {
+      const stream = { getTracks: () => [{ stop() { stops++; } }] }; streams.push(stream); return stream;
+    },
+    async configurePreview() {}, lensStatus: () => 'tele',
+  };
+  const ui = page({ mobile: true, autoCamera: true, autoSpeak: false, cameraCapture: capture,
+    api: { visual: async () => pending.promise } }); await tick();
+  Object.assign(ui.get('camera-video'), { videoWidth: 640, videoHeight: 480, readyState: 4 });
+  ui.get('quick-describe').click(); await tick();
+  assert.equal(ui.get('recheck-tele').hidden, true);
+  ui.get('recheck-tele').click(); await tick();
+  assert.equal(stops, 0);
+  pending.resolve({ has_content: true, text: '桌面' }); await tick();
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  assert.ok(ui.realtime.active); assert.equal(ui.get('recheck-tele').hidden, true);
+  ui.get('more-recheck-lens').click(); await tick();
+  assert.equal(streams.length, 1); assert.equal(stops, 0); assert.ok(ui.realtime.active);
+  ui.hide();
+});
 
 test('simplified More contains only settings for a fresh look scene and removes duplicate aliases globally', () => {
   for (const mobile of [false, true]) {

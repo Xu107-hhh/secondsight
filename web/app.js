@@ -21,7 +21,7 @@
     travel: '按市内、跨城或步行接驳选择出行方式，直接了解需要的协助、材料和办理方式。也可以说话或输入问题。',
   };
   let scene = 'look';
-  let cameraStream = null; let cameraGeneration = 0; let cameraPending = false;
+  let cameraStream = null; let cameraGeneration = 0; let cameraPending = false; let cameraRetryTimer = null;
   let autoCameraBlocked = false; let filePickerOpen = false; let cameraAttempt = 0;
   let recorder = null; let recorderStream = null; let recordingTurn = null; let micPending = false;
   let heldPointer = null; let heldBounds = null; let ignorePointerClick = false; let editorOpen = false;
@@ -75,7 +75,7 @@
     acquireCamera: isCurrent => acquirePreview(isCurrent),
     drawVideo: (canvas, maxSide) => drawCameraFrame(canvas, maxSide),
     onState: renderRealtime,
-    onPreview: stream => { cameraGeneration++; cameraPending = false; cameraStream = stream; $('camera-video').srcObject = stream; $('capture').disabled = false; renderCamera(); configureCamera(stream); },
+    onPreview: stream => { cameraGeneration++; cameraAttempt++; finishCameraWait(); cameraStream = stream; $('camera-video').srcObject = stream; $('capture').disabled = false; renderCamera(); configureCamera(stream); },
     onClose: ({ cameraStream: preview }) => { cameraStream = preview; $('camera-video').srcObject = preview; $('capture').disabled = !preview; renderCamera(); },
     onSpeechStart: ({ itemId } = {}) => {
       if (realtimeChatTurn !== null) desktopChat.cancel(realtimeChatTurn);
@@ -209,7 +209,7 @@
     cancelAll({ keepPhotos: true, keepCamera: true }); observer.stop(); stopOcrRequest();
     showEditor(false); showPresentation('realtime');
     // Invalidate any ordinary camera permission prompt still awaiting an answer.
-    cameraGeneration++; cameraPending = false;
+    cameraGeneration++; finishCameraWait();
     realtimeQuestion = ''; realtimeFrame = null; realtimeTurnId = null;
     realtimeAskedQuestion = false;
     $('realtime-user').textContent = ''; $('realtime-answer').textContent = '';
@@ -299,6 +299,7 @@
     renderComposer();
   }
   function renderComposer() {
+    renderLensRecovery();
     renderAsrRecovery();
     const hasText = Boolean($('question').value.trim());
     document.body.classList.toggle('has-draft', hasText);
@@ -488,7 +489,7 @@
     const wasOpen = cameraPending || Boolean(cameraStream);
     if (observer.state !== 'idle' || observationSpeech) { observer.stop(); stopSpeech(); }
     if (wasOpen) cancelQuick();
-    cameraGeneration++; cameraPending = false;
+    cameraGeneration++; finishCameraWait();
     cameraStream?.getTracks().forEach(track => track.stop()); cameraStream = null;
     $('camera-video').srcObject = null; $('capture').disabled = true;
     if ($('camera-dialog').open) $('camera-dialog').close();
@@ -1088,12 +1089,14 @@
     else observer.start();
   }
   function permissionMessage(error, device) {
+    if (error.name === 'PreviewTimeoutError') return '相机已打开，但没有收到可用画面。请点“开启相机”重试。';
     if (['NotAllowedError', 'SecurityError'].includes(error.name)) return `${device}权限未开启。请在浏览器地址栏的网站权限中允许${device}，再试一次；也可以${device === '相机' ? '上传照片' : '输入文字'}。`;
     if (error.name === 'NotFoundError') return `没有找到${device}。请连接设备，或${device === '相机' ? '上传照片' : '输入文字'}。`;
     if (error.name === 'NotReadableError') return `${device}可能被其他应用占用，请关闭占用它的应用后再试。`;
     return `${device}暂时无法使用，请重试，或${device === '相机' ? '上传照片' : '输入文字'}。`;
   }
   function renderCamera({ result, busy, error } = client.snapshot()) {
+    renderLensRecovery();
     const photo = photos.find(item => item.id === ocrPhotoId);
     const hasPreview = Boolean(cameraStream);
     const hasStill = Boolean(photo) && !hasPreview;
@@ -1110,8 +1113,9 @@
     $('close-camera').hidden = phoneLayout.matches && scene === 'look' || !hasPreview && !cameraPending;
     $('capture').hidden = !hasPreview;
     $('open-camera').hidden = hasPreview;
-    $('open-camera').disabled = cameraPending || $('camera').disabled;
-    $('open-camera').textContent = cameraPending ? '等待相机权限…' : hasStill ? phoneLayout.matches && scene === 'look' ? '返回取景' : '再拍一张' : '开启相机';
+    const starting = cameraPending && cameraRetryTimer !== null;
+    $('open-camera').disabled = starting || $('camera').disabled;
+    $('open-camera').textContent = starting ? '正在开启相机…' : cameraPending ? '重新开启相机' : hasStill ? phoneLayout.matches && scene === 'look' ? '返回取景' : '再拍一张' : '开启相机';
     $('read-current').hidden = !hasStill;
     $('read-current').textContent = localOcrAvailable ? '本机读字' : '联网读图';
     $('camera-cloud-help').hidden = !hasStill || localOcrAvailable;
@@ -1166,29 +1170,79 @@
   function maybeAutoCamera() {
     if (!cameraPending && !cameraStream && canAutoCamera()) openCamera({ automatic: true });
   }
+  function lensRecoveryState() {
+    if (cameraStream && !cameraPending && canAutoCamera() && observer.state === 'idle') return cameraCapture?.lensStatus?.(cameraStream);
+  }
+  function renderLensRecovery() {
+    const lens = lensRecoveryState();
+    $('recheck-tele').hidden = lens !== 'tele';
+    $('more-recheck-lens').hidden = lens !== 'unconfirmed';
+  }
+  function recheckLens() {
+    const lens = lensRecoveryState();
+    if (lens !== 'tele' && lens !== 'unconfirmed') return;
+    if ($('more-dialog').open) $('more-dialog').close();
+    $('more').focus({ preventScroll: true });
+    closeCamera();
+    openCamera({ automatic: true });
+  }
+  function finishCameraWait() {
+    clearTimeout(cameraRetryTimer); cameraRetryTimer = null; cameraPending = false;
+  }
+  async function playFirstFrame(video) {
+    let timer, check;
+    try {
+      await new Promise((resolve, reject) => {
+        check = () => {
+          if (!video.paused && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) resolve();
+        };
+        video.addEventListener('loadeddata', check);
+        video.addEventListener('playing', check);
+        timer = setTimeout(() => reject(new DOMException('No camera frame', 'PreviewTimeoutError')), 8000);
+        Promise.resolve(video.play()).then(check, reject);
+      });
+    } finally {
+      clearTimeout(timer);
+      video.removeEventListener('loadeddata', check);
+      video.removeEventListener('playing', check);
+    }
+  }
   async function openCamera({ automatic = false } = {}) {
-    if (scene === 'travel' || cameraPending || realtime.active || cameraStream) return;
+    if (scene === 'travel' || realtime.active || cameraStream || cameraPending && (automatic || cameraRetryTimer !== null)) return;
     if (automatic) { if (!canAutoCamera()) return; }
     else { autoCameraBlocked = false; cancelAll(); }
     if (!navigator.mediaDevices?.getUserMedia) { autoCameraBlocked = true; cameraMessage('此浏览器无法打开相机。请通过 HTTPS 打开，或改用相册。', true); return; }
     const generation = cameraGeneration, attempt = ++cameraAttempt;
-    cameraPending = true; renderCamera();
-    const waiting = '请允许相机权限，也可以改用相册。';
+    let slowStatus;
+    cameraPending = true;
+    // Keep a late permission grant usable until the user actually chooses to retry.
+    cameraRetryTimer = setTimeout(() => {
+      if (generation !== cameraGeneration || !cameraPending) return;
+      cameraRetryTimer = null; renderCamera();
+      if (!automatic || canAutoCamera()) {
+        cameraMessage('相机还没有返回画面。如果有授权弹窗，请点允许；也可以点“重新开启相机”。', true);
+        slowStatus = statusRevision;
+      }
+    }, 12000);
+    renderCamera();
+    const waiting = '正在开启相机。如果浏览器询问权限，请点允许。';
     if (automatic) $('camera-help').textContent = waiting;
     else cameraMessage(waiting);
     try {
       const stream = await acquirePreview(() => generation === cameraGeneration && (!automatic || canAutoCamera()));
       if (generation !== cameraGeneration || automatic && !canAutoCamera()) {
         stream.getTracks().forEach(track => track.stop());
-        if (generation === cameraGeneration) { cameraPending = false; renderCamera(); }
+        if (generation === cameraGeneration) { finishCameraWait(); renderCamera(); }
         return;
       }
-      cameraPending = false; cameraStream = stream; $('camera-video').srcObject = stream; renderCamera();
+      finishCameraWait(); cameraStream = stream; $('camera-video').srcObject = stream; renderCamera();
+      if (slowStatus === statusRevision) status('');
       for (const track of stream.getTracks()) track.addEventListener?.('ended', () => {
         if (cameraStream !== stream) return;
         autoCameraBlocked = true; closeCamera(); cameraMessage('相机已断开。请重新开启或从相册选择照片。', true);
       });
-      await $('camera-video').play();
+      await playFirstFrame($('camera-video'));
+      if (generation !== cameraGeneration || cameraStream !== stream) return;
       await configureCamera(stream);
       if (generation === cameraGeneration) {
         $('capture').disabled = false;
@@ -1204,10 +1258,13 @@
         return true;
       }
     } catch (error) {
-      if (error.name === 'AbortError') { if (generation === cameraGeneration) { cameraPending = false; renderCamera(); } return; }
+      if (error.name === 'AbortError' && (!cameraStream || generation !== cameraGeneration)) {
+        if (generation === cameraGeneration) { finishCameraWait(); renderCamera(); }
+        return;
+      }
       if (attempt === cameraAttempt && ['NotAllowedError', 'SecurityError'].includes(error.name)) autoCameraBlocked = true;
       if (generation !== cameraGeneration) return;
-      cameraPending = false; autoCameraBlocked = true;
+      finishCameraWait(); autoCameraBlocked = true;
       cameraStream?.getTracks().forEach(track => track.stop()); cameraStream = null;
       $('camera-video').srcObject = null; renderCamera();
       if (!automatic) $(!phoneLayout.matches ? 'desktop-camera' : scene === 'aid' && !photos.length ? 'aid-start-camera' : 'open-camera').focus();
@@ -1645,6 +1702,7 @@
   $('more').addEventListener('click', () => {
     const dialog = $('more-dialog');
     const snapshot = client.snapshot();
+    renderLensRecovery();
     $('open-saved').hidden = scene === 'look';
     $('more-materials').hidden = scene !== 'aid' || !photos.length && !snapshot.state;
     $('more-reset').hidden = !snapshot.state && !photos.length && !$('question').value.trim() && !desktopChat.hasMessages;
@@ -1654,6 +1712,8 @@
     showDialog(dialog); dialog._returnFocus = $('more');
   });
   $('close-more').addEventListener('click', () => $('more-dialog').close());
+  $('recheck-tele').addEventListener('click', recheckLens);
+  $('more-recheck-lens').addEventListener('click', recheckLens);
   $('more-replay').addEventListener('click', () => {
     const reply = desktopChat.lastReply;
     if (!reply) return;

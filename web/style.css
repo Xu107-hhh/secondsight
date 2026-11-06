@@ -540,6 +540,7 @@ body.large-text .source-grid { grid-template-columns: minmax(0, 1fr); }
   body[data-scene="look"] #quick-expand { display: inline-flex; }
   body[data-scene="look"] #status:empty { display: none; }
   body[data-scene="look"] .interaction-dock #status { font-size: .72rem; }
+  .interaction-dock #recheck-tele { order: -2; align-self: center; background: var(--surface); color: var(--ink); }
   body[data-scene="look"] #more-materials { display: none; }
   body.realtime-active .shortcut-row { display: flex; }
   body[data-scene="look"] .realtime-panel { padding: 10px 14px; border: 0; background: #171714e6; }

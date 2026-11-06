@@ -118,11 +118,11 @@ async page => {
     check(await target.evaluate(() => diagnosticQA.calls.length === 1 && /camera2 4/.test(JSON.parse(document.getElementById('report-json').value).selected_camera_label)), 'Old browser-default baseline must stay camera4');
     await target.locator('#capture-mode').selectOption('fixed'); await target.locator('#start-camera').click(); await preview(target);
     await target.waitForFunction(() => JSON.parse(document.getElementById('report-json').value).available_camera_labels?.length === 5);
-    check(await target.evaluate(() => diagnosticQA.calls.length === 3 && diagnosticQA.calls[2].video.deviceId.exact === 'SECRET-DEVICE-0' && /camera2 0/.test(JSON.parse(document.getElementById('report-json').value).selected_camera_label)), 'Fixed mode must choose labeled logical camera0 despite reversed enumeration');
+    check(await target.evaluate(() => diagnosticQA.calls.length === 2 && diagnosticQA.calls[1].video.deviceId.exact === 'SECRET-DEVICE-0' && /camera2 0/.test(JSON.parse(document.getElementById('report-json').value).selected_camera_label)), 'With labels available, fixed mode must open logical camera0 directly');
     check(await target.evaluate(() => { const data = JSON.parse(document.getElementById('report-json').value); return data.actual.focus_mode === 'continuous' && data.supported_focus_modes.includes('continuous') && data.quality_observation.resolution_change === 'unchanged'; }), 'Quality report must show actual focus and avoid claiming an unobserved resolution improvement');
     check(await target.evaluate(() => { const full = document.getElementById('full-video'), cover = document.getElementById('cover-video'); return full.srcObject === cover.srcObject && /camera2 0/.test(full.srcObject.getVideoTracks()[0].label); }), 'Both previews must share the final selected stream');
     await target.locator('#camera-device').selectOption('SECRET-DEVICE-4'); await target.locator('#start-camera').click(); await preview(target);
-    check(await target.evaluate(() => diagnosticQA.calls.length === 4 && diagnosticQA.calls[3].video.deviceId.exact === 'SECRET-DEVICE-4' && /camera2 4/.test(JSON.parse(document.getElementById('report-json').value).selected_camera_label)), 'Explicit manual selection must not be silently overridden');
+    check(await target.evaluate(() => diagnosticQA.calls.length === 3 && diagnosticQA.calls[2].video.deviceId.exact === 'SECRET-DEVICE-4' && /camera2 4/.test(JSON.parse(document.getElementById('report-json').value).selected_camera_label)), 'Explicit manual selection must not be silently overridden');
   });
   report.passed = report.errors.length === 0 && report.checks.every(item => item.passed);
   return report;
