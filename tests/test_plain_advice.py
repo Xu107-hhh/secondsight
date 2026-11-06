@@ -4,6 +4,11 @@ import shopping_service as shopping
 
 
 class PlainAdviceTests(unittest.TestCase):
+    def test_trial_instructions_are_not_claims_about_a_particular_device(self):
+        for text in ('卖家说这台听书机可以不看屏幕自己换一本书，能确认吗？',
+                     '这款语音秤标注能去皮，它报的就是净重吗？'):
+            self.assertIsNone(shopping.consultation_category(text, {}))
+        self.assertIsNone(shopping.direct_consultation('我没问怎么换书，我想问怎么换章。', 'audio_player'))
     def test_single_stated_need_receives_an_action_without_a_followup(self):
         for text, category, expected in [
             ('我想买一根结实的盲杖。', 'cane', '接头'),

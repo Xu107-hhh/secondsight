@@ -620,12 +620,43 @@ _CAPABILITY_CLAIMS = {
 }
 
 
+_HOURS = r'[\d零〇一二两三四五六七八九十百]+(?:个)?(?:小时|钟头)'
+_READER = r'(?:这[台款个])?(?:电子放大镜|电子放大器|(?:电子|手持式?)?助视器)'
+_SELLER_RUNTIME = r'(?:卖家|商家|客服|店员)(?:只|仅)?(?:说|称|标称|宣传|写着|标注)'
+_BATTERY_COMPARISON = re.compile(
+    rf'(?P<quote>(?:{_SELLER_RUNTIME}\s*{_READER}|{_READER}[，,\s]*{_SELLER_RUNTIME})'
+    rf'[：“"\s]*(?P<advertised>(?:充(?:一次|1次)(?:电)?|满电|充满电)?(?:可以用|能用|可用|能撑|续航(?:长达|可达)?)?'
+    rf'(?:一整天|一天|全天|整天|{_HOURS})(?:续航)?)[”"]?)'
+    rf'[。；;，,\s]+(?P<lead>[^。！？?]{{0,20}}?)(?P<use>'
+    rf'(?:(?:把|将)?(?:屏幕)?亮度(?:调|开|设)(?:到|至|成)(?:最大|最高)|'
+    rf'(?:开|用|在|调到)?(?:最高亮度|最大亮度|高亮度?)(?:档|模式)?)'
+    rf'[，,\s]*(?:连续|持续|一直|不间断)(?:地)?(?:阅读|看书|读书|使用|看|读|用)?\s*{_HOURS})(?P<ask>[^。！？?]*[？?]?)')
+
+
+def _battery_comparison(text):
+    """Match an unqualified runtime claim and the user's single, specific use case."""
+    match = _BATTERY_COMPARISON.fullmatch(text)
+    if not match:
+        return None
+    # Extra conditions, a negated requirement or another question need the full evidence path.
+    framing = match['lead'] + match['ask']
+    rest = re.sub(r'只凭这句话|仅凭这句话|光凭这个|凭这个|据此|能不能|能否|是否|够不够|能撑这么久|'
+                  r'够用|足够|确定|确认|需要|打算|计划|希望|如果|请问|这样|[我想要它就也能吗么呢行够，,？?\s]', '', framing)
+    return match if not rest else None
+
+
 def premise_question(text, current):
     """A single explicitly attributed label cannot establish a different capability."""
     if (current.get('objects') or current.get('pending_question_key') or current.get('dialogue_pending')
             or len(text) > 220 or not re.search(r'吗|么|能否|能不能|[?？]', text)
             or len(re.findall(r'[?？]', text)) > 1):
         return None
+    battery = _battery_comparison(text)
+    if battery:
+        return ShoppingUpdate(category='magnifier', entry_mode='product', candidate_present=True, intent='attribute',
+            question_attribute='battery_life', needs=[Need(key='usage', value=battery['use'], quote=battery['use'])],
+            seller_claims=[SellerClaim(attribute='battery_life', value=battery['advertised'],
+                                       quote=battery['quote'], origin='seller_text')])
     match = re.fullmatch(r'(?P<intro>[^。！？?；;]{0,60}?)(?P<value>支持中文(?:识别|朗读)?|铝合金)'
                          r'(?P<close>[”’」"]?)[。；;，,\s]+(?P<question>.+)', text)
     if not match:
@@ -1073,6 +1104,15 @@ def guide_reply(current: dict, reply: dict, update: ShoppingUpdate, text: str, f
     if not current['active'] or current.get('pending_question_key'):
         return current, reply
     obj = next((o for o in current['objects'] if o['id'] == current['current_object_id']), None)
+    if (obj and len(current['objects']) == 1 and not obj.get('identity') and not obj.get('verified_facts')
+            and list(fields) == ['battery_life'] and not reply['evidence'] and (battery := _battery_comparison(text))):
+        records = [*obj.get('seller_claims', []), *obj.get('details', [])]
+        if records and all(r['quote'] == battery['quote'] and r['value'] == battery['advertised'] for r in records):
+            current.update(dialogue_pending=None, product_guidance=None)
+            check = '可以向卖家要相同屏幕亮度下连续阅读的实测续航。'
+            answer = ('仅凭“' + battery['advertised'] + '”不能确定能否' + battery['use']
+                      + '。卖家没有说明测试亮度，也没说是否一直开着屏幕。' + check)
+            return current, dict(answer=answer, next_steps=[check], missing=['相同亮度下连续阅读的实测续航'], evidence=[])
     # A budget-only turn acknowledges the signed requirement without repeating product specifications.
     if budget_clause(text):
         budget = next((n.value for n in update.needs if n.key == 'budget'), None)
@@ -1460,13 +1500,30 @@ _ADVICE_REQUEST = re.compile(
     r'(?:我没问|不是(?:在)?问).{1,40}(?:我想|我问|我是想)')
 
 
+def _trial_task(text):
+    # Drop a discarded question, but keep the one the user actually asks next.
+    question = re.sub(r'(?:没问|不是问|不想问|不关心)[^，,。；;？?]*', '', text)
+    if len(re.findall(r'[？?]', question)) > 1 or re.search(r'另外|还想问|还要核对', question):
+        return None
+    if (re.search(r'不看屏幕|不用看屏幕|自己|独立|盲操|怎么试|如何验证', question)
+            and re.search(r'(?:换|切换|选中)(?:到|成)?(?:另(?:外)?一|下(?:一)?|一)?(?:部|本)?书'
+                          r'(?:[，,。 ]*(?:该|要)?怎么(?:试|验证))?[呢吗呀啊。！？?!\s]*$', question)):
+        return 'switch_book'
+    if (re.search(r'厨房[秤称]|语音[秤称]|会(?:说话|报数)的[秤称]', question)
+            and re.search(r'净重|去皮|扣(?:掉|除).{0,3}(?:碗|容器)重', question)
+            and _ADVICE_REQUEST.search(question)):
+        return 'test_tare'
+    return None
+
+
 def consultation_category(text, current, *, followup=False):
     """Admit general shopping questions, leaving concrete and ambiguous items intact."""
     if _TRAVEL_REQUEST.search(text) or aid_dialogue.asks_for_brands(text) or is_other_visual_request(text):
         return None
     # "How can I test this?" is a different request from "is this model compatible?".
     # Keep named items and seller materials in verification even when the turn is mixed.
-    advice_request = _ADVICE_REQUEST.search(text)
+    trial = _trial_task(text)
+    advice_request = _ADVICE_REQUEST.search(text) or trial
     if _PRODUCT_CHECK.search(text) and (not advice_request or re.search(
             r'这[台根款件]|那[台根款件]|卖家|商家|客服|型号|套餐|标注|参数|报价|售价|到手|开通|激活|剂量|用量|怎么吃', text)):
         return None
@@ -1475,6 +1532,8 @@ def consultation_category(text, current, *, followup=False):
     if re.search(r'[A-Za-z]', re.sub(r'MP3|DAISY|EPUB|USB|(?<=\d)\s*cm', '', text, flags=re.I)):
         return None
     category = infer_category(text)
+    if trial == 'test_tare':
+        return 'other_aid'
     if _small_print_shopping(text):
         return 'magnifier' if category == 'magnifier' else 'other_aid'
     elif category == 'unknown':
@@ -1510,6 +1569,17 @@ def consultation_category(text, current, *, followup=False):
 
 def direct_consultation(text, category):
     """Keep only a single quoted criterion when all remaining words are conversational filler."""
+    task = _trial_task(text)
+    if task == 'switch_book' and category == 'audio_player':
+        answer = ('不看屏幕，从正在播放的书返回书目，选中另一部并播放。'
+                  '只听见书名说明还在浏览，听到新书的正文才算换书成功。')
+    elif task == 'test_tare' and category == 'other_aid':
+        answer = ('先让空秤报零，直接称一包食材，记住报数。拿下食材，放空碗，按去皮并确认报零，再把同一包食材放进碗里。'
+                  '两次报数在秤的精度范围内一致，才说明这次称出的是净重。')
+    else:
+        answer = None
+    if answer:
+        return ShoppingUpdate(category=category, entry_mode='needs', candidate_present=False), answer
     if _PRODUCT_CHECK.search(text) or len(text) > 200:
         return None
     bag = _BAG_SIZE.search(text) if category == 'cane' else None

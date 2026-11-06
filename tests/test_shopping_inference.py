@@ -6,6 +6,45 @@ import shopping_service as shopping
 
 
 class ProductInferenceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_advertised_runtime_does_not_guarantee_continuous_use_at_high_brightness(self):
+        for text, duration in [
+            ('卖家说这个电子放大镜充一次能用一整天。我需要开高亮连续看四小时，只凭这句话能确定够用吗？', '四小时'),
+            ('这款助视器，商家标称“全天续航”。我把屏幕亮度调到最高连续阅读6个小时，能撑这么久吗？', '6个小时'),
+            ('客服说这台电子助视器满电续航十小时。开最大亮度一直读书3小时够用吗？', '3小时'),
+        ]:
+            with self.subTest(text=text):
+                out = await TaskService(Complete()).process_turn(dict(scene='aid', text=text))
+                self.assertEqual(out['meta']['llm_calls'], 0)
+                self.assertRegex(out['answer'].split('。')[0], '不能确定|不能确认')
+                self.assertIn(duration, out['answer'])
+                self.assertIn('亮度', out['answer'])
+                self.assertIn('实测', out['answer'])
+                self.assertNotRegex(out['speech'], '给我看|包装正面|拍张照')
+                self.assertEqual(out['evidence'], [])
+                obj = out['state']['shopping']['objects'][0]
+                self.assertIsNone(obj['identity'])
+                self.assertEqual(obj['seller_claims'][0]['attribute'], 'battery_life')
+
+    def test_brightness_premise_does_not_swallow_a_model_test_condition_or_second_question(self):
+        for text in ('卖家说这台助视器是Luna 6，充一次能用一整天。开高亮连续看四小时够用吗？',
+                     '卖家说这台助视器在最高亮度连续阅读实测六小时。开高亮连续看四小时够用吗？',
+                     '卖家说助视器充一次能用一整天。开高亮连续看四小时够用吗？另外屏幕多大？',
+                     '卖家说这台助视器充一次能用一整天。我不需要高亮连续看四小时，想知道充电时间。',
+                     '如果卖家说助视器充一次能用一整天，开高亮连续看四小时够用吗？'):
+            self.assertIsNone(shopping.premise_question(text, {}), text)
+
+    def test_existing_same_brightness_record_wins_over_the_generic_advertisement(self):
+        text = '卖家说这个电子放大镜充一次能用一整天。我需要开高亮连续看四小时，只凭这句话能确定够用吗？'
+        update = shopping.premise_question(text, {})
+        state = shopping.apply_update(shopping.empty_shopping(), update, 1)
+        quote = '卖家说最高亮度下连续看书实测五小时'
+        state['objects'][0]['details'].append(dict(attribute='battery_life', value='最高亮度下连续看书实测五小时',
+                                                   quote=quote, origin='seller_text'))
+        answer = '按你转述的同亮度实测，卖家称连续看书可用五小时。'
+        _, out = shopping.guide_reply(state, dict(answer=answer, missing=[], evidence=[], next_steps=[]),
+                                      update, text, fields=['battery_life'])
+        self.assertEqual(out['answer'], answer)
+
     async def test_literal_single_premise_uses_no_model_and_never_identifies_a_model(self):
         for text, expected in [
             ('这台拍照读字机，卖家只写了“支持中文识别”。我能据此确定，断网的时候它也能念出来吗？', '离线'),

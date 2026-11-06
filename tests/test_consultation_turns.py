@@ -7,6 +7,32 @@ from test_task_service import image
 
 
 class ConsultationTurnTests(unittest.IsolatedAsyncioTestCase):
+    async def test_corrected_switch_book_question_keeps_the_original_listening_goal(self):
+        svc = TaskService(AsyncMock(return_value=json.dumps(dict(
+            topics=['audio_content'], needs=[dict(key='goal', quote='听评书')]))))
+        first = await svc.process_turn(dict(scene='aid', text='想选一台听书机，平时用来听评书。'))
+        for question in ('刚才我没说准，我没问怎么下载，我想知道能不能不看屏幕自己换一本书。',
+                         '怎么试能不能自己切换到另一本书？'):
+            result = await svc.process_turn(dict(scene='aid', state=first['state'], text=question))
+            self.assertIn('选中', result['speech'])
+            self.assertIn('播放', result['speech'])
+            self.assertIn('新书的正文', result['speech'])
+            self.assertNotRegex(result['speech'], '新书名或|书名就|下载|换章')
+            self.assertEqual(result['state']['shopping']['needs'], first['state']['shopping']['needs'])
+            self.assertFalse(result['state']['shopping']['objects'])
+
+    async def test_tare_can_be_checked_by_independently_weighing_the_same_item(self):
+        svc = TaskService(AsyncMock(side_effect=AssertionError('no model needed for this trial')))
+        for text in ('我去试会说话的厨房秤，想自己确认它念的是食材净重，不把碗也算进去。店里能怎么试一遍？',
+                     '语音秤的去皮怎么测试？'):
+            result = await svc.process_turn(dict(scene='aid', text=text))
+            answer = result['speech']
+            for term in ('直接称', '空碗', '报零', '同一', '两次'):
+                self.assertIn(term, answer)
+            self.assertLess(answer.index('直接称'), answer.index('空碗'))
+            self.assertNotIn('静默', answer)
+            self.assertFalse(result['evidence'] or result['state']['shopping']['objects'])
+
     async def test_optional_memory_conflict_does_not_replace_an_answer(self):
         replies = [
             dict(guidance=dict(quote='评书', text='可以从平时听的评书开始选。'),
