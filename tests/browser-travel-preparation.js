@@ -22,7 +22,7 @@ async (page, { outputDir } = {}) => {
     const response = await reply;
     check(response.status() === 200, `${id}: HTTP ${response.status()}`);
     const data = await response.json(); await ready();
-    await page.waitForFunction(() => document.getElementById('answer-expand').getAttribute('aria-expanded') === 'true');
+    await page.locator('#desktop-chat .chat-answer-text').last().filter({ hasText: data.answer }).waitFor({ state: 'visible' });
     check(data.meta.llm_calls === 0, `${id}: unexpectedly called model`);
     check(!data.travel_draft && data.state.journey.legs.length === 0, `${id}: created an itinerary`);
     check(await byId('journey-draft').count() === 0, `${id}: forced confirmation form`);
@@ -46,27 +46,42 @@ async (page, { outputDir } = {}) => {
     });
     check(await byId('travel-guide').isVisible(), `${width}: guide absent`);
     check(await page.locator('#journey-tools, #journey-draft, #travel-check-time, #travel-apply-window, #travel-follow-up').count() === 0, `${width}: retired itinerary controls remain`);
-    for (const mode of ['metro', 'bus', 'taxi', 'rail', 'air', 'coach', 'ferry', 'walk']) await usable('travel-mode-' + mode);
-    await usable('travel-mode-rail'); await usable('travel-mode-air'); await noOverflow(`${width} entry`);
+    check(!await byId('travel-mode-metro').isVisible() && !await byId('realtime-toggle').isVisible(), 'travel entry shows a secondary control as a primary action');
+    check(await byId('travel-ask-question').count() === 0, 'travel guide duplicates the shared question entry');
+    await usable('travel-quick-rail'); await usable('travel-quick-air'); await noOverflow(`${width} entry`);
     if (outputDir) await page.screenshot({ path: `${outputDir}/travel-entry-${width}.png`, fullPage: true });
     await byId('scene-travel').focus(); await page.keyboard.press('Tab');
-    check(await page.evaluate(() => document.activeElement.id) === 'travel-mode-metro', 'keyboard does not reach the first grouped mode');
-    await page.keyboard.press('Enter');
-    await byId('travel-back').click(); await byId('travel-mode-rail').click();
-    check(await page.evaluate(() => document.activeElement.id) === 'travel-guide-title', 'transport change lost focus');
-    await page.keyboard.press('Tab');
-    check(await page.evaluate(() => document.activeElement.id) === 'travel-topic-visual_assistance', 'keyboard does not reach rail assistance');
-    const rail = await query('travel-topic-visual_assistance');
+    check(await page.evaluate(() => document.activeElement.id) === 'travel-quick-rail', 'keyboard does not reach the first shortcut');
+    if (await byId('type-question').isVisible()) {
+      await usable('mic'); await byId('type-question').click();
+    } else {
+      await page.locator('a[href="#composer"]').focus(); await page.keyboard.press('Enter');
+      for (let i = 0; i < 16 && await page.evaluate(() => document.activeElement.id) !== 'question'; i++) await page.keyboard.press('Tab');
+    }
+    check(await page.evaluate(() => document.activeElement.id) === 'question' && await byId('composer-mic').isVisible(), 'shared text/voice input is not reachable');
+    if (await byId('close-editor').isVisible()) await byId('close-editor').click();
+    await byId('travel-browse').click();
+    for (const mode of ['metro', 'bus', 'taxi', 'rail', 'air', 'coach', 'ferry', 'walk']) await usable('travel-mode-' + mode);
+    const rail = await query('travel-quick-rail');
     check(rail.speech.includes('有效车票') && rail.speech.includes('6小时'), 'rail materials/timing missing from speech');
     const transfer = await query('travel-topic-transfer');
     check(transfer.evidence.some(source => source.source_id === 'rail-12306-transfer'), 'transfer knowledge unused');
     const dog = await query('travel-topic-guide_dog');
     check(dog.evidence.some(source => source.source_id === 'rail-12306-guide-dog-boarding'), 'rail dog knowledge absent');
+    if (width < 780) {
+      const turns = page.locator('#desktop-chat .chat-turn');
+      check(await turns.count() >= 3 && await turns.first().locator('.chat-question').isVisible(), 'previous mobile travel questions disappeared');
+      check(await byId('answer').isHidden() && await byId('history-panel').isHidden(), 'duplicate answer/history appeared beside the mobile conversation');
+      check(await turns.last().locator('.chat-answer-text').evaluate(el => el === document.activeElement), 'screen reader focus missed the latest travel reply');
+      check(await turns.last().locator('.chat-evidence').evaluate(el => !el.open), 'long sources displaced the latest reply');
+      check(await turns.last().getByRole('button', {name:'重听', exact:true}).isVisible(), 'mobile travel reply lost replay');
+    }
     check(await byId('travel-check-time').count() === 0, 'time form must not return after a topic query'); await noOverflow(`${width} rail`);
     if (outputDir) await page.screenshot({ path: `${outputDir}/travel-rail-${width}.png`, fullPage: true });
-    await byId('travel-back').click(); await byId('travel-mode-air').click();
-    await usable('travel-carrier-unknown'); await byId('travel-carrier-unknown').click();
-    const unknown = await query('travel-topic-guide_dog');
+    await byId('travel-back').click(); await byId('travel-quick-air').click();
+    await usable('travel-carrier-unknown');
+    const unknown = await query('travel-carrier-unknown');
+    check(unknown.travel_info.service === 'cabin_aids', 'pending query lost its topic');
     check(!unknown.evidence.length && !unknown.answer.includes('48小时'), 'unknown carrier inherited known policy');
     await byId('travel-back').click(); await byId('travel-carrier-CA').click();
     const cabin = await query('travel-topic-cabin_aids');
@@ -87,13 +102,13 @@ async (page, { outputDir } = {}) => {
     checks.push({ width, height, large, guide: true, keyboard: true, knowledge: true, noHorizontalOverflow: true });
   }
   for (const mode of ['metro', 'bus', 'taxi', 'coach', 'ferry', 'walk']) {
-    await page.goto(entry); await byId('scene-travel').click(); await byId('travel-mode-' + mode).click();
+    await page.goto(entry); await byId('scene-travel').click(); await byId('travel-browse').click(); await byId('travel-mode-' + mode).click();
     const data = await query('travel-topic-visual_assistance');
     check(data.travel_info.mode === mode && data.travel_info.operator === null, mode + ': wrong transport or invented operator');
     check(!data.evidence.some(source => /^(rail-12306|air-ceair|air-airchina)/.test(source.source_id)), mode + ': unrelated rail/air rule leaked');
   }
   await page.setViewportSize({ width: 1280, height: 900 }); await page.goto(entry);
-  await byId('scene-travel').click(); await byId('travel-mode-rail').click();
+  await byId('scene-travel').click(); await byId('travel-browse').click(); await byId('travel-mode-rail').click();
   let failOnce = true;
   await page.route('**/task/turn', async route => {
     if (failOnce) { failOnce = false; await route.fulfill({ status: 503, json: { detail: 'simulated temporary failure' } }); }

@@ -137,7 +137,7 @@ async (page) => {
     for (const mode of ['metro', 'bus', 'taxi', 'rail', 'air', 'coach', 'ferry', 'walk']) {
       await page.goto(entry); await byId('scene-travel').click(); await layout('travel', width, height);
       const before = submissions.length;
-      await byId(`travel-mode-${mode}`).click();
+      await byId('travel-browse').click(); await byId(`travel-mode-${mode}`).click();
       if (mode === 'air') await byId('travel-carrier-CA').click();
       check(submissions.length === before, 'transport selection must not query until a topic is chosen');
       await byId('travel-topic-visual_assistance').click();

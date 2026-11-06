@@ -132,7 +132,10 @@
   .task-panel { order: 3; min-width: 0; margin: 0 0 18px; padding: 0; }
   .realtime-panel { grid-column: 1 / -1; }
   .realtime-transcripts { max-height: 240px; }
-  body.realtime-active :is(.shortcut-row, .desktop-compose-tools, #desktop-query-actions, .media-tools, #message-editor, .look-activity, .interaction-dock #status) { display: none; }
+  body.realtime-active :is(#desktop-query-actions, .media-tools, #message-editor, .look-activity, .interaction-dock #status),
+  body.realtime-active:not([data-scene="aid"]) :is(.shortcut-row, .desktop-compose-tools) { display: none; }
+  body[data-scene="aid"].realtime-active #interaction-dock .shortcut-row { display: flex; }
+  body[data-scene="aid"].realtime-active #realtime-panel { display: none; }
   .realtime-actions { gap: 10px; }
   #realtime-end { margin-left: auto; }
   #more-dialog .more-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

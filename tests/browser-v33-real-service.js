@@ -18,6 +18,7 @@ async (page) => {
     await page.waitForFunction(() => document.getElementById('answer-panel').getAttribute('aria-busy') === 'false'); return data;
   };
   await byId('scene-travel').click();
+  await byId('travel-browse').click();
   for (const mode of ['metro', 'bus', 'taxi', 'rail', 'coach', 'ferry', 'walk']) {
     await byId('travel-mode-' + mode).click(); await query('visual_assistance'); await byId('travel-back').click();
   }
@@ -31,6 +32,6 @@ async (page) => {
   await byId('saved-list').getByText('查看结果', { exact: true }).first().click();
   check((await byId('saved-detail-body').innerText()).includes(ca.answer), 'Saved guidance missing after refresh');
   await byId('close-saved').click(); await page.setViewportSize({ width: 1280, height: 900 });
-  await byId('scene-travel').click(); check(await byId('travel-mode-walk').isVisible(), 'Desktop transport list missing');
+  await byId('scene-travel').click(); await byId('travel-browse').click(); check(await byId('travel-mode-walk').isVisible(), 'Desktop transport list missing');
   return { records, savedAfterReload: true, limitation: 'Real knowledge endpoint; no cloud speech, actual device or screen-reader validation.' };
 }

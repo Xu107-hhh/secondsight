@@ -19,7 +19,7 @@ import httpx
 
 CANDIDATE = "XuYi137/secondsight-v31-mobile"
 ALLOW = ["Dockerfile", "requirements.txt", "requirements-lock.txt", "server.py", "realtime_service.py",
-         "task_service.py", "speech_service.py", "travel_rules.py", "local_ocr.py", "data", "web"]
+         "task_service.py", "speech_service.py", "shopping_service.py", "shopping_web.py", "aid_dialogue.py", "travel_rules.py", "local_ocr.py", "data", "web"]
 
 
 def git(directory, *args, env=None):

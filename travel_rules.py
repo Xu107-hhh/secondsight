@@ -128,6 +128,8 @@ def travel_information(query, registry):
     if operator in ("MU", "FM"):
         topics[("air", "visual_assistance")] = ("东航／上航：视障乘机协助", [
             ("申请渠道、材料与到场安排", "air-ceair-visual-assistance", "visual_assistance")])
+        topics[("air", "cabin_aids")] = ("东航／上航：携带与存放辅具", [
+            ("辅具范围、客舱空间与航司核实渠道", "air-ceair-cabin-aids", "cabin_aids")])
         topics[("air", "guide_dog")] = ("东航／上航：携带导盲犬", [
             ("先核对视障协助", "air-ceair-visual-assistance", "visual_assistance"),
             ("携犬申请与材料", "air-ceair-domestic-guide-dog", "guide_dog")])

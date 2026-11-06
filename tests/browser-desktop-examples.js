@@ -45,6 +45,7 @@ async (page) => {
   for (const mode of ['metro', 'bus', 'taxi', 'rail', 'air', 'coach', 'ferry', 'walk']) {
     await page.goto(entry); await byId('scene-travel').click();
     const previous = submissions.length;
+    await byId('travel-browse').click();
     await byId(`travel-mode-${mode}`).click();
     if (mode === 'air') await byId('travel-carrier-CA').click();
     check(submissions.length === previous, `${mode}: choosing transport must not submit a request`);

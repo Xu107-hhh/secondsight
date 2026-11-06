@@ -83,7 +83,7 @@
       session.local?.getAudioTracks().forEach(track => track.stop());
       if (!keepCamera) session.camera?.getVideoTracks().forEach(track => track.stop());
       session.channel?.close(); session.peer?.close();
-      options.onClose?.({ cameraStream: keepCamera ? session.camera : null });
+      if (!session.transcriptionOnly || session.camera) options.onClose?.({ cameraStream: keepCamera ? session.camera : null });
       notify('idle', message);
     }
     function fail(session, message) { if (current(session)) stop({ message }); }
@@ -145,6 +145,7 @@
         message: '这次没有听清，实时互动已暂停。请重新连接，或使用点按录音和文字提问。' });
     }
     async function play(session) {
+      if (session.transcriptionOnly) return;
       if (!current(session) || !session.transcriptReady || session.userSpeaking || !session.remote || !session.responseId || session.cancelled.has(session.responseId)) return;
       session.audio.srcObject = session.remote; session.audio.muted = false;
       try {
@@ -185,6 +186,7 @@
       if (!current(session)) return;
       let event; try { event = JSON.parse(raw); } catch (_) { return; }
       const type = event.type;
+      if (session.transcriptionOnly && type?.startsWith('response.')) return;
       if (type === 'session.created') {
         if (session.marks.has('session_created')) return;
         session.channel = channel;
@@ -193,7 +195,7 @@
           audio: { output: { voice: 'Serena' } },
           input_audio_transcription: { model: 'qwen3-asr-flash-realtime' },
           instructions: session.instructions,
-          turn_detection: { type: 'semantic_vad', prefix_padding_ms: 500, silence_duration_ms: 800, threshold: 0.5, interrupt_response: true, create_response: true },
+          turn_detection: { type: 'semantic_vad', prefix_padding_ms: 500, silence_duration_ms: session.transcriptionOnly ? 1200 : 800, threshold: 0.5, interrupt_response: true, create_response: !session.transcriptionOnly },
         });
         mark(session, 'session_created'); return;
       }
@@ -233,7 +235,7 @@
         session.turn.stopped = true; session.turn.stoppedAt = Date.now();
         // Retain every committed input, including superseded inputs whose ASR
         // has not arrived. Their first response must not inherit a newer gate.
-        if (!session.turn.responseSeen && !session.pendingResponseTurns.includes(session.turn)) session.pendingResponseTurns.push(session.turn);
+        if (!session.transcriptionOnly && !session.turn.responseSeen && !session.pendingResponseTurns.includes(session.turn)) session.pendingResponseTurns.push(session.turn);
         session.userSpeaking = false; options.onSpeechEnd?.({ itemId: session.inputItemId });
         if (!session.turn.transcribed && !session.transcriptTimer) session.transcriptTimer = later(session, () => rejectInput(session), 10000);
         notify('thinking', '听到了，正在回答…'); mark(session, 'speech_end'); return;
@@ -259,7 +261,7 @@
           turn.external = true;
           // Keep an unresolved VAD response attached to this turn even if its
           // response.created arrives after the next question's transcription.
-          if (!turn.responseSeen && !session.pendingResponseTurns.includes(turn)) session.pendingResponseTurns.push(turn);
+          if (!session.transcriptionOnly && !turn.responseSeen && !session.pendingResponseTurns.includes(turn)) session.pendingResponseTurns.push(turn);
           session.transcriptReady = false;
           interrupt(); return;
         }
@@ -327,10 +329,10 @@
         notify('listening', '可以继续问，说话即可打断。');
       }
     }
-    async function start({ cameraStream = null, video, withVideo = true, instructions = '' } = {}) {
+    async function start({ cameraStream = null, video, withVideo = true, instructions = '', transcriptionOnly = false } = {}) {
       stop({ keepCamera: true });
       const session = { generation: ++generation, started: Date.now(), marks: new Set(), timers: new Set(), events: 0,
-        controller: new AbortController(), camera: cameraStream, cancelled: new Set(), cancelEvents: new Set(), instructions,
+        controller: new AbortController(), camera: cameraStream, cancelled: new Set(), cancelEvents: new Set(), instructions, transcriptionOnly,
         turn: {}, pendingResponseTurns: [], seenResponses: new Set(), seenInputs: new Set(), createEvents: new Map(),
         audio: options.createAudio ? options.createAudio() : new Audio() };
       active = session; session.audio.autoplay = true; session.audio.muted = true;
@@ -339,12 +341,18 @@
       mark(session, 'start');
       try {
         if (withVideo && !session.camera && options.acquireCamera) {
-          const selected = await options.acquireCamera(() => current(session));
-          if (!current(session)) { selected.getTracks().forEach(track => track.stop()); return false; }
-          session.camera = selected;
+          try {
+            const selected = await options.acquireCamera(() => current(session));
+            if (!current(session)) { selected.getTracks().forEach(track => track.stop()); return false; }
+            session.camera = selected;
+          } catch (error) {
+            if (!session.transcriptionOnly) throw error;
+            // Shopping can continue by voice or uploaded material without a camera.
+            if (!current(session)) return false;
+          }
         }
         const local = await gum({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-          video: withVideo && !session.camera ? { facingMode: { ideal: 'environment' } } : false });
+          video: withVideo && !session.camera && !session.transcriptionOnly ? { facingMode: { ideal: 'environment' } } : false });
         if (!current(session)) { local.getTracks().forEach(track => track.stop()); return false; }
         session.local = local; session.camera ||= local.getVideoTracks().length ? local : null;
         session.audioTrack = local.getAudioTracks()[0];
@@ -396,7 +404,7 @@
         session.audioSender = peer.addTrack(session.audioTrack, local);
         await session.audioSender.replaceTrack(null);
         if (!current(session)) return false;
-        if (session.camera && withVideo) {
+        if (session.camera && withVideo && !session.transcriptionOnly) {
           session.videoSource = (options.createVideo || canvasVideo)(video, session.camera, options.drawVideo);
           session.videoSource.track.enabled = false;
           session.videoSender = peer.addTrack(session.videoSource.track, session.videoSource.stream);

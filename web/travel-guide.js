@@ -1,4 +1,4 @@
-/* Transport-first preparation. Browsing knowledge never confirms an itinerary. */
+/* Direct questions and source-backed transport guidance share the same task. */
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -23,26 +23,39 @@
     if (mode === 'air' && !Object.hasOwn(carriers, operator)) throw new Error('请先选择实际承运的航空公司；不清楚可选“还不确定”。');
     return { mode, service, operator: mode === 'rail' ? 'CR' : mode === 'air' && operator !== 'unknown' ? operator : null };
   }
-  function createUI({ container, onNavigate, onQuery, onQuestion, onSources = () => {} }) {
+  function createUI({ container, onNavigate, onQuery, onSources = () => {} }) {
     const doc = container.ownerDocument;
-    let selection = { mode: null, operator: null, service: null }; let busy = false; let heading; let queryControls = []; let buttons = {};
+    let selection = { mode: null, operator: null, service: null }; let busy = false; let heading; let browse; let queryControls = []; let buttons = {};
     const node = (tag, text, className) => { const el = doc.createElement(tag); if (text != null) el.textContent = text; if (className) el.className = className; return el; };
     function button(id, text, action, pressed) {
       const el = node('button', text, 'travel-choice'); el.type = 'button'; el.id = id;
       if (pressed !== undefined) el.setAttribute('aria-pressed', String(pressed));
       el.addEventListener('click', action); buttons[id] = el; return el;
     }
-    function navigate(next) {
-      onNavigate(); selection = next; draw();
+    function navigate(next, expandModes = false) {
+      onNavigate(); selection = next; draw(expandModes);
       heading?.focus();
     }
-    function draw() {
-      container.replaceChildren(); queryControls = []; buttons = {}; container.setAttribute('aria-busy', String(busy));
-      const title = node('h2', !selection.mode ? '你准备怎样出行？' : selection.mode !== 'air' ? `${modes[selection.mode]}：需要什么帮助？` : selection.operator === null ? '飞机：由哪家航空公司实际承运？' : `${carriers[selection.operator]}：需要什么帮助？`);
+    function query(next) {
+      const request = requestFor(next, next.service);
+      selection = next; draw();
+      buttons[`travel-topic-${next.service}`]?.focus();
+      onQuery(request, `${next.mode === 'air' ? carriers[next.operator] : modes[next.mode]}：${topics[next.mode][next.service]}`);
+    }
+    function askCarrier(service) {
+      if (Object.hasOwn(topics.air, service)) navigate({ mode: 'air', operator: null, service });
+    }
+    function draw(expandModes = false) {
+      container.replaceChildren(); queryControls = []; buttons = {}; browse = null; container.setAttribute('aria-busy', String(busy));
+      const title = node('h2', !selection.mode ? '你想查哪条出行规定？' : selection.mode !== 'air' ? `${modes[selection.mode]}：需要什么帮助？` : selection.operator === null ? '飞机：由哪家航空公司实际承运？' : `${carriers[selection.operator]}：需要什么帮助？`);
       title.id = 'travel-guide-title'; title.tabIndex = -1; heading = title;
-      container.append(title, node('p', '中国大陆境内出行。可以先了解办理方式，不需要先买票或填写行程。', 'help-text'));
+      container.append(title, node('p', selection.mode ? '中国大陆境内出行。不需要先买票或填写行程。' : '在下方说出或输入你的国内出行问题，也可以选一个常用问题。', 'help-text'));
       const choices = node('div', null, selection.mode ? 'travel-choices' : 'travel-mode-groups');
       if (!selection.mode) {
+        const shortcuts = node('div', null, 'travel-choices travel-shortcuts');
+        shortcuts.append(button('travel-quick-rail', '高铁进站协助', () => query({ mode: 'rail', operator: null, service: 'visual_assistance' })),
+          button('travel-quick-air', '飞机携带辅具', () => askCarrier('cabin_aids')));
+        container.append(shortcuts);
         for (const [index, group] of groups.entries()) {
           const section = node('section', null, 'travel-mode-group');
           const label = node('h3', group.title); label.id = `travel-group-${index}`; section.setAttribute('aria-labelledby', label.id);
@@ -50,27 +63,29 @@
           for (const mode of group.modes) options.append(button(`travel-mode-${mode}`, modes[mode], () => navigate({ mode, operator: null, service: null })));
           section.append(label, options); choices.append(section);
         }
+        browse = node('details', null, 'travel-browse'); browse.open = expandModes;
+        const summary = node('summary', '按交通方式浏览'); summary.id = 'travel-browse';
+        browse.append(summary, choices); container.append(browse);
       } else if (selection.mode === 'air' && selection.operator === null) {
         container.append(node('p', '请看机票上的“实际承运”。购票平台或航班号不一定就是实际承运公司。', 'help-text'));
-        for (const [operator, label] of Object.entries(carriers)) choices.append(button(`travel-carrier-${operator}`, label, () => navigate({ mode: 'air', operator, service: null })));
+        for (const [operator, label] of Object.entries(carriers)) choices.append(button(`travel-carrier-${operator}`, label, () => {
+          const next = { ...selection, operator };
+          if (next.service) query(next); else navigate(next);
+        }));
       } else {
         if (selection.mode === 'walk') container.append(node('p', '用于出发前安排接驳和求助，不判断实时路况、过街时机或道路是否安全。', 'help-text'));
         else if (!['rail', 'air'].includes(selection.mode)) container.append(node('p', '具体服务和办理方式可能因城市、站点及运营方不同，请按回答中的渠道确认。', 'help-text'));
         if (selection.mode === 'rail') container.append(node('p', '先看共同的铁路服务要求；具体车站是否受理及如何接应，仍需向车站确认。', 'help-text'));
         for (const [service, label] of Object.entries(topics[selection.mode])) {
-          const el = button(`travel-topic-${service}`, label, () => {
-            selection.service = service; draw();
-            buttons[`travel-topic-${service}`]?.focus();
-            onQuery(requestFor(selection, service), `${selection.mode === 'air' ? carriers[selection.operator] : modes[selection.mode]}：${label}`);
-          }, selection.service === service);
+          const el = button(`travel-topic-${service}`, label, () => query({ ...selection, service }), selection.service === service);
           el.disabled = busy; queryControls.push(el); choices.append(el);
         }
       }
-      container.append(choices);
+      if (selection.mode) container.append(choices);
       const actions = node('div', null, 'travel-guide-actions');
-      if (selection.mode) actions.append(button('travel-back', selection.mode === 'air' && selection.operator !== null ? '重新选择航空公司' : '重新选择出行方式', () => navigate(selection.mode === 'air' && selection.operator !== null ? { mode: 'air', operator: null, service: null } : { mode: null, operator: null, service: null })));
+      if (selection.mode) actions.append(button('travel-back', selection.mode === 'air' && selection.operator !== null ? '重新选择航空公司' : '重新选择出行方式', () => navigate(selection.mode === 'air' && selection.operator !== null ? { mode: 'air', operator: null, service: null } : { mode: null, operator: null, service: null }, true)));
       actions.append(button('travel-open-sources', '依据与来源', () => onSources(selection.mode)));
-      actions.append(button('travel-ask-question', '直接说话或输入问题', onQuestion)); container.append(actions);
+      container.append(actions);
     }
     draw();
     return {
@@ -79,6 +94,10 @@
         for (const el of queryControls) el.disabled = busy;
       },
       reset() { selection = { mode: null, operator: null, service: null }; busy = false; draw(); },
+      askCarrier,
+      restoreView({ mode, operator, service, browseOpen }) {
+        selection = { mode, operator, service }; draw(browseOpen);
+      },
       selectMode(mode) { if (topics[mode]) navigate({ mode, operator: null, service: null }); },
       restoreSelection(info) {
         const next = { mode: info.mode, service: info.service, operator: info.mode !== 'air' ? null : info.operator === null ? 'unknown' : info.operator };
@@ -87,7 +106,7 @@
         }
         requestFor(next, next.service); navigate(next);
       },
-      selection: () => ({ ...selection }),
+      selection: () => ({ ...selection, browseOpen: Boolean(browse?.open) }),
       focus() { heading?.focus(); },
     };
   }

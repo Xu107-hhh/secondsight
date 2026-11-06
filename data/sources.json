@@ -282,6 +282,32 @@
     "legal_level": "航空公司服务须知（非法律法规）"
   },
   {
+    "id": "air-ceair-cabin-aids",
+    "title": "视觉/听觉障碍旅客服务须知 · 助残设备舱内存放 — 中国东方航空",
+    "url": "https://global.ceair.com/global/static/Announcement/TravelTips/SpecialPassengerServiceNotice/Deafmuteblind/",
+    "domain": "travel",
+    "category": "air",
+    "provider": "中国东方航空",
+    "region": "中国大陆国内航线（东上航实际承运且挂东上航航班号；两端机场服务另核）",
+    "model": "",
+    "location": "二、适用航线；三、申请渠道；七、机上专项服务之助残设备舱内存放及表下注1、2；页面未标版本或生效日期；官方中文转述",
+    "verified_on": "2026-11-06",
+    "effective_on": "",
+    "text": "东航、上航实际承运且使用东航、上航航班号的服务范围内，官网客舱设备清单列有盲杖。存放须遵守安保、危险品规定，有合适空间时按先到先存放办理；缺少存放设施或空间时，航司提供免费托运安排。可致电东航95530咨询，两端机场服务需核对。",
+    "service_type": "cabin_aids",
+    "route_scope": "domestic_air",
+    "preparation_steps": [
+      "盲杖列在东航客舱助残设备清单内。先核对国内航班由东航或上航实际承运，且使用东航或上航航班号。",
+      "设备存放须符合安保和危险品规定；舱内有合适空间时按先到先存放办理，缺少存放设施或空间时可由航司安排免费托运。",
+      "致电95530说明航班、辅具型号和尺寸；如有电池，说明类型及额定容量，询问这件设备能否进客舱和两端机场如何办理。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "operator",
+    "issuer": "中国东方航空股份有限公司",
+    "document_title": "视觉/听觉障碍旅客服务须知",
+    "legal_level": "航空公司服务须知（非法律法规）"
+  },
+  {
     "id": "air-ceair-domestic-guide-dog",
     "title": "服务犬运输服务须知 — 中国东方航空",
     "url": "https://global.ceair.com/global/static/Announcement/TravelTips/SpecialPassengerServiceNotice/ServiceDogs/",
@@ -624,5 +650,37 @@
     "issuer": "国务院",
     "document_title": "城市公共交通条例",
     "legal_level": "行政法规"
+  },
+  {
+    "id": "aid-ambutech-pas",
+    "title": "Ambutech Premium Aluminum Mobility Cane - Standard Handle (PAS)",
+    "url": "https://ambutech.com/products/aluminum-mobility-cane",
+    "domain": "aid",
+    "category": "cane",
+    "provider": "Ambutech",
+    "region": "全球（厂家产品资料）",
+    "model": "PAS",
+    "location": "官方产品页规格要点，未标版本；英文中文转述；仅标准手柄款，未确认具体销售配置",
+    "verified_on": "2026-11-06",
+    "effective_on": "",
+    "text": "PAS标准手柄款为折叠盲杖；厂家标注铝制杖身，管径约13毫米，使用阳极氧化铝锥形连接处和不含乳胶的握柄。该页未给出精确净重、收纳长度、伸缩或智能功能的明确说明；不能据此判断不存在这些功能。",
+    "service_type": "product_information",
+    "route_scope": "global_product"
+  },
+  {
+    "id": "aid-ambutech-pgs",
+    "title": "Ambutech Premium Graphite Mobility Cane - Standard Handle (PGS)",
+    "url": "https://ambutech.com/products/premium-graphite-mobility-cane-standard-handle",
+    "domain": "aid",
+    "category": "cane",
+    "provider": "Ambutech",
+    "region": "全球（厂家产品资料）",
+    "model": "PGS",
+    "location": "官方产品页规格要点，未标版本；英文中文转述；仅标准手柄款，未确认具体销售配置",
+    "verified_on": "2026-11-06",
+    "effective_on": "",
+    "text": "PGS标准手柄款为折叠盲杖；厂家标注复合结构，使用阳极氧化铝锥形连接处和不含乳胶的握柄。厂家使用轻量、强度等描述，但该页没有精确净重或标准化耐久测试结果；伸缩与智能功能也没有明确说明。",
+    "service_type": "product_information",
+    "route_scope": "global_product"
   }
 ]
