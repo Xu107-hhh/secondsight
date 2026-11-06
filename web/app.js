@@ -944,7 +944,7 @@
           } });
         }
       } catch (error) {
-        if (current()) status('语音暂未播放，请从“更多”重听，或阅读回答。', true);
+        if (current()) status(error.message || '语音暂未播放，请从“更多”重听，或阅读回答。', true);
       } finally { if (current()) finish(); }
       return;
     }

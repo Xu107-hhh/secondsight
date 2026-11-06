@@ -155,6 +155,14 @@ test('TTS abort stops queued sources and blocks late chunks', async () => {
   audio.chunk([0, 4]); await tick(); assert.equal(s.nodes.length, 1); assert.ok(s.nodes.every(node => node.stopped));
   assert.equal(audio.reader.cancelled, true); assert.equal(s.contexts[0].closed, true); assert.equal(s.timers.size, 0);
 });
+
+test('TTS explains quota and connection failures without reading provider error details', async () => {
+  for (const [status, expected] of [[429, /本小时.*上限/], [403, /刷新/], [502, /暂不可用/]]) {
+    const s = fixture({ response: { ok: false, status, body: {} } });
+    await assert.rejects(s.speech.speak('你好'), error => error.status === status && expected.test(error.message));
+    assert.equal(s.nodes.length, 0);
+  }
+});
 test('TTS abort before a delayed response never schedules audio', async () => {
   const response = deferred(), audio = audioResponse(), s = fixture({ fetch: () => response.promise }), controller = new AbortController();
   const playing = s.speech.speak('你好', { signal: controller.signal }); controller.abort();

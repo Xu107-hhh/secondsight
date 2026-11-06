@@ -214,7 +214,15 @@
             const response = await request('/speech/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal: controller.signal });
             if (ended) { if (response.body) await response.body.getReader().cancel(); return; }
             clearIdle();
-            if (!response.ok || !response.body) throw new Error('语音服务暂不可用，请稍后重播。');
+            if (!response.ok) {
+              const message = {
+                403: '语音连接验证失败，请刷新页面后重听。',
+                429: '语音体验次数已达本小时上限，请稍后重听。',
+                504: '语音服务响应超时，请稍后重听。',
+              }[response.status] || '语音服务暂不可用，请稍后重听。';
+              throw Object.assign(new Error(message), { status: response.status });
+            }
+            if (!response.body) throw new Error('语音服务暂不可用，请稍后重播。');
             const sampleRate = Number(response.headers.get('X-Audio-Sample-Rate'));
             if (sampleRate !== 24000 || !/^application\/octet-stream\b/i.test(response.headers.get('Content-Type') || '')) throw new Error('语音格式不受支持，请稍后重播。');
             reader = response.body.getReader();
@@ -235,7 +243,9 @@
             if (ended) return;
             if (carry !== null || !totalBytes) throw new Error('语音内容不完整，请重播。');
             receivedEnd = true; checkComplete();
-          } catch (error) { if (!ended) settle(error); }
+          } catch (error) {
+            if (!ended) settle(error instanceof TypeError ? new Error('语音连接中断，请检查网络后重听。') : error);
+          }
         })();
       } catch (_) { settle(new Error('此浏览器无法播放在线语音，请使用文字回答。')); }
       return result.promise;

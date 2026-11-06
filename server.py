@@ -479,6 +479,10 @@ def rate_ok(key: str, *, hosted_budget: bool = False, observe: bool = False, rea
     if realtime_session and not HOSTED_PREVIEW:
         return True
     limits = {key: RATE_LIMIT_PER_HOUR}
+    if HOSTED_PREVIEW and hosted_budget and key.startswith('tts:') and not TRUSTED_PROXY_IPS:
+        # A hosted transport peer may represent the whole team. Keep TTS within
+        # the site budget instead of giving all visitors one client's quota.
+        limits[key] = HOSTED_RATE_LIMIT_PER_HOUR
     if realtime_session:
         # Limits session creation attempts only. Direct peer media duration is
         # not observable/enforceable by this SDP proxy or the frame budget.
