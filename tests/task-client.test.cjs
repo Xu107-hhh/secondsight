@@ -172,3 +172,19 @@ test('general preparation preserves topic on retry and ignores a reply after tra
   late.cancel(); resolve(response()); await pending;
   assert.equal(late.snapshot().result, null);
 });
+
+test('shopping scene and entry survive retry without leaking into later unselected requests', async () => {
+  const sent = []; let fail = true;
+  const client = impl.createTaskClient({ turn: async body => {
+    sent.push(structuredClone(body));
+    if (fail) { fail = false; throw new Error('连接失败'); }
+    return response();
+  } });
+  await client.submit({ text: '看看这件商品', scene: 'aid', shopping_entry: 'product' });
+  assert.equal(sent[0].scene, 'aid'); assert.equal(sent[0].shopping_entry, 'product');
+  await client.retry(); assert.deepEqual(sent[1], sent[0]);
+  client.newTask();
+  await client.submit({ text: '这是什么', scene: 'look' });
+  assert.equal(sent[2].state, null); assert.equal(sent[2].scene, 'look');
+  assert.equal(sent[2].shopping_entry, undefined);
+});

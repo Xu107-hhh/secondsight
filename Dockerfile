@@ -6,6 +6,9 @@ COPY server.py .
 COPY realtime_service.py .
 COPY speech_service.py .
 COPY task_service.py .
+COPY shopping_service.py .
+COPY shopping_web.py .
+COPY aid_dialogue.py .
 COPY travel_rules.py .
 COPY local_ocr.py .
 COPY data ./data

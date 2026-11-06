@@ -34,6 +34,9 @@ class RealtimeIntegrationTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(server.app)
         server._hits.clear()
+        self.hosted = patch.multiple(server, HOSTED_PREVIEW=True, TRUSTED_PROXY_IPS={'192.0.2.254'})
+        self.hosted.start()
+        self.addCleanup(self.hosted.stop)
         self.config = patch.multiple(realtime, API_KEY='test-secret', WORKSPACE_ID='ws-test', REGION='cn-beijing',
                                      PUBLIC_ORIGIN='')
         self.config.start()
@@ -251,10 +254,17 @@ class RealtimeIntegrationTests(unittest.TestCase):
             self.assertEqual(self.post().status_code, 502)
             self.assertEqual(self.post().status_code, 429)
 
-    def test_successful_handshakes_reach_exact_default_client_budget(self):
+    def test_successful_handshakes_reach_exact_hosted_client_budget(self):
         statuses = [self.post().status_code for _ in range(7)]
         self.assertEqual(statuses, [200] * 6 + [429])
         self.assertEqual(len(self.requests), 6)
+
+    def test_local_reconnections_ignore_existing_hourly_connection_buckets(self):
+        server._hits['realtime:testclient'] = [server.time.monotonic()] * 40
+        server._hits['realtime:global'] = [server.time.monotonic()] * 30
+        with patch.object(server, 'HOSTED_PREVIEW', False):
+            self.assertEqual([self.post().status_code for _ in range(10)], [200] * 10)
+        self.assertEqual(len(self.requests), 10)
 
     def test_hosted_shared_peer_can_use_site_budget_without_trusting_forwarded_ips(self):
         with patch.object(server, 'HOSTED_PREVIEW', True), patch.object(server, 'TRUSTED_PROXY_IPS', set()):

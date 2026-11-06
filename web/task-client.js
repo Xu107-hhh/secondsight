@@ -129,8 +129,10 @@
         const travel_update = { task_id: state.id, base_revision: state.revision, upserts: clone(upserts), remove_ids: [...remove_ids] };
         return run({ state: clone(state), text: '', images: [], action: 'turn', reuse_aid: false, travel_update });
       },
-      submit({ text = '', images = [], action = 'turn', reuse_aid = false, focus_image_id = null, travel_update, travel_info } = {}) {
+      submit({ text = '', images = [], action = 'turn', reuse_aid = false, focus_image_id = null, scene, shopping_entry, travel_update, travel_info } = {}) {
         const payload = { state: clone(state), text, images: images.map(({ id, data_url, label }) => ({ id, data_url, label })), action, reuse_aid: reuse_aid === true };
+        if (scene !== undefined) payload.scene = scene;
+        if (shopping_entry !== undefined) payload.shopping_entry = shopping_entry;
         if (travel_update) payload.travel_update = clone(travel_update);
         if (action === 'travel_info' && travel_info) payload.travel_info = clone(travel_info);
         if (action === 'turn' && images.some(({ id }) => id === focus_image_id)) payload.focus_image_id = focus_image_id;
