@@ -1,0 +1,21 @@
+{
+  "version": "3.3.0-rc.14",
+  "node": {
+    "total": 349,
+    "passed": 349
+  },
+  "candidate_experiment": {
+    "published_base": "a87e17ec0f4d1000111b2b1dc19c128b8e57ce04",
+    "only_runtime_test_override": "exact rc14 instructions",
+    "pass": true,
+    "ordinary_plus_visual_rounds": 4,
+    "native_greeting": true,
+    "control_bytes": 791,
+    "voice": "Serena",
+    "instruction_sha256": "2636bfcb25dd757838056c1c330f1a27e9b41dca165f41f8cdf5503178a7fc8d"
+  },
+  "initial_rc13_866_byte_result": "ordinary ASR/TTS passed; native initialization unacknowledged in automated network; kept as failed candidate",
+  "physical_feedback": "User confirmed original published rc12 two rounds; reported prosody variation",
+  "remaining": "Verify exact deployed rc14 source and subjective steady prosody after publication",
+  "scope": "No claim of universal MTU; no silent instruction truncation/model/camera/UI change"
+}

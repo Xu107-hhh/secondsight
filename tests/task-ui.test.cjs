@@ -1997,7 +1997,7 @@ test('all scene realtime instructions fit a small UTF8 control message and retai
     const ui = page(); if (scene !== 'look') ui.get('scene-' + scene).click();
     ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
     const instructions = ui.realtimeCalls.find(([type]) => type === 'start')[1].instructions;
-    assert.ok(Buffer.byteLength(instructions, 'utf8') <= 450, scene + ': instructions exceed measured network budget');
-    for (const rule of [/平稳温和.*保持一致语气/, /只答当前问题/, /问候不主动描述画面/, /日期和保质期.*清晰标注.*不猜测/, /规格.*配置.*出行规则.*核对/, /不确认激活.*预约成功.*保证获批/, /不判断过街安全/]) assert.match(instructions, rule);
+    assert.ok(Buffer.byteLength(instructions, 'utf8') <= 375, scene + ': instructions exceed measured network budget');
+    for (const rule of [/平稳温和.*语气一致/, /回答当前问题/, /问候不描述画面/, /只述所见/, /日期保质期.*清晰标注.*不猜/, /规格配置.*出行规则.*核对/, /不确认激活.*预约成功.*不保证获批/, /不判断过街安全/]) assert.match(instructions, rule);
   }
 });
