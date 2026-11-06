@@ -7,7 +7,7 @@
   'use strict';
   function createChat({ container, onReplay = () => {}, onImage = () => {}, onFollowUp = () => {}, onChange = () => {}, onRetry = () => {} }) {
     const doc = container.ownerDocument, view = doc.defaultView;
-    const rows = new Map(); let sequence = 0; let lastReply = null;
+    let rows = new Map(); let sequence = 0; let lastReply = null;
     container.setAttribute('aria-live', 'off');
     const node = (tag, className, text) => {
       const element = doc.createElement(tag);
@@ -115,6 +115,12 @@
     }
     return {
       begin, complete, update, fail, retry, cancel, disableRetry,
+      saveSession: () => ({ rows, elements: [...container.children], lastReply, scrollTop: container.scrollTop }),
+      restoreSession(saved) {
+        rows = saved?.rows ?? new Map(); lastReply = saved?.lastReply ?? null;
+        container.replaceChildren(...(saved?.elements ?? [])); onChange(rows.size);
+        container.scrollTop = saved?.scrollTop ?? 0;
+      },
       separate(text) { disableRetry(); lastReply = null; container.append(node('p', 'chat-separator', text)); },
       clear() { rows.clear(); lastReply = null; container.replaceChildren(); onChange(0); },
       get lastReply() { return lastReply ? { ...lastReply } : null; },

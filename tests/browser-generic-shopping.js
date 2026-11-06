@@ -16,7 +16,9 @@ async (page, { outputDir = 'outputs/browser-checks' } = {}) => {
     revision++;
     const objects = revision < 2 ? [] : revision < 3 ? [first] : [first, second];
     const shopping = { active: true, needs, objects, current_object_id: objects.at(-1)?.id || null, action_constraints: [] };
-    const answer = revision === 1 ? '已记下听书需求，可以先说遇到的困难。' : revision === 2 ? '第一件的品类和型号待确认。' : '两件可以继续比较，第一件资料仍需补充。';
+    const answer = revision === 1 ? '已记下听书需求，预算500元以内。还没有具体候选。'
+      : revision === 2 ? '第一件的品类和型号待确认。'
+      : '第一件品类待确认。第二件听书机，你的体验是按键容易找到，卖家声明到手价450元包邮，实际售价待核实。';
     await route.fulfill({ json: { state: { id: 'generic-shopping', revision, status: 'active', domain: 'aid', category: 'unknown', goal: '选购视障辅具', facts: [], shopping }, answer, speech: answer, evidence: [], missing: ['第一件的功能和价格待确认'], next_steps: ['向卖家核对第一件的商品说明'], changes: [], warnings: [] } });
   });
   await page.setViewportSize({ width: 1440, height: 900 }); await page.reload();
@@ -29,35 +31,35 @@ async (page, { outputDir = 'outputs/browser-checks' } = {}) => {
   await send('想找个辅具在家听书，预算500元以内，还没有候选');
   await page.locator('#desktop-chat .chat-message-text').filter({ hasText: '已记下听书需求' }).waitFor();
   check(requests[0].scene === 'aid', 'ordinary aid turn lost its scene');
-  await page.locator('#task-title').click();
-  check((await page.locator('#shopping-needs').innerText()).includes('500元以内'), 'needs summary lost budget');
-  check((await page.locator('#shopping-candidates').innerText()).includes('还没有具体候选'), 'need-only turn invented a candidate');
-  check(await page.locator('#shopping-compare').isHidden(), 'comparison offered without candidates');
+  const answer = page.locator('#desktop-chat .chat-answer-text').last();
+  check((await answer.innerText()).includes('500元以内') && (await answer.innerText()).includes('还没有具体候选'), 'needs-only reply lost the budget or invented a candidate');
   await send('这件不知道名字，作为第一件候选');
   await page.locator('#desktop-chat .chat-retry').last().click();
   await page.locator('#desktop-chat .chat-message-text').filter({ hasText: '第一件的品类和型号待确认' }).waitFor();
   check(JSON.stringify(requests[1]) === JSON.stringify(requests[2]), 'retry changed the scene or original request');
+  check(requests[1].state.shopping.objects.length === 0 && requests[1].state.shopping.needs[1].value === '500元以内', 'first need-only turn lost budget or invented a candidate');
   await send('另一件是听书机，按键容易找到，卖家说到手价450元包邮');
-  await page.locator('#shopping-compare').waitFor();
-  const summary = await page.locator('#shopping-candidates').innerText();
+  await answer.filter({ hasText: '第二件听书机' }).waitFor();
+  const summary = await answer.innerText();
   check(summary.includes('第一件') && summary.includes('品类待确认') && summary.includes('第二件') && summary.includes('听书机'), 'unnamed candidates cannot be distinguished');
   check(summary.includes('你的体验') && summary.includes('卖家声明') && summary.includes('待核实'), 'summary conflated user experience and seller claims');
-  await page.locator('#shopping-compare').click();
-  const comparison = await page.locator('#question').inputValue();
-  check(comparison.includes('第一件') && comparison.includes('第二件') && comparison.includes('需求'), 'compare requires known model names');
+  await send('按我的需求比较第一件和第二件。');
+  const comparison = requests.at(-1).state.shopping;
+  check(comparison.objects.length === 2 && comparison.objects.every(item => !item.identity), 'compare requires known model names');
+  check(comparison.objects[1].experiences[0].value === '按键容易找到' && comparison.objects[1].seller_claims[0].origin === 'seller_text', 'comparison lost the distinction between first-hand experience and seller information');
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'mobile shopping summary overflows');
     await page.screenshot({ path: `${outputDir}/generic-shopping-${width}.png`, fullPage: true });
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  const organize = page.waitForResponse(r => r.url().endsWith('/task/turn'));
-  await page.locator('#aid-check-config').click(); await organize;
+  await send('汇总已经知道的商品资料。');
   check(requests.at(-1).images.length === 0 && requests.at(-1).scene === 'aid', 'organizing shopping information requires a photo');
   check(!requests.at(-1).text.includes('文字朗读是否需要'), 'generic information action forces magnifier activation');
   await page.locator('#desktop-new-task').click();
-  check(await page.locator('#shopping-summary').isHidden(), 'new task retained the previous summary');
   check(await page.locator('#desktop-chat .chat-turn').count() === 0, 'new task retained messages');
+  await send('重新了解听书设备。');
+  check(requests.at(-1).state === null, 'new task retained previous candidates');
   check(errors.length === 0, errors.join('\n'));
   return { kind: 'controlled generic shopping browser integration', requests: requests.length, retryIdentical: true, needOnly: true, unnamedComparison: true, mobileWidths: [320, 390], errors };
 }

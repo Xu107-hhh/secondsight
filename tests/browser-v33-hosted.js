@@ -41,7 +41,7 @@ async (page) => {
   if(!aid.evidence.some(e=>e.source_id==='aid-zoomax-snow12-ocr-version'))throw new Error('Missing aid version evidence');
   await byId('scene-travel').click();
   if(await app.locator('#journey-tools, #journey-draft, #travel-check-time').count())throw new Error('Retired itinerary controls returned');
-  await byId('travel-mode-air').click();await byId('travel-carrier-MU').click();
+  await byId('travel-browse').click();await byId('travel-mode-air').click();await byId('travel-carrier-MU').click();
   const first=await request('east-guide-dog-knowledge',()=>byId('travel-topic-guide_dog').click());
   if(!first.evidence.some(e=>e.source_id==='air-ceair-domestic-guide-dog'))throw new Error('Missing East source');
   await byId('travel-back').click();await byId('travel-carrier-CA').click();
@@ -53,7 +53,7 @@ async (page) => {
   if(!(await byId('saved-detail-body').innerText()).includes('48小时'))throw new Error('Saved result missing after reload');
   await page.screenshot({path:'output/playwright/rc6-hosted-saved-mobile.png'});
   await byId('close-saved').click();await byId('scene-travel').click();
-  await byId('travel-mode-metro').click();
+  await byId('travel-browse').click();await byId('travel-mode-metro').click();
   const metro=await request('metro-preparation',()=>byId('travel-topic-visual_assistance').click());
   if(metro.travel_info.mode!=='metro'||metro.meta.llm_calls!==0||metro.travel_draft)throw new Error('Metro preparation route mismatch');
   await page.screenshot({path:'output/playwright/v33-hosted-preparation-mobile.png'});

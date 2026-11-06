@@ -6,20 +6,20 @@
   <meta name="theme-color" content="#f7f2ea">
   <title>看见 SecondSight · 辅具信息与出行规定</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23a34e34'/%3E%3Cpath d='M7 24Q24 4 41 24Q24 44 7 24Z' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='24' cy='24' r='6' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=3.3.0-rc.17-aid.1">
-  <link rel="stylesheet" href="desktop.css?v=3.3-travel-modes">
+  <link rel="stylesheet" href="style.css?v=3.3.0-rc.17-scenes.1">
+  <link rel="stylesheet" href="desktop.css?v=3.3.0-rc.17-scenes.1">
   <script defer src="task-api.js?v=3.3.0-rc.9"></script>
-  <script defer src="task-client.js?v=3.3-aid-voice.1"></script>
+  <script defer src="task-client.js?v=3.3.0-rc.17-scenes.1"></script>
   <script defer src="journey.js?v=3.3-travel-modes"></script>
-  <script defer src="travel-guide.js?v=3.3-sources.1"></script>
+  <script defer src="travel-guide.js?v=3.3.0-rc.17-scenes.1"></script>
   <script defer src="sources.js?v=3.3-sources"></script>
   <script defer src="saved-results.js?v=3.3-sources.1"></script>
   <script defer src="observe.js?v=3.1-local-lite"></script>
   <script defer src="camera.js?v=3.3.0-rc.17"></script>
   <script defer src="realtime.js?v=3.3.0-rc.17-aid.1"></script>
   <script defer src="speech.js?v=3.3.0-rc.9"></script>
-  <script defer src="desktop-chat.js?v=3.3.0-rc.9"></script>
-  <script defer src="app.js?v=3.3.0-rc.17-aid.1"></script>
+  <script defer src="desktop-chat.js?v=3.3.0-rc.17-scenes.1"></script>
+  <script defer src="app.js?v=3.3.0-rc.17-scenes.1"></script>
 </head>
 <body data-scene="look">
   <svg class="icon-definitions" aria-hidden="true"><defs>
@@ -54,9 +54,10 @@
     </section>
     <nav class="scene-nav" id="scene-nav" aria-label="使用场景">
       <button id="scene-look" type="button" aria-pressed="true">帮我看</button>
-      <button id="scene-aid" type="button" aria-pressed="false">买对辅具</button>
-      <button id="scene-travel" type="button" aria-pressed="false">出行准备</button>
+      <button id="scene-aid" type="button" aria-pressed="false">选辅具</button>
+      <button id="scene-travel" type="button" aria-pressed="false">查出行</button>
     </nav>
+    <p id="scene-announcement" class="camera-ready-status" role="status" aria-atomic="true"></p>
     <section id="travel-guide" class="travel-guide" aria-labelledby="travel-guide-title" hidden></section>
     <aside id="desktop-materials" aria-label="当前资料">
     <div class="desktop-material-heading"><h2>图片与资料</h2></div>
@@ -64,7 +65,7 @@
       <div class="scene-illustration aid-illustration" aria-hidden="true">
         <svg viewBox="0 0 260 160"><path class="illustration-shadow" d="M52 139h160"/><rect class="illustration-paper" x="67" y="15" width="112" height="126" rx="14" transform="rotate(-7 123 78)"/><rect class="illustration-paper-front" x="87" y="25" width="112" height="126" rx="14"/><path class="illustration-line" d="M109 56h43m-43 13h67M109 117h20m13 0h34"/><rect class="illustration-selected" x="105" y="82" width="76" height="22" rx="6"/><path class="illustration-check" d="m113 93 4 4 8-9"/><path class="illustration-line" d="M134 93h34"/><circle class="illustration-lens" cx="192" cy="112" r="26"/><path class="illustration-check" d="m182 111 7 7 13-15"/><path class="illustration-handle" d="m211 132 18 18"/></svg>
       </div>
-      <p class="scene-eyebrow">买对辅具</p>
+      <p class="scene-eyebrow">选辅具</p>
       <h2 id="aid-welcome-title">从你的需求开始</h2>
       <p class="scene-description">没有商品也可以先聊需求。已有商品时，<br>一起核对它是否适合你。</p>
       <div class="welcome-actions"><button id="aid-start-camera" type="button" class="primary-button"><svg aria-hidden="true"><use href="#i-camera"/></svg>拍商品</button><button id="aid-start-upload" type="button" class="outline-button"><svg aria-hidden="true"><use href="#i-photo"/></svg>选图片</button></div>
@@ -160,7 +161,7 @@
         <div class="section-heading"><h2 id="compose-title">有什么想了解的？</h2><span class="small-note">可随时停止</span></div>
         <div class="interaction-dock" id="interaction-dock">
           <div class="desktop-compose-tools desktop-chat-only" role="group" aria-label="对话操作">
-            <button id="desktop-camera" type="button" class="quiet-button"><svg aria-hidden="true"><use href="#i-camera"/></svg>拍照</button>
+            <button id="desktop-camera" type="button" class="quiet-button"><svg aria-hidden="true"><use href="#i-camera"/></svg><span id="desktop-camera-label">拍照</span></button>
             <button id="desktop-upload" type="button" class="quiet-button"><svg aria-hidden="true"><use href="#i-photo"/></svg>选图片</button>
             <button id="desktop-attachment" type="button" class="quiet-button" aria-controls="materials-panel" hidden>已附图片</button>
           </div>

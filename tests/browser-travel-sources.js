@@ -35,7 +35,7 @@ async (page, { outputDir } = {}) => {
     await page.setViewportSize({ width, height: width === 1280 ? 900 : 844 }); await page.goto(entry);
     await page.evaluate(() => localStorage.removeItem('secondsight_saved_results_v1'));
     if (width === 320) await page.evaluate(() => { document.documentElement.style.setProperty('--font-scale', '2'); document.body.classList.add('large-text'); });
-    await byId('scene-travel').click(); await byId('travel-mode-rail').click();
+    await byId('scene-travel').click(); await byId('travel-browse').click(); await byId('travel-mode-rail').click();
     const before = turns;
     await byId('travel-open-sources').focus(); await page.keyboard.press('Enter');
     await byId('travel-sources-dialog').waitFor({ state: 'visible' });

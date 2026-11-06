@@ -9,7 +9,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const BASE = 'http://127.0.0.1:7893';
+const BASE = new URL(process.env.SECONDSIGHT_URL || 'http://127.0.0.1:7893').origin;
 const OUT = process.env.OUTPUT_DIR || path.join(__dirname, '..', '本地讨论记录', '辅具前端对齐', '浏览器验收');
 const LONG = '已知条件：预算20元以内；展开长度至少1.2米。卖家未确认是否伸缩，不能把折叠当作伸缩。\n'.repeat(28)
   + '完整回答末句：保留数字、单位、否定与适用条件。';
@@ -83,6 +83,10 @@ async function ensureCamera(page, scene) {
   }
   const ready = () => page.locator('#camera-video').evaluate(video => video.videoWidth > 0
     && video.srcObject?.getVideoTracks().some(track => track.readyState === 'live'));
+  if (scene === 'aid') {
+    assert.equal(await ready(), false, '进入选辅具不应自动取景');
+    assert.equal(await page.locator('#realtime-toggle').getAttribute('aria-pressed'), 'false', '进入选辅具不应自动开麦');
+  }
   if (!await ready()) {
     let clicked = false;
     for (const selector of ['#open-camera', '#desktop-camera', '#aid-start-camera']) {
@@ -106,6 +110,18 @@ async function verifyScenario(browser, spec) {
   page.on('dialog', dialog => dialog.accept());
   await page.addInitScript(font => {
     localStorage.setItem('secondsight_v2_preferences', JSON.stringify({ font, rate: 1, autoSpeak: false }));
+    // The layout test needs a stable, drawable frame; hardware selection has its own suite.
+    navigator.mediaDevices.enumerateDevices = async () => [];
+    navigator.mediaDevices.getUserMedia = async ({ video, audio }) => {
+      if (!video || audio) throw new Error('Unexpected media request during typed camera test');
+      const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 480;
+      const ctx = canvas.getContext('2d');
+      const paint = () => { ctx.fillStyle = '#42556b'; ctx.fillRect(0, 0, 640, 480); };
+      paint(); const stream = canvas.captureStream(4); const timer = setInterval(paint, 250);
+      const track = stream.getVideoTracks()[0], stop = track.stop.bind(track);
+      track.stop = () => { clearInterval(timer); stop(); };
+      return stream;
+    };
   }, spec.font);
   await context.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url());
@@ -238,6 +254,7 @@ async function verifyScenario(browser, spec) {
       await page.locator('#scene-travel').click();
       assert.ok(await page.locator('#travel-guide').isVisible(), '出行入口被展示修改影响');
       assert.equal(await page.locator('[id^="travel-mode-"]').count(), 8, '出行方式列表异常');
+      await page.locator('#travel-browse').click();
       await page.locator('#travel-mode-bus').click();
       const pending = page.waitForResponse(res => new URL(res.url()).pathname === '/task/turn');
       await page.locator('#travel-topic-visual_assistance').click();
@@ -265,7 +282,7 @@ async function verifyScenario(browser, spec) {
 async function main() {
   await fs.mkdir(OUT, { recursive: true });
   const report = { scope: '真实页面、模拟相机、受控响应；不验证真实模型、硬件或读屏', startedAt: new Date().toISOString(), cases: [] };
-  const browser = await chromium.launch({ headless: true,
+  const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL,
     args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   try {
     for (const scene of ['look', 'aid']) {

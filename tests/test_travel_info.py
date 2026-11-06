@@ -53,6 +53,7 @@ class TravelInformationTests(unittest.IsolatedAsyncioTestCase):
         for mode, service, operator in (("rail", "visual_assistance", None), ("rail", "guide_dog", None),
                 ("rail", "transfer", None), ("air", "visual_assistance", "MU"), ("air", "guide_dog", "FM"),
                 ("air", "visual_assistance", "CA"), ("air", "guide_dog", "CA"), ("air", "cabin_aids", "CA"),
+                ("air", "cabin_aids", "MU"),
                 *((mode, "visual_assistance", None) for mode in ("metro", "bus", "taxi", "coach", "ferry", "walk")),
                 ("metro", "guide_dog", None)):
             result = await self.info(mode, service, operator)
@@ -120,12 +121,24 @@ class TravelInformationTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(result["missing"])
 
     async def test_unsupported_cabin_and_transfer_do_not_reuse_other_carriers(self):
-        for mode, topic, operator in (("rail", "cabin_aids", "CR"), ("air", "cabin_aids", "MU"),
+        for mode, topic, operator in (("rail", "cabin_aids", "CR"),
                                       ("air", "transfer", "CA")):
             result = await self.info(mode, topic, operator)
             self.assertEqual(result["evidence"], [])
             self.assertIn("暂未收录", result["answer"])
             self.assertNotIn("可带入客舱", result["answer"])
+
+    async def test_cabin_aid_guidance_stays_with_operating_carrier(self):
+        for operator in ("MU", "FM"):
+            result = await self.info("air", "cabin_aids", operator)
+            self.assertEqual([item["source_id"] for item in result["evidence"]], ["air-ceair-cabin-aids"])
+            for condition in ("盲杖", "实际承运", "航班号", "空间", "危险品", "95530"):
+                self.assertIn(condition, result["speech"])
+        ca = await self.info("air", "cabin_aids", "CA")
+        self.assertEqual([item["source_id"] for item in ca["evidence"]], ["air-airchina-cabin-aids"])
+        unknown = await self.info("air", "cabin_aids")
+        self.assertFalse(unknown["evidence"])
+        self.assertIn("实际承运", unknown["speech"])
 
     async def test_general_information_preserves_confirmed_journey_without_showing_stale_cards(self):
         first = await self.create_journey()

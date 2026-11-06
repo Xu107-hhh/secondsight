@@ -282,6 +282,32 @@
     "legal_level": "航空公司服务须知（非法律法规）"
   },
   {
+    "id": "air-ceair-cabin-aids",
+    "title": "视觉/听觉障碍旅客服务须知 · 助残设备舱内存放 — 中国东方航空",
+    "url": "https://global.ceair.com/global/static/Announcement/TravelTips/SpecialPassengerServiceNotice/Deafmuteblind/",
+    "domain": "travel",
+    "category": "air",
+    "provider": "中国东方航空",
+    "region": "中国大陆国内航线（东上航实际承运且挂东上航航班号；两端机场服务另核）",
+    "model": "",
+    "location": "二、适用航线；三、申请渠道；七、机上专项服务之助残设备舱内存放及表下注1、2；页面未标版本或生效日期；官方中文转述",
+    "verified_on": "2026-11-06",
+    "effective_on": "",
+    "text": "东航、上航实际承运且使用东航、上航航班号的服务范围内，官网客舱设备清单列有盲杖。存放须遵守安保、危险品规定，有合适空间时按先到先存放办理；缺少存放设施或空间时，航司提供免费托运安排。可致电东航95530咨询，两端机场服务需核对。",
+    "service_type": "cabin_aids",
+    "route_scope": "domestic_air",
+    "preparation_steps": [
+      "盲杖列在东航客舱助残设备清单内。先核对国内航班由东航或上航实际承运，且使用东航或上航航班号。",
+      "设备存放须符合安保和危险品规定；舱内有合适空间时按先到先存放办理，缺少存放设施或空间时可由航司安排免费托运。",
+      "致电95530说明航班、辅具型号和尺寸；如有电池，说明类型及额定容量，询问这件设备能否进客舱和两端机场如何办理。"
+    ],
+    "preparation_label": "根据该来源整理的准备建议（非原文条款）",
+    "source_level": "operator",
+    "issuer": "中国东方航空股份有限公司",
+    "document_title": "视觉/听觉障碍旅客服务须知",
+    "legal_level": "航空公司服务须知（非法律法规）"
+  },
+  {
     "id": "air-ceair-domestic-guide-dog",
     "title": "服务犬运输服务须知 — 中国东方航空",
     "url": "https://global.ceair.com/global/static/Announcement/TravelTips/SpecialPassengerServiceNotice/ServiceDogs/",

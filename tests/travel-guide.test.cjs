@@ -16,11 +16,11 @@ function ui() {
   }
   doc = { createElement: tag => new Element(tag), activeElement: null };
   const container = new Element('section'), queries = [];
-  let cancellations = 0;
+  let cancellations = 0, questions = 0;
   const api = guide.createUI({ container, onNavigate() { cancellations++; },
-    onQuery: (request, label) => queries.push({ request, label }), onQuestion() {} });
+    onQuery: (request, label) => queries.push({ request, label }), onQuestion() { questions++; } });
   const all = root => [root, ...root.children.flatMap(all)];
-  return { api, queries, container, doc, cancellations: () => cancellations,
+  return { api, queries, container, doc, cancellations: () => cancellations, questions: () => questions,
     find: id => all(container).find(el => el.id === id), text: () => all(container).map(el => el.textContent || '').join(' ') };
 }
 
@@ -35,6 +35,25 @@ test('rail preparation is available without buying tickets or entering a date', 
   page.find('travel-topic-visual_assistance').click();
   assert.equal(page.find('travel-topic-visual_assistance').attributes['aria-pressed'], 'true');
   assert.equal(page.find('travel-check-time'), undefined);
+});
+
+test('direct question precedes shortcuts and shortcuts ask only for missing information', () => {
+  const page = ui(), order = page.container.children.map(el => el.id);
+  assert.ok(order.indexOf('travel-ask-question') >= 0);
+  assert.equal(page.find('travel-browse').tagName, 'summary');
+  assert.equal(page.api.selection().browseOpen, false);
+  page.find('travel-ask-question').click();
+  assert.equal(page.questions(), 1); assert.equal(page.queries.length, 0);
+  page.find('travel-quick-rail').click();
+  assert.deepEqual(page.queries[0].request, { mode: 'rail', operator: 'CR', service: 'visual_assistance' });
+  page.api.reset(); page.find('travel-quick-air').click();
+  assert.deepEqual(page.api.selection(), { mode: 'air', operator: null, service: 'cabin_aids', browseOpen: false });
+  assert.equal(page.queries.length, 1);
+  page.find('travel-carrier-unknown').click();
+  assert.deepEqual(page.queries[1].request, { mode: 'air', operator: null, service: 'cabin_aids' });
+  page.api.askCarrier('guide_dog');
+  page.find('travel-carrier-CA').click();
+  assert.deepEqual(page.queries[2].request, { mode: 'air', operator: 'CA', service: 'guide_dog' });
 });
 
 test('airline must be explicit and unknown remains unknown, including for cabin aids', () => {

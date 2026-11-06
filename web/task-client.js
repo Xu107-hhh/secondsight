@@ -116,6 +116,14 @@
     }
     return {
       snapshot, cancel, inputChanged: cancel,
+      saveSession: () => ({ state, result, error, failed, history, travelDraft }),
+      restoreSession(saved) {
+        cancel();
+        state = saved?.state ?? null; result = saved?.result ?? null;
+        error = saved?.error ?? ''; failed = saved?.failed ?? null;
+        history = saved?.history ?? []; travelDraft = saved?.travelDraft ?? null;
+        emit();
+      },
       token: () => generation, isCurrent: token => token === generation,
       newTask() { cancel(); state = null; result = null; error = ''; failed = null; history = []; emit(); },
       setTravelDraft({ upserts = [], remove_ids = [], missing = [], summary = '请确认行程条件。' } = {}) {

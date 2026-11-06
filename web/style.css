@@ -468,6 +468,11 @@ body:not([data-scene="look"]) :is(#quick-describe, #quick-read) { display: none;
 .travel-guide { grid-column: 1 / -1; min-width: 0; padding: 22px; margin-block: 12px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .travel-guide h2 { font-size: 1.25rem; line-height: 1.5; margin-bottom: 10px; overflow-wrap: anywhere; }
 .travel-guide .help-text { margin-block: 8px 14px; font-size: .9rem; }
+.travel-guide > #travel-ask-question { background: var(--orange-dark); border-color: var(--orange-dark); color: var(--surface); font-weight: 650; }
+.travel-shortcuts { margin-block: 12px; }
+.travel-browse > summary { min-height: 48px; padding-block: 12px; cursor: pointer; font-weight: 650; }
+.travel-browse[open] .travel-mode-groups { margin-top: 8px; }
+body[data-scene="travel"] .shortcut-row { display: none; }
 .travel-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .travel-choice { min-width: 0; min-height: 56px; padding: 14px 18px; border: 1px solid #8d7765; border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 1rem; text-align: left; overflow-wrap: anywhere; }
 .travel-choice[aria-pressed="true"] { color: var(--surface); background: var(--orange-dark); border-color: var(--orange-dark); }
@@ -593,6 +598,10 @@ body[data-scene="aid"] :is(.aid-tools, .chat-actions, #task-panel, #result-optio
 body[data-scene="aid"] #more { display: inline-flex; }
 @media (max-width: 780px), (hover: none) and (pointer: coarse) and (max-width: 1024px) {
   body[data-scene="aid"].desktop-has-messages .mobile-welcome { display: none; }
+  body[data-scene="aid"].camera-active .camera-home .dialog-actions {
+    display: flex; position: fixed; top: max(62px, calc(env(safe-area-inset-top) + 62px)); left: 12px; margin: 0;
+  }
+  body[data-scene="aid"].large-text .camera-home .dialog-actions { position: relative; inset: auto; }
   body[data-scene="aid"].desktop-has-messages .camera-home .camera-stage #open-camera {
     position: absolute; top: max(62px, calc(env(safe-area-inset-top) + 62px)); right: 12px; margin: 0;
   }

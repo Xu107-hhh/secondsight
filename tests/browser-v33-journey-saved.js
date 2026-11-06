@@ -40,7 +40,7 @@ async (page) => {
     if (large) await page.evaluate(() => { document.documentElement.style.setProperty('--font-scale', '2'); document.body.classList.add('large-text'); });
     await byId('scene-travel').click();
     check(await page.locator('#journey-tools, #journey-draft, #journey-results, #travel-check-time').count() === 0, 'retired itinerary form returned');
-    await byId('travel-mode-air').click(); await byId('travel-carrier-CA').click(); await query('travel-topic-cabin_aids');
+    await byId('travel-quick-air').click(); await query('travel-carrier-CA');
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), width + ': overflow');
     failOnce = true; await byId('travel-topic-guide_dog').click();
     if (width > 780) { await page.locator('.chat-retry').last().waitFor(); await page.locator('.chat-retry').last().click(); }
@@ -63,7 +63,7 @@ async (page) => {
     check(await page.evaluate(() => JSON.parse(localStorage.getItem('secondsight_saved_results_v1')).length === 0), 'delete not persisted');
     await byId('close-saved').click(); checks.push({ width, large, noForm: true, retry: true, saveRefreshExportRecheckDelete: true });
   }
-  await page.goto(entry); await byId('scene-travel').click(); await byId('travel-mode-bus').click();
+  await page.goto(entry); await byId('scene-travel').click(); await byId('travel-browse').click(); await byId('travel-mode-bus').click();
   hold = true; await byId('travel-topic-visual_assistance').click();
   await page.waitForFunction(() => document.getElementById('answer-panel').getAttribute('aria-busy') === 'true');
   await byId('travel-back').click(); await byId('travel-mode-metro').click(); lateResolve?.();
