@@ -151,6 +151,14 @@ test('upstream error text cannot leak provider payload or credentials', async ()
   await assert.rejects(api.health(), error => /服务/.test(error.message) && !/sk-private/.test(error.message));
 });
 
+test('task verification failure suggests a retry without displaying a provider payload', async () => {
+  const api = impl.createTaskAPI({ fetch: async () => ({
+    ok: false, status: 502, headers: new Headers({ 'X-Task-Error': 'unverified_answer' }),
+    json: async () => ({ detail: 'private diagnostic' })
+  }) });
+  await assert.rejects(api.turn({ text: '问题' }), error => /核实/.test(error.message) && /重试/.test(error.message) && !/private/.test(error.message));
+});
+
 test('invalid recording asks for a new recording without discarding the current task', async () => {
   for (const status of [400, 422]) {
     const api = impl.createTaskAPI({ fetch: async () => ({ ok: false, status, json: async () => ({ detail: 'private-provider-error' }) }) });

@@ -13,8 +13,10 @@ from urllib.parse import urlsplit
 def search_query(result, action, text, previous_state=None):
     state = result.get('state', {})
     shopping = state.get('shopping') or {}
+    meta = result.get('meta', {})
     if (action != 'turn' or state.get('domain') != 'aid' or not shopping.get('active')
-            or shopping.get('entry_mode') == 'needs' or shopping.get('pending_question_key')):
+            or shopping.get('entry_mode') == 'needs' or shopping.get('pending_question_key')
+            or meta.get('aid_image_read') or meta.get('input_kind') in ('help', 'unclear', 'off_topic', 'small_talk', 'evidence')):
         return None
     obj = next((o for o in shopping.get('objects', []) if o['id'] == shopping.get('current_object_id')), None)
     identity = (obj or {}).get('identity') or {}
@@ -23,25 +25,24 @@ def search_query(result, action, text, previous_state=None):
         return None
     if result.get('evidence') and not re.search(r'联网|网上|最新|查一下', text):
         return None
+    # A generic model listing cannot establish this seller's delivered price.
+    if re.search(r'到手价|到手多少|含运费|加上?运费', text) and not re.search(r'联网|网上', text):
+        return None
     patterns = {
         'smart_features': r'智能功能|智能', 'extended_length': r'展开|长度|多长',
+        'folded_length': r'(?:折叠|收纳|收起|折起|合拢)(?:来|后|时|的|总|有|是|大约|约|\s)*(?:长度|多长|长多少)',
         'telescopic': r'伸缩', 'weight': r'重量|多重',
         'total_price': r'价格|售价|多少钱', 'compatibility': r'兼容|适配什么'}
     explicit = [field for field, pattern in patterns.items() if re.search(pattern, text)]
     asked_fields = [field for field, pattern in patterns.items() if any(
         re.search(pattern, part) and re.search(r'吗|么|多少|多长|多重|什么|是否|能否|[？?]|查|核对', part)
         for part in re.split(r'[，,。；;\n]', text))]
-    previous = (previous_state or {}).get('shopping') or {}
-    old_obj = next((o for o in previous.get('objects', []) if o.get('id') == previous.get('current_object_id')), {})
-    old_identity = old_obj.get('identity') or {}
-    fresh_model = (model, identity.get('version', '')) != (old_identity.get('model'), old_identity.get('version', ''))
     lookup_request = bool(re.search(r'联网|网上|查询|查一下|重新查|最新|核对.*(?:参数|说明|功能|规格)', text))
-    attribute_question = bool(asked_fields)
-    newly_shown = fresh_model and (model.casefold() in text.casefold() or bool(state.get('images')))
-    # Old unresolved fields are not an instruction to search every subsequent turn.
-    if not (lookup_request or attribute_question or newly_shown):
+    if not (lookup_request or asked_fields):
         return None
     fields = sorted(set((explicit if lookup_request else asked_fields) or ['product_specifications']))
+    if 'folded_length' in fields and 'extended_length' in fields and '展开' not in text:
+        fields.remove('extended_length')
     # No personal history, budget, images or user utterance leaves this boundary.
     return json.dumps(dict(model=model, version=identity.get('version', ''),
         category=obj.get('category', 'unknown'), attributes=fields), ensure_ascii=False, sort_keys=True)

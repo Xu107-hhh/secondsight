@@ -27,11 +27,29 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         for text in ['我更在意轻便，预算20元以内', '不方便拿起来，可以先看资料吗？', '不知道，能换个办法吗？', '我不需要伸缩', '我希望能伸缩，可以记住吗？', '我更在意智能功能，便宜一点可以吗？', '谢谢']:
             self.assertIsNone(search_query(result(),'turn',text,previous),text)
 
-    async def test_new_model_auto_lookup_but_known_model_needs_an_attribute_question(self):
-        self.assertIsNotNone(search_query(result(),'turn','这是Test-42',None))
+    async def test_naming_a_model_alone_does_not_start_research(self):
+        self.assertIsNone(search_query(result(),'turn','这是Test-42',None))
         previous=copy.deepcopy(result()['state'])
         self.assertIsNone(search_query(result(),'turn','这是Test-42',previous))
         self.assertIsNotNone(search_query(result(),'turn','能伸缩吗？',previous))
+
+    async def test_image_reads_and_dialogue_guidance_do_not_search_previous_products(self):
+        for meta in ({'aid_image_read': True}, {'input_kind': 'help'}, {'input_kind': 'unclear'}, {'input_kind': 'evidence'}):
+            value = result()
+            value['meta'].update(meta)
+            self.assertIsNone(search_query(value, 'turn', '请查一下图上标出的价格'))
+
+    def test_delivered_price_needs_seller_terms(self):
+        self.assertIsNone(search_query(result(), 'turn', '图上写多少钱，加上运费到手多少？'))
+        self.assertIsNotNone(search_query(result(), 'turn', '请联网查一下这款公开的价格。'))
+
+    def test_search_preserves_folded_vs_extended_length(self):
+        for text, fields in [
+                ('请联网查这根折叠后有多长', ['folded_length']),
+                ('收纳长度是多少？', ['folded_length']),
+                ('请核对收纳长度和展开长度', ['extended_length', 'folded_length']),
+                ('展开长度多少？', ['extended_length'])]:
+            self.assertEqual(json.loads(search_query(result(), 'turn', text))['attributes'], fields)
 
     async def test_failed_query_cools_down_without_extra_wait_and_explicit_retry_can_search(self):
         calls=[]

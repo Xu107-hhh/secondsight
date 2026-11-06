@@ -29,9 +29,9 @@ PROFILES = {
         ('handling', '实际操作负担', '你在握持、摆动或展开收纳时，最需要照顾哪一点？', r'握|手腕|手指|单手|双手|疲|重|轻|收纳|折叠|接头'),
     ),
     'magnifier': (
-        ('task', '主要阅读任务', '你最常想看清什么，主要想自己看，还是听它读出来？', r'纸质|报纸|读书|看书|阅读|看字|看手机|看电脑|远处|听读|朗读|写字'),
+        ('task', '主要阅读任务', '你最常想看清什么，主要想自己看，还是听它读出来？', r'纸质|纸书|报纸|看报|读书|看书|阅读|看字|看手机|看电脑|远处|听读|听它(?:读|念)|朗读|写字'),
         ('effect', '实际阅读效果', '你以前试过什么放大或听读方式，哪些效果够用、哪些仍有困难？', r'(?:试过|试用|用过|放大后|调整后).{0,20}(?:清|效果|累|舒适)|放大.{0,8}(?:倍|才|能)|对比度|高对比|反色|读着累|识别效果'),
-        ('operation', '操作与使用环境', '你主要在桌面使用还是随身携带，操作或移动材料时有什么不方便？', r'桌上|桌面|手持|触屏|按键|单手|双手|携带|拿不稳|带出门'),
+        ('operation', '操作与使用环境', '你主要在桌面使用还是随身携带，操作或移动材料时有什么不方便？', r'桌上|桌面|桌边|书桌|手持|触屏|按键|单手|双手|携带|拿不稳|带出门'),
     ),
     'audio_player': (
         ('content', '内容来源与导入方式', '你平时想听的书主要从哪里获得，通常怎样放进设备？', r'MP3|DAISY|EPUB|USB|U盘|电脑.{0,8}(?:导入|文件)|导入|下载|书源|电台|有声平台'),
@@ -177,6 +177,20 @@ def confirmed_conditions(shopping):
             if r['key'] in allowed and r['status'] == 'answered' and 'condition:' + r['key'] in needs]
 
 
+def paper_reading_goal(quotes):
+    """A stated wish to hear printed text is already a usable selection criterion."""
+    use = '，'.join(quotes)
+    material = re.search(r'纸质(?:书|教材)|纸书|书本|报纸|看报|印刷(?:品|材料)|纸页', use)
+    listening = re.search(r'听(?:它|机器)?(?:读|念)|朗读|听书|念给我听|读给我听', use)
+    if not (material and listening) or re.search(r'(?:不想|不需要|不用|不要).{0,5}(?:听|朗读|念)', use):
+        return None
+    place = '在家' if '在家' in use else '在桌边' if re.search(r'桌边|桌上|桌前|书桌', use) else ''
+    item = '报纸' if material[0] in ('报纸', '看报') else material[0]
+    if re.search(r'看累|读累', use):
+        return f'你想{place}看{item}，累了再听。'
+    return f'你希望{place}听它读{item}。'
+
+
 def effective_topics(shopping):
     """Current category answers, with one revision/withdrawal rule for every reader."""
     profile = profile_category(shopping.get('category', 'unknown'))
@@ -232,6 +246,103 @@ def effective_needs(shopping):
     return needs
 
 
+def basis_request(text):
+    """Parse only follow-ups asking for an actual source, rather than a new product judgment."""
+    words = re.sub(r'[\s，,。！？?!]', '', text)
+    return re.fullmatch(r'(?:那|请问|请告诉我)?(?:上一条回答|刚才那句|(?:你)?(?:刚才)?(?:说的|说)?|这条)?'
+        r'(?P<model>PAS|PGS|Snow12|Luna6|它|这款|这根|这个)?(?:能|可以|支持)?'
+        r'(?P<field>折叠|收纳长度|重量|屏幕尺寸|朗读)?的?(?:依据|来源|出处)'
+        r'(?:是什么|在哪[里儿]?|是哪[里儿个]|从哪[里儿]来)?[啊呢吗么]*', words, re.I)
+
+
+def asks_for_brands(text):
+    """A request for options, as distinct from identifying the brand of an item."""
+    if re.search(r'(?:图[中里上]|照片上|包装上)|(?:这根|这款|这个).{0,5}(?:什么|啥|哪个)(?:品牌|牌子)', text):
+        return False
+    for clause in re.split(r'[，,。；;！？?!]', text):
+        if re.search(r'(?:不用|不要|不想|不需要|别|无需).{0,5}(?:推荐|介绍|列|说)|'
+                     r'(?:卖家|商家|客服|店员)(?:说|推荐)', clause):
+            continue
+        if re.search(r'(?:推荐|介绍|列举|列出|说说|说一下|先说|想知道).{0,24}(?:品牌|牌子)|'
+                     r'(?:哪些|几个|什么|啥|哪几[个家种]?).{0,8}(?:牌子|品牌).{0,6}(?:推荐|可选|可以选)|'
+                     r'(?:有哪些|有哪几[个家种]?|有啥|有别的|有其他).{0,12}(?:牌子|品牌)|(?:牌子|品牌)(?:有哪|推荐)|'
+                     r'(?:推荐|介绍)(?:一?下)?(?:几|两|三|2|3)[款根种家个]|有(?:什么|啥)?推荐吗', clause):
+            return True
+    return False
+
+
+def brand_ellipsis(text):
+    # Only inherit the last category if the user actually left out the product noun.
+    return re.fullmatch(r'(?:那|我说的是|我是说|我想要|我想|你|我|能不能|能|可以|请|帮|给|推荐|介绍|看看|先说|'
+                        r'想知道|有|还|再|其他|别的|不同的|哪|几|什么|哪些|啥|[两三个家款种]|品牌|牌子|选|吗|呢|[？?，,。\s])+', text)
+
+
+def social_act(words, has_image=False):
+    """Only a complete social turn is local. A greeting followed by a question stays a question."""
+    words = words.casefold()
+    ending = r'[呀啊啦哇哦哈]*'
+    if re.fullmatch(r'(?:那?先这样|好的?|好啦)?(?:谢谢|多谢|谢了|辛苦了)(?:你|您|啦|了)*' + ending, words):
+        return 'thanks'
+    if re.fullmatch(r'晚安' + ending, words):
+        return 'night'
+    if re.fullmatch(r'(?:再见|回头聊|拜拜)' + ending, words):
+        return 'bye'
+    if re.fullmatch(r'(?:你好|您好|嗨|哈喽|hello|hi)?(?:你|您)?(?:还在吗|在吗|听得见吗|能听到吗|听得到吗)' + ending, words):
+        return 'presence'
+    hello = re.fullmatch(r'(早上好|早安|早|上午好|中午好|下午好|晚上好|你好|您好|嗨|哈喽|hello|hi)' + ending, words)
+    if hello:
+        if hello[1] in ('你好', '您好', '嗨', '哈喽', 'hello', 'hi'):
+            return 'hello'
+        return '早上好' if hello[1] == '早' else hello[1]
+    if re.fullmatch(r'[你您](?:是谁|叫什么(?:名字)?|叫啥(?:名字)?)' + ending, words):
+        return 'identity'
+    if re.fullmatch(r'[你您](?:(?:最近|今天)(?:过得|过的)?(?:还好吗|好不好|怎么样)|累不累|忙不忙)' + ending, words):
+        return 'check_in'
+    if (not has_image or re.search(r'[你您]', words)) and re.fullmatch(
+            r'(?:(?:你好|您好|嗨|哈喽)[呀啊]?)?(?:你|您)?(?:今天|刚才)?'
+            r'吃(?:过)?(?:(?:[早午晚中]饭|[早午晚]餐|饭)(?:了?吗|了?没(?:有)?)|了吗|了?没(?:有)?)' + ending, words):
+        return 'meal'
+    return None
+
+
+SOCIAL_INSTRUCTION = ('纯寒暄用input_kind=off_topic，并选一个social_act：hello问好、presence确认在场、thanks致谢、'
+                      'bye告别、meal问助手吃饭、check_in关心助手近况、identity问助手是谁。'
+                      '其他跑题不填social_act。一句话里有实际辅具问题，照常回答那个问题。')
+
+
+def social_reply(act, topic, introduce):
+    if act == 'thanks':
+        return '不客气！'
+    if act == 'bye':
+        return '回头聊！'
+    if act == 'night':
+        return '晚安！'
+    if act == 'presence':
+        return '在呢，刚才说到' + topic + '，你接着说。' if topic else '在呢，你说。'
+    opener = {'hello': '你好！', 'meal': '谢谢惦记，我不用吃饭。', 'identity': '我叫看见。',
+              'check_in': '谢谢关心，我在呢。'}.get(act, act + '！')
+    if topic:
+        return opener + '咱们接着聊' + topic + '吧。'
+    return opener + '想挑辅具的话，说说你想用它做什么就行。' if introduce else opener
+
+
+def condition_ack(values):
+    quoted = '、'.join('“' + value + '”' for value in dict.fromkeys(values) if value and not QUESTION.search(value))
+    return '那就按你说的' + quoted + '来挑。' if quoted else ''
+
+
+def dialogue_prompt(kind, text):
+    if kind == 'help' and re.fullmatch(r'(?:这|那)个功能(?:怎么|如何|怎样)(?:使用|用)[啊呢。！？?! ]*', text):
+        return '你想问这个选辅具助手怎么用，还是商品的某个功能怎么用？'
+    if kind == 'help' and re.search(r'依据|来源|出处', text):
+        return '如果想核对刚才的说法，可以问“刚才的依据在哪”。'
+    if kind == 'help' and re.search(r'截图|卖家图|商品页|没有实物', text):
+        return '只有卖家截图也可以。可以把已有的图发来，或念一下型号和卖家原话；资料里没有写的，我会帮你整理成一句话问卖家。'
+    return {'help': '可以先说用途和预算，也可以念商品型号、卖家原话，或发一张已有的截图。',
+            'unclear': '刚才这句我没听清。你想了解这件辅具的哪一点？',
+            'off_topic': '挑辅具我可以帮上忙。比如想看清纸上的字，我们可以从这件事聊起。'}[kind]
+
+
 def guide(shopping, reply, text=''):
     current, reply = copy.deepcopy(shopping), copy.deepcopy(reply)
     if not current.get('dialogue_enabled') or not current.get('active') or current.get('pending_question_key'):
@@ -247,9 +358,9 @@ def guide(shopping, reply, text=''):
         recent = {r['value'] for r in current.get('clarifications', []) if r['quote'] in text}
         conditions = [(title, value) for title, value in conditions if value in recent]
     if conditions:
-        summary = '好，记下了：' + '；'.join('“' + value + '”' for _, value in conditions if value not in reply['answer']) + '。'
-        if summary != '好，记下了：。':
-            reply['answer'] = reply['answer'].rstrip() + '\n' + summary
+        summary = condition_ack(value for _, value in conditions if value not in reply['answer'])
+        if summary:
+            reply['answer'] = (reply['answer'].rstrip() + '\n' + summary).strip()
     for key in keys:
         record = records.get(key)
         if record and record['status'] != 'answered':
@@ -274,7 +385,7 @@ def guide(shopping, reply, text=''):
             question = '你更在意接头松动，还是使用中容易弯曲等问题？'
         asked.append(question_key)
         if question not in reply['answer']:
-            reply['answer'] = reply['answer'].rstrip() + '\n' + question
+            reply['answer'] = (reply['answer'].rstrip() + '\n' + question).strip()
         reply['next_steps'] = [question, *(v for v in product_steps if v != question)]
     else:
         count = len(current.get('objects', []))
@@ -289,7 +400,7 @@ def guide(shopping, reply, text=''):
             confirmed = inferred_keys(current, category) | {
                 key for key, record in records.items() if record['status'] == 'answered'}
             ready = all(key in confirmed for key in keys)
-            next_action = ('这些条件已记下，可以据此继续筛选合适的辅具。' if ready else
+            next_action = ('接下来可以按这些条件比较候选辅具了。' if ready else
                            '还有使用条件未确认，先保留这些缺口；你可以稍后补充，也可以提供商品材料继续了解。')
             if next_action not in reply['answer']:
                 reply['answer'] += '\n' + next_action

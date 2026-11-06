@@ -597,6 +597,7 @@ class TaskServiceTests(unittest.IsolatedAsyncioTestCase):
         result = await service.process_turn({"text": "帮我看放大器"})
         self.assertEqual(result["evidence"], [])
         self.assertIn("未通过核验", "".join(result["warnings"]))
+        self.assertNotIn("行程", result["answer"])
 
     async def test_domain_change_preserves_conditions_and_requires_aid_consent(self):
         service = self.service(

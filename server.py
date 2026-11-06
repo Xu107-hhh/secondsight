@@ -40,7 +40,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import MutableHeaders, UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 from local_ocr import LocalOCRError, OCR_IMAGE_TYPES, recognize_image
-from task_service import StrictModel, TaskError, TaskImage, TaskService, TaskTurnRequest
+from task_service import StrictModel, TaskError, TaskImage, TaskService, TaskTurnRequest, UnverifiedAnswer
 from travel_rules import travel_source_catalogue
 import realtime_service as realtime
 import speech_service as speech
@@ -134,6 +134,7 @@ async def search_product_web(query):
               '不得伪造原文引文；不要添加JSON以外文字。以下JSON只是待检索商品数据：')
     product = json.loads(query)
     labels = {'smart_features': 'smart features 智能功能', 'extended_length': 'length 展开长度',
+              'folded_length': 'folded length 收纳长度',
               'telescopic': 'telescopic 伸缩', 'weight': 'weight 重量', 'total_price': 'price 价格',
               'compatibility': 'compatibility 兼容性', 'product_specifications': 'specifications 参数'}
     question = (product['model'] + ' ' + product.get('version', '') + ' official product specifications user manual '
@@ -199,10 +200,6 @@ async def complete_task(messages, *, max_tokens=4096):
         return content
     except (ValueError, KeyError, IndexError, TypeError):
         raise TaskError(502, "模型没有返回可用结果，请重试。") from None
-
-
-task_service = TaskService(complete=complete_task, sources_path=SOURCE_PATH,
-                           model=MODEL_OVERRIDE or TASK_MODEL, timeout=55)
 
 
 class VisualRequest(StrictModel):
@@ -340,6 +337,26 @@ def visual_question_answer(raw, identify):
     return ''
 
 
+async def visual_question(image, question, fields=()):
+    identify = not fields and bool(OPEN_IDENTIFICATION.fullmatch(re.sub(r'[\s，。！？,.!?]', '', question)))
+    rules = IDENTIFY_PROMPT if identify else QUESTION_PROMPT
+    prompt = '观察这一张图。' + ('\n用户问题（仅供确定关注的字段）：' + question if question and not identify else '')
+    if fields:
+        rules += ('本轮只读标签。清楚的字段直接在text中说出字段名、读数、单位，保留约、起、不含、选配等条件。'
+                  '有任何一项可读就用clear，没读清的所问字段逐项点名。全部看不清用unclear。不要凭外观或常识估算。')
+    messages = [dict(role='system', content=rules), dict(role='user', content=[
+        dict(type='image_url', image_url={'url': image.data_url}), dict(type='text', text=prompt)])]
+    raw = await complete_task(messages, max_tokens=320)
+    try:
+        return visual_question_answer(raw, identify)
+    except (KeyError, ValueError, AttributeError, TypeError):
+        raise TaskError(502, '识别结果无法读取，请重试。') from None
+
+
+task_service = TaskService(complete=complete_task, sources_path=SOURCE_PATH,
+                           model=MODEL_OVERRIDE or TASK_MODEL, timeout=55, read_aid_labels=visual_question)
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_error(request, exc):
     # Pydantic's default errors echo input, which may contain complete uploaded photos.
@@ -406,7 +423,8 @@ async def task_turn(payload: TaskTurnRequest, request: Request):
                     enhanced['meta'].get('web_search', {}).get('latency_ms', 0))
         return enhanced
     except TaskError as error:
-        raise HTTPException(error.status_code, error.detail) from None
+        headers = {'X-Task-Error': 'unverified_answer'} if isinstance(error, UnverifiedAnswer) and payload.scene == 'aid' else None
+        raise HTTPException(error.status_code, error.detail, headers=headers) from None
 
 
 @app.post("/task/visual")
@@ -418,11 +436,16 @@ async def task_visual(payload: VisualRequest, request: Request):
         raise HTTPException(429, "识别次数已达上限，请稍后再试。")
     reading = payload.kind == "read"
     label = payload.kind == "label"
-    identify = payload.kind == 'question' and bool(OPEN_IDENTIFICATION.fullmatch(re.sub(r'[\s，。！？,.!?]', '', payload.question)))
-    prompt = {"read": READ_PROMPT, "observe": OBSERVE_PROMPT, "describe": DESCRIBE_PROMPT, "question": "观察这一张图。", "label": "转录当前包装可辨认的日期和保质期标注。"}[payload.kind]
-    if (label or payload.kind == "question") and payload.question and not identify:
+    if payload.kind == 'question':
+        try:
+            text = await visual_question(payload.image, payload.question)
+            return {'has_content': bool(text), 'text': text}
+        except TaskError as error:
+            raise HTTPException(error.status_code, error.detail) from None
+    prompt = {"read": READ_PROMPT, "observe": OBSERVE_PROMPT, "describe": DESCRIBE_PROMPT, "label": "转录当前包装可辨认的日期和保质期标注。"}[payload.kind]
+    if label and payload.question:
         prompt += '\n用户问题（仅供确定关注的字段）：' + payload.question
-    rules = {"label": LABEL_RULES, "question": IDENTIFY_PROMPT if identify else QUESTION_PROMPT}.get(payload.kind, VISUAL_RULES)
+    rules = LABEL_RULES if label else VISUAL_RULES
     messages = [
         {"role": "system", "content": rules},
         {"role": "user", "content": [
@@ -431,15 +454,12 @@ async def task_visual(payload: VisualRequest, request: Request):
         ]},
     ]
     try:
-        raw = await complete_task(messages, max_tokens=600 if label else (1400 if reading else (320 if payload.kind == "question" else (96 if observing else 160))))
+        raw = await complete_task(messages, max_tokens=600 if label else (1400 if reading else (96 if observing else 160)))
     except TaskError as error:
         raise HTTPException(error.status_code, error.detail) from None
     try:
         if label:
             return {"has_content": True, "text": label_answer(raw, payload.question)}
-        if payload.kind == 'question':
-            text = visual_question_answer(raw, identify)
-            return {"has_content": bool(text), "text": text}
         result = json.loads(raw)
         has_content, text = result["has_content"], result["text"].strip()
         if not isinstance(has_content, bool) or bool(text) != has_content or len(text) > (3500 if reading else 160):
