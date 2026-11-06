@@ -277,6 +277,60 @@ def brand_ellipsis(text):
                         r'想知道|有|还|再|其他|别的|不同的|哪|几|什么|哪些|啥|[两三个家款种]|品牌|牌子|选|吗|呢|[？?，,。\s])+', text)
 
 
+def social_act(words, has_image=False):
+    """Only a complete social turn is local. A greeting followed by a question stays a question."""
+    words = words.casefold()
+    ending = r'[呀啊啦哇哦哈]*'
+    if re.fullmatch(r'(?:那?先这样|好的?|好啦)?(?:谢谢|多谢|谢了|辛苦了)(?:你|您|啦|了)*' + ending, words):
+        return 'thanks'
+    if re.fullmatch(r'晚安' + ending, words):
+        return 'night'
+    if re.fullmatch(r'(?:再见|回头聊|拜拜)' + ending, words):
+        return 'bye'
+    if re.fullmatch(r'(?:你好|您好|嗨|哈喽|hello|hi)?(?:你|您)?(?:还在吗|在吗|听得见吗|能听到吗|听得到吗)' + ending, words):
+        return 'presence'
+    hello = re.fullmatch(r'(早上好|早安|早|上午好|中午好|下午好|晚上好|你好|您好|嗨|哈喽|hello|hi)' + ending, words)
+    if hello:
+        if hello[1] in ('你好', '您好', '嗨', '哈喽', 'hello', 'hi'):
+            return 'hello'
+        return '早上好' if hello[1] == '早' else hello[1]
+    if re.fullmatch(r'[你您](?:是谁|叫什么(?:名字)?|叫啥(?:名字)?)' + ending, words):
+        return 'identity'
+    if re.fullmatch(r'[你您](?:(?:最近|今天)(?:过得|过的)?(?:还好吗|好不好|怎么样)|累不累|忙不忙)' + ending, words):
+        return 'check_in'
+    if (not has_image or re.search(r'[你您]', words)) and re.fullmatch(
+            r'(?:(?:你好|您好|嗨|哈喽)[呀啊]?)?(?:你|您)?(?:今天|刚才)?'
+            r'吃(?:过)?(?:(?:[早午晚中]饭|[早午晚]餐|饭)(?:了?吗|了?没(?:有)?)|了吗|了?没(?:有)?)' + ending, words):
+        return 'meal'
+    return None
+
+
+SOCIAL_INSTRUCTION = ('纯寒暄用input_kind=off_topic，并选一个social_act：hello问好、presence确认在场、thanks致谢、'
+                      'bye告别、meal问助手吃饭、check_in关心助手近况、identity问助手是谁。'
+                      '其他跑题不填social_act。一句话里有实际辅具问题，照常回答那个问题。')
+
+
+def social_reply(act, topic, introduce):
+    if act == 'thanks':
+        return '不客气！'
+    if act == 'bye':
+        return '回头聊！'
+    if act == 'night':
+        return '晚安！'
+    if act == 'presence':
+        return '在呢，刚才说到' + topic + '，你接着说。' if topic else '在呢，你说。'
+    opener = {'hello': '你好！', 'meal': '谢谢惦记，我不用吃饭。', 'identity': '我叫看见。',
+              'check_in': '谢谢关心，我在呢。'}.get(act, act + '！')
+    if topic:
+        return opener + '咱们接着聊' + topic + '吧。'
+    return opener + '想挑辅具的话，说说你想用它做什么就行。' if introduce else opener
+
+
+def condition_ack(values):
+    quoted = '、'.join('“' + value + '”' for value in dict.fromkeys(values) if value and not QUESTION.search(value))
+    return '那就按你说的' + quoted + '来挑。' if quoted else ''
+
+
 def dialogue_prompt(kind, text):
     if kind == 'help' and re.fullmatch(r'(?:这|那)个功能(?:怎么|如何|怎样)(?:使用|用)[啊呢。！？?! ]*', text):
         return '你想问这个选辅具助手怎么用，还是商品的某个功能怎么用？'
@@ -284,10 +338,9 @@ def dialogue_prompt(kind, text):
         return '如果想核对刚才的说法，可以问“刚才的依据在哪”。'
     if kind == 'help' and re.search(r'截图|卖家图|商品页|没有实物', text):
         return '只有卖家截图也可以。可以把已有的图发来，或念一下型号和卖家原话；资料里没有写的，我会帮你整理成一句话问卖家。'
-    return {'small_talk': '我不用吃饭，谢谢你问。想聊什么辅具，可以直接跟我说。',
-            'help': '可以先说用途和预算，也可以念商品型号、卖家原话，或发一张已有的截图。',
+    return {'help': '可以先说用途和预算，也可以念商品型号、卖家原话，或发一张已有的截图。',
             'unclear': '刚才这句我没听清。你想了解这件辅具的哪一点？',
-            'off_topic': '这里可以选辅具。你想解决什么使用困难，或想接着核对哪件商品？'}[kind]
+            'off_topic': '挑辅具我可以帮上忙。比如想看清纸上的字，我们可以从这件事聊起。'}[kind]
 
 
 def guide(shopping, reply, text=''):
@@ -305,8 +358,8 @@ def guide(shopping, reply, text=''):
         recent = {r['value'] for r in current.get('clarifications', []) if r['quote'] in text}
         conditions = [(title, value) for title, value in conditions if value in recent]
     if conditions:
-        summary = '好，记下了：' + '；'.join('“' + value + '”' for _, value in conditions if value not in reply['answer']) + '。'
-        if summary != '好，记下了：。':
+        summary = condition_ack(value for _, value in conditions if value not in reply['answer'])
+        if summary:
             reply['answer'] = (reply['answer'].rstrip() + '\n' + summary).strip()
     for key in keys:
         record = records.get(key)
@@ -347,7 +400,7 @@ def guide(shopping, reply, text=''):
             confirmed = inferred_keys(current, category) | {
                 key for key, record in records.items() if record['status'] == 'answered'}
             ready = all(key in confirmed for key in keys)
-            next_action = ('这些条件已记下，可以据此继续筛选合适的辅具。' if ready else
+            next_action = ('接下来可以按这些条件比较候选辅具了。' if ready else
                            '还有使用条件未确认，先保留这些缺口；你可以稍后补充，也可以提供商品材料继续了解。')
             if next_action not in reply['answer']:
                 reply['answer'] += '\n' + next_action

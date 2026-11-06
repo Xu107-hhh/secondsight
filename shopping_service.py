@@ -724,7 +724,7 @@ def decision_reply(shopping: dict, compare: bool = False) -> dict:
         parts.append('你优先考虑“' + needs['priority'] + '”。')
     constraints = shopping.get('action_constraints', [])
     if constraints:
-        parts.append('已记下你说明的限制：“' + '、'.join(c['quote'] for c in constraints) + '”；可以只用现有材料核对。')
+        parts.append('你提到“' + '、'.join(c['quote'] for c in constraints) + '”，可以只用现有材料核对。')
     if not objects:
         parts.append('还没有具体商品也没关系，我们先看看你需要什么。')
         question = ('有候选时，可以提供型号、商品说明或卖家回复，先核对能否满足“' + goal + '”。' if goal else
@@ -1098,6 +1098,15 @@ def render_reply(shopping: dict, action: dict, attribute: dict | None) -> dict:
                 evidence=list({e['source_id']: e for e in evidence}.values()))
 
 
+def _budget_ack(budget, corrected=False):
+    amount = budget.removeprefix('预算')
+    if amount.startswith('最多花'):
+        return '这次就挑不超过' + amount.removeprefix('最多花') + '的。'
+    if corrected:
+        return '好，预算改成' + amount + '，接下来按这个范围挑。'
+    return '那这次就按' + amount + '的预算来挑。'
+
+
 def guide_reply(current: dict, reply: dict, update: ShoppingUpdate, text: str, fields=()):
     """Choose one follow-up: the current evidence question or a personal topic."""
     current = copy.deepcopy(current)
@@ -1118,7 +1127,7 @@ def guide_reply(current: dict, reply: dict, update: ShoppingUpdate, text: str, f
         budget = next((n.value for n in update.needs if n.key == 'budget'), None)
         if budget and aid_dialogue.effective_needs(current).get('budget') == budget:
             current['dialogue_pending'] = None
-            answer = '记下了，' + ('' if budget.startswith('最多花') else '预算') + budget.removeprefix('预算') + '。'
+            answer = _budget_ack(budget, update.intent == 'correct')
             return current, dict(answer=answer, missing=[], next_steps=[], evidence=[])
     if (not obj and current.get('category') == 'cane' and not re.search(r'哪一|哪个|哪种|吗|如何|[？?]', text)
             and re.search(r'(?:放进|装进|塞进|收到).{0,5}(?:背包|书包)', text)
@@ -1126,7 +1135,7 @@ def guide_reply(current: dict, reply: dict, update: ShoppingUpdate, text: str, f
         budget = aid_dialogue.effective_needs(current).get('budget')
         line = '想把盲杖放进背包，要核对折好后的收纳长度。'
         if budget and '预算' in text:
-            line = '记下了，预算' + budget.removeprefix('预算') + '。' + line
+            line = _budget_ack(budget) + line
         ask = '有候选的型号或卖家说明吗？念给我听就行。'
         return current, dict(answer=line + ask, evidence=[], missing=['候选盲杖的收纳长度'], next_steps=[ask])
     if needs_only(current, update, fields):

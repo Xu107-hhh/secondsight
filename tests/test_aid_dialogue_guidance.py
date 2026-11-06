@@ -19,7 +19,7 @@ class DialogueGuidanceTests(unittest.IsolatedAsyncioTestCase):
         for question in ('你吃饭了吗？', '您好，您吃过晚饭了吗？', '吃饭了没？'):
             result = await svc.process_turn(dict(scene='aid', state=known['state'], text=question))
             self.assertEqual((result['meta']['llm_calls'], result['state'], result['evidence']), (0, known['state'], []))
-            self.assertIn('辅具', result['speech'])
+            self.assertIn('盲杖', result['speech'])
         frame = await svc.process_turn(dict(scene='aid', state=known['state'], text='你吃饭了吗？', images=[image()]))
         self.assertEqual((frame['meta']['llm_calls'], frame['state']), (0, known['state']))
         self.assertEqual(complete.messages, [])
@@ -28,6 +28,36 @@ class DialogueGuidanceTests(unittest.IsolatedAsyncioTestCase):
         result = await TaskService(Complete()).process_turn(dict(scene='aid',
             text='你吃饭了吗？先给我推荐几个盲杖牌子。'))
         self.assertIn('Ambutech', result['answer'])
+
+    async def test_social_turns_acknowledge_the_speaker_then_resume_only_when_appropriate(self):
+        svc = TaskService(Complete())
+        fresh = await svc.process_turn(dict(scene='aid', text='晚上好呀！'))
+        self.assertTrue(fresh['speech'].startswith('晚上好'))
+        self.assertIn('辅具', fresh['speech'])
+        meal = await svc.process_turn(dict(scene='aid', text='你吃饭了吗？', state=fresh['state']))
+        self.assertIn('惦记', meal['speech'])
+        self.assertNotIn('想挑辅具', meal['speech'])
+        self.assertEqual(meal['state'], fresh['state'])
+        first = await svc.process_turn(dict(scene='aid', text='我想买一根结实的盲杖。', state=fresh['state']))
+        for text, opener in [('你还在吗？','在'), ('谢谢你呀！','不客气'), ('那先这样，谢谢你。','不客气')]:
+            result = await svc.process_turn(dict(scene='aid', text=text, state=first['state']))
+            self.assertTrue(result['speech'].startswith(opener), result['speech'])
+            self.assertEqual((result['state'], result['meta']['llm_calls']), (first['state'], 0))
+            if opener == '在':
+                self.assertIn('盲杖', result['speech'])
+            else:
+                self.assertNotRegex(result['speech'], '辅具|盲杖|[？?]')
+        mixed = await svc.process_turn(dict(scene='aid', text='谢谢你，再推荐几个盲杖品牌。', state=first['state']))
+        self.assertEqual(len(mixed['evidence']), 2)
+
+    async def test_unfamiliar_social_phrasing_can_use_the_same_safe_reply(self):
+        svc = TaskService(Complete(json.dumps(dict(input_kind='off_topic', social_act='thanks', answer='未经核实的商品')),
+                                   json.dumps(dict(input_kind='off_topic', social_act='任意文本'))))
+        thanks = await svc.process_turn(dict(scene='aid', text='这可帮了我大忙。'))
+        self.assertEqual((thanks['speech'], thanks['meta']['llm_calls']), ('不客气！', 1))
+        other = await svc.process_turn(dict(scene='aid', text='今天午饭做些什么好？', state=thanks['state']))
+        self.assertNotIn('任意文本', other['speech'])
+        self.assertEqual(other['state'], thanks['state'])
 
     async def test_user_bag_dimension_is_not_a_cane_spec_and_source_remains_traceable(self):
         cases = Complete(product(question_attribute='extended_length', details=[dict(
@@ -101,12 +131,12 @@ class DialogueGuidanceTests(unittest.IsolatedAsyncioTestCase):
         svc = TaskService(cases)
         first = await svc.process_turn(dict(scene='aid', text='PAS盲杖能折叠吗'))
         result = await svc.process_turn(dict(scene='aid', state=first['state'], text='预算两百元以内'))
-        self.assertEqual(result['answer'], '记下了，预算两百元以内。')
+        self.assertEqual(result['answer'], '那这次就按两百元以内的预算来挑。')
         self.assertEqual(result['meta']['llm_calls'], 0)
         self.assertFalse(result['evidence'])
         self.assertEqual(result['state']['shopping']['objects'][0]['identity']['model'], 'PAS')
         changed = await svc.process_turn(dict(scene='aid', state=result['state'], text='预算改成三百元以内。'))
-        self.assertEqual(changed['answer'], '记下了，预算三百元以内。')
+        self.assertEqual(changed['answer'], '好，预算改成三百元以内，接下来按这个范围挑。')
         self.assertEqual(changed['meta']['llm_calls'], 0)
 
     async def test_seller_screenshot_guidance_survives_a_followup(self):
