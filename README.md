@@ -22,9 +22,11 @@ license: Apache License 2.0
 
 # 看见 SecondSight V3.3 候选版
 
-以视障用户为核心，帮助读懂辅具商品信息、查清适用的出行规定。直接输入或粘贴问题，也可以添加商品截图、拍照或说话，不要求先填写用户档案。各场景共用输入方式；手动切换场景会先确认，再开始新任务并清空本次照片、草稿和回答。
+看见帮助视障用户读懂辅具商品信息、查询出行规定。手机和电脑共用三个入口：**帮我看、选辅具、查出行**。同一页面内切换会保留各场景的对话和草稿，离开时停止收音与播报；刷新页面会结束这次会话。
 
-手机打开先进入取景页，可以「帮我看」「买对辅具」或「出行准备」。语音、相册和文字可直接操作。协作基线为GitHub `master`，实际版本见 `VERSION`。[四人总入口#8](https://github.com/Xu107-hhh/secondsight/issues/8)、[V3.3计划](docs/v3.3-plan.md)和[协作指南](docs/团队协作指南.md)记录任务与验收。指定 Intel 电脑的安装步骤见 [V3 赛前交接](docs/v3-prep.md)。
+手机进入「帮我看」会取景；「选辅具」在点「拍商品」时才开相机，点「连续聊」才开麦。「查出行」可直接说话或输入问题，也可按交通方式查询。手机按住说话后松手发送，电脑点击麦克风开始、再点一次发送；原有文字草稿单独保留。
+
+本轮协作候选为 `3.3.0-rc.18`，已整合 rc.17 相机修复与辅具选购分支。队友可用 `git fetch origin`、`git switch --track origin/integrate/v33-rc18` 获取，之后从该提交新建自己的功能分支。[四人总入口#8](https://github.com/Xu107-hhh/secondsight/issues/8)、[V3.3计划](docs/v3.3-plan.md)和[协作指南](docs/团队协作指南.md)记录任务与验收。指定 Intel 电脑的安装步骤见 [V3 赛前交接](docs/v3-prep.md)。
 
 本地rc.8降低对话气泡背景不透明度，移除手机悬浮停止按钮及过程小字，接入边录边转写和统一Serena流式播报。实时视觉问题在原对话中核对本轮取景，主语音键可打断；普通模型经同题比较暂保留3.8 Flash。[rc.8本地验收记录](docs/v3.3-fluid-voice.md)说明真实云端与手机验收的边界。此前[rc.7对话流记录](docs/v3.3-conversation.md)和[rc.6修复记录](docs/v3.3-mobile-flow.md)保留。
 
@@ -48,9 +50,9 @@ license: Apache License 2.0
 
 当前来源展示验证见[rc.8 出行依据展示](docs/v3.3-source-display.md)。语音与手机连接记录见[rc.7 手机测试与语音修复](docs/v3.3-phone-test.md)。历史记录：[rc.6 分类出行与双端验证](docs/v3.3-travel-modes.md)、[V3.3验证记录](docs/v3.3-verification.md)、[rc.5 出行简化](docs/v3.3-accessible-travel.md)。当前整合候选在本机验收；可选 HTTPS 手机测试通道按需另行开启。正式线上版本仍以其 `release.json` 为准。
 
-当前源码候选为 **3.3.0-rc.17**。OPPO 系统浏览器、OPPO 夸克和华为 Edge 已完成 USB 取景验收，见[镜头选择与真机记录](docs/v3.3-camera-field.md)。本版也包含[实时连接恢复与按当前画面认物](docs/v3.3-realtime-object.md)。魔搭最近一次发布记录为 [rc.14](docs/v3.3-release-rc14.md)，线上实际版本以其 `release.json` 为准。
+**3.3.0-rc.17 的取景验收**：OPPO 系统浏览器、OPPO 夸克和华为 Edge 已完成 USB 取景验收，见[镜头选择与真机记录](docs/v3.3-camera-field.md)。本版也包含[实时连接恢复与按当前画面认物](docs/v3.3-realtime-object.md)。魔搭最近一次发布记录为 [rc.14](docs/v3.3-release-rc14.md)，线上实际版本以其 `release.json` 为准。
 
-帮我看与出行的[公共基础](docs/v3.3-shared-foundation.md)已通过 PR #19 交付；辅具新版另行接入。手机进入“帮我看”自动开启后置取景，优先选择可识别的常规主摄并按能力申请高清（[相机修复记录](docs/v3.3-camera-field.md)），底色与其他功能统一，取景底栏透明、更多菜单按状态精简（[rc.11说明](docs/v3.3-compact-menu.md)）；桌面保留手动开启。权限失败、后台恢复与上传照片的行为见[相机与米白界面记录](docs/v3.3-look-camera.md)。
+帮我看与出行的[公共基础](docs/v3.3-shared-foundation.md)已通过 PR #19 交付；rc.18 已整合辅具选购。手机进入“帮我看”自动开启后置取景，优先选择可识别的常规主摄并按能力申请高清（[相机修复记录](docs/v3.3-camera-field.md)），底色与其他功能统一，取景底栏透明、更多菜单按状态精简（[rc.11说明](docs/v3.3-compact-menu.md)）；桌面保留手动开启。权限失败、后台恢复与上传照片的行为见[相机与米白界面记录](docs/v3.3-look-camera.md)。
 
 ## 怎样使用
 
