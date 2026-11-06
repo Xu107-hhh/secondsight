@@ -232,6 +232,27 @@ def effective_needs(shopping):
     return needs
 
 
+def basis_request(text):
+    """Parse only follow-ups asking for an actual source, rather than a new product judgment."""
+    words = re.sub(r'[\s，,。！？?!]', '', text)
+    return re.fullmatch(r'(?:那|请问|请告诉我)?(?:上一条回答|刚才那句|(?:你)?(?:刚才)?(?:说的|说)?|这条)?'
+        r'(?P<model>PAS|PGS|Snow12|Luna6|它|这款|这根|这个)?(?:能|可以|支持)?'
+        r'(?P<field>折叠|收纳长度|重量|屏幕尺寸|朗读)?的?(?:依据|来源|出处)'
+        r'(?:是什么|在哪[里儿]?|是哪[里儿个]|从哪[里儿]来)?[啊呢吗么]*', words, re.I)
+
+
+def dialogue_prompt(kind, text):
+    if kind == 'help' and re.fullmatch(r'(?:这|那)个功能(?:怎么|如何|怎样)(?:使用|用)[啊呢。！？?! ]*', text):
+        return '你想问这个选辅具助手怎么用，还是商品的某个功能怎么用？'
+    if kind == 'help' and re.search(r'依据|来源|出处', text):
+        return '如果想核对刚才的说法，可以问“刚才的依据在哪”。'
+    if kind == 'help' and re.search(r'截图|卖家图|商品页|没有实物', text):
+        return '只有卖家截图也可以。可以把已有的图发来，或念一下型号和卖家原话；资料里没有写的，我会帮你整理成一句话问卖家。'
+    return {'help': '可以先说用途和预算，也可以念商品型号、卖家原话，或发一张已有的截图。',
+            'unclear': '刚才这句我没听清。你想了解这件辅具的哪一点？',
+            'off_topic': '这里可以选辅具。你想解决什么使用困难，或想接着核对哪件商品？'}[kind]
+
+
 def guide(shopping, reply, text=''):
     current, reply = copy.deepcopy(shopping), copy.deepcopy(reply)
     if not current.get('dialogue_enabled') or not current.get('active') or current.get('pending_question_key'):
