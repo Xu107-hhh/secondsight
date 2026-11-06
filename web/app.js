@@ -933,11 +933,15 @@
     let localVoice = localOnly && window.speechSynthesis?.getVoices?.().find(voice => voice.localService && language.test(voice.lang));
     if (localOnly && !localVoice) { finish(); status('没有可用的本地朗读语音，可以查看原文。'); return; }
     if (!localOnly && cloudSpeech) {
+      const segments = splitSpeech(text, 200);
+      let prepared;
       try {
-        for (const part of splitSpeech(text, 200)) {
+        for (const [index, part] of segments.entries()) {
           if (!current()) return;
-          await cloudSpeech.speak(part, { signal: controller.signal, rate: prefs.rate, onStart: () => {
+          const preparedResponse = prepared; prepared = null;
+          await cloudSpeech.speak(part, { signal: controller.signal, rate: prefs.rate, preparedResponse, onStart: () => {
             if (!current()) return;
+            if (index + 1 < segments.length) prepared = cloudSpeech.prepare?.(segments[index + 1], { signal: controller.signal });
             control.textContent = '重听回答';
             window.performance?.mark?.('secondsight.voice.playing');
             if (!quiet) status('正在朗读');
@@ -945,7 +949,10 @@
         }
       } catch (error) {
         if (current()) status(error.message || '语音暂未播放，请从“更多”重听，或阅读回答。', true);
-      } finally { if (current()) finish(); }
+      } finally {
+        const active = current(); controller.abort();
+        if (active) finish();
+      }
       return;
     }
     if (!quiet) status('正在准备朗读。');

@@ -135,11 +135,13 @@ test('ASR errors reject and bounded startup audio cannot grow forever', async ()
   const failure = fixture(), failed = failure.speech.startRecording(); await failed.ready;
   failure.event({ type: 'error', message: '语音暂不可用' }); await assert.rejects(failed.finish(), /语音暂不可用/);
 });
-test('TTS starts from the stream, preserves odd bytes, and waits for audible playback end', async () => {
+test('TTS starts after a 20ms frame, preserves odd bytes, and waits for audible playback end', async () => {
   const audio = audioResponse(), s = fixture({ response: audio.response }); let started = 0, done = false;
   const playing = s.speech.speak('你好', { rate: 1.25, onStart: () => started++ }).then(() => { done = true; }); await tick();
-  audio.chunk([0, 64, 0]); await tick(); assert.equal(s.nodes.length, 1); assert.equal(s.nodes[0].buffer.getChannelData()[0], 0.5);
-  audio.chunk([128]); await tick(); assert.equal(s.nodes.length, 2); assert.equal(s.nodes[1].buffer.getChannelData()[0], -1);
+  audio.chunk([0, 64, 0]); await tick(); assert.equal(s.nodes.length, 0);
+  audio.chunk([128, ...new Array(956).fill(0)]); await tick(); assert.equal(s.nodes.length, 1);
+  assert.ok(Math.abs(s.nodes[0].buffer.getChannelData()[0] - 0.425) < 0.00001);
+  assert.ok(Math.abs(s.nodes[0].buffer.getChannelData()[1] + 0.85) < 0.00001);
   assert.equal(s.nodes[0].playbackRate.value, 1.25); assert.equal(started, 0);
   s.contexts[0].currentTime = 1;
   for (const timer of [...s.timers.values()].filter(item => item.ms <= 50)) timer.fn();
@@ -150,7 +152,7 @@ test('TTS starts from the stream, preserves odd bytes, and waits for audible pla
 test('TTS abort stops queued sources and blocks late chunks', async () => {
   const audio = audioResponse(), s = fixture({ response: audio.response }), controller = new AbortController();
   const playing = s.speech.speak('你好', { signal: controller.signal }); await tick();
-  audio.chunk([0, 1, 0, 2]); await tick(); assert.equal(s.nodes.length, 1);
+  audio.chunk(new Uint8Array(960).fill(1)); await tick(); assert.equal(s.nodes.length, 1);
   controller.abort(); await assert.rejects(playing, { name: 'AbortError' });
   audio.chunk([0, 4]); await tick(); assert.equal(s.nodes.length, 1); assert.ok(s.nodes.every(node => node.stopped));
   assert.equal(audio.reader.cancelled, true); assert.equal(s.contexts[0].closed, true); assert.equal(s.timers.size, 0);
@@ -163,6 +165,17 @@ test('TTS explains quota and connection failures without reading provider error 
     assert.equal(s.nodes.length, 0);
   }
 });
+
+test('a prepared stream is reused without a duplicate synthesis request', async () => {
+  const audio = audioResponse(), s = fixture({ response: audio.response }), controller = new AbortController();
+  assert.equal(typeof s.speech.prepare, 'function');
+  const preparedResponse = s.speech.prepare('下一段', { signal: controller.signal });
+  const playing = s.speech.speak('下一段', { signal: controller.signal, preparedResponse }); await tick();
+  assert.equal(s.requests.length, 1);
+  assert.equal(s.requests[0][1].signal, controller.signal);
+  audio.chunk(new Uint8Array(960).fill(1)); await tick(); audio.end(); await tick();
+  s.nodes.forEach(node => node.end()); await playing;
+});
 test('TTS abort before a delayed response never schedules audio', async () => {
   const response = deferred(), audio = audioResponse(), s = fixture({ fetch: () => response.promise }), controller = new AbortController();
   const playing = s.speech.speak('你好', { signal: controller.signal }); controller.abort();
@@ -173,14 +186,14 @@ test('gesture-prepared output context survives playback and abort; dispose close
   const audio = audioResponse(), s = fixture({ response: audio.response }), controller = new AbortController();
   s.speech.preparePlayback(); assert.equal(s.contexts.length, 1);
   const playing = s.speech.speak('你好', { signal: controller.signal }); await tick();
-  audio.chunk([0, 1]); await tick(); controller.abort(); await assert.rejects(playing, { name: 'AbortError' });
+  audio.chunk(new Uint8Array(960).fill(1)); await tick(); controller.abort(); await assert.rejects(playing, { name: 'AbortError' });
   assert.equal(s.contexts.length, 1); assert.equal(s.contexts[0].closed, false);
   assert.ok(s.nodes.every(node => node.stopped)); s.speech.dispose(); assert.equal(s.contexts[0].closed, true);
 });
 test('TTS abort before scheduled start never reports playback starting', async () => {
   const audio = audioResponse(), s = fixture({ response: audio.response }), controller = new AbortController(); let started = 0;
   const playing = s.speech.speak('你好', { signal: controller.signal, onStart: () => started++ }); await tick();
-  audio.chunk([0, 1]); await tick(); const timers = [...s.timers.values()].filter(timer => timer.ms <= 50);
+  audio.chunk(new Uint8Array(960).fill(1)); await tick(); const timers = [...s.timers.values()].filter(timer => timer.ms <= 50);
   controller.abort(); await assert.rejects(playing, { name: 'AbortError' }); s.contexts[0].currentTime = 1;
   timers.forEach(timer => timer.fn()); assert.equal(started, 0);
 });
@@ -192,10 +205,25 @@ test('a stalled TTS stream fails promptly and cancels pending reads', async () =
 test('truncated TTS and malformed odd final byte reject and silence queued playback', async () => {
   for (const failure of ['read', 'odd']) {
     const audio = audioResponse(), s = fixture({ response: audio.response }), playing = s.speech.speak('你好'); await tick();
-    audio.chunk([0, 1, 3]); await tick();
+    audio.chunk([...new Uint8Array(960).fill(1), 3]); await tick();
     if (failure === 'read') audio.fail(new Error('incomplete stream')); else audio.end();
     await assert.rejects(playing); assert.ok(s.nodes.every(node => node.stopped)); assert.equal(s.contexts[0].closed, true);
   }
+});
+
+test('TTS flushes a short final frame once, while abort discards buffered speech', async () => {
+  const audio = audioResponse(), s = fixture({ response: audio.response });
+  const playing = s.speech.speak('短句'); await tick();
+  audio.chunk([0, 32, 0, 64]); await tick(); assert.equal(s.nodes.length, 0);
+  audio.end(); await tick();
+  assert.equal(s.nodes.length, 1); assert.equal(s.nodes[0].buffer.getChannelData().length, 2);
+  s.nodes[0].end(); await playing;
+
+  const interrupted = audioResponse(), stopped = fixture({ response: interrupted.response }), controller = new AbortController();
+  const cancelled = stopped.speech.speak('取消', { signal: controller.signal }); await tick();
+  interrupted.chunk([0, 32]); await tick(); controller.abort();
+  await assert.rejects(cancelled, { name: 'AbortError' });
+  interrupted.end(); await tick(); assert.equal(stopped.nodes.length, 0);
 });
 test('AudioWorklet retains tail samples and flushes once on release', () => {
   let Processor; const posted = [];
