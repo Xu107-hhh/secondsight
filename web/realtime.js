@@ -180,7 +180,7 @@
         session.updateSent = send(session, { type: 'session.update', session: {
           modalities: ['text', 'audio'], input_audio_format: 'pcm', output_audio_format: 'pcm',
           audio: { output: { voice: 'Serena' } },
-          input_audio_transcription: { model: 'qwen3-asr-flash-realtime' }, smooth_output: false,
+          input_audio_transcription: { model: 'qwen3-asr-flash-realtime' },
           instructions: session.instructions,
           turn_detection: { type: 'semantic_vad', prefix_padding_ms: 500, silence_duration_ms: 800, threshold: 0.5, interrupt_response: true, create_response: true },
         } });

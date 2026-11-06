@@ -1990,3 +1990,14 @@ test('selected preview delegates optional quality configuration to the shared ca
   ui.get('open-camera').click(); await tick();
   assert.equal(configured.length, 1); assert.equal(configured[0][0], media); assert.equal(configured[0][1](), true);
 });
+
+
+test('all scene realtime instructions fit a small UTF8 control message and retain evidence boundaries', async () => {
+  for (const scene of ['look', 'aid', 'travel']) {
+    const ui = page(); if (scene !== 'look') ui.get('scene-' + scene).click();
+    ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+    const instructions = ui.realtimeCalls.find(([type]) => type === 'start')[1].instructions;
+    assert.ok(Buffer.byteLength(instructions, 'utf8') <= 450, scene + ': instructions exceed measured network budget');
+    for (const rule of [/平稳温和.*保持一致语气/, /只答当前问题/, /问候不主动描述画面/, /日期和保质期.*清晰标注.*不猜测/, /规格.*配置.*出行规则.*核对/, /不确认激活.*预约成功.*保证获批/, /不判断过街安全/]) assert.match(instructions, rule);
+  }
+});
