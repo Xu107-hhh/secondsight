@@ -7,6 +7,16 @@ from test_task_service import image
 
 
 class ConsultationTurnTests(unittest.IsolatedAsyncioTestCase):
+    async def test_supporting_body_weight_never_uses_an_unguarded_trial(self):
+        for question in ('我腿没劲，想选根盲杖，能靠着它从椅子上站起来吗？',
+                         '我想选一根结实的盲杖，起身时用它借力，怎么选？'):
+            svc = TaskService(AsyncMock(return_value=json.dumps(dict(guidance=dict(
+                quote='盲杖', text='可直接压着杖站起身来，试试稳不稳。')))))
+            result = await svc.process_turn(dict(scene='aid', text=question))
+            self.assertIn('额定承重', result['answer'])
+            self.assertNotIn('试试稳不稳', result['answer'])
+            self.assertEqual(result['meta']['llm_calls'], 0)
+
     async def test_general_advice_does_not_publish_invented_chinese_prices_or_model_names(self):
         question = '我想选个听书机，希望不用看屏幕就能换章节。'
         for line in ('优先买星光牌，只要两百元，支持离线朗读。',

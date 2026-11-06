@@ -610,6 +610,15 @@ _LABELS = dict(foldable='折叠', telescopic='伸缩', material='标注材质', 
                load_bearing='起身时的支撑用途和额定承重', offline_reading='离线读字')
 
 _LOAD_QUESTION = re.compile(r'承重|支撑杖|[撑扶靠].{0,16}(?:身体|身子|体重|起身|站起)|体重.{0,6}压')
+def cane_support_request(text):
+    for clause in re.split(r'[，,。；;]', text):
+        if _NEGATED_NEED.search(clause):
+            continue
+        if (_LOAD_QUESTION.search(clause) or re.search(r'(?:起身|站起).{0,12}借力', clause)):
+            return True
+    return False
+
+
 _OFFLINE = re.compile(r'离线|断了?网|没(?:有)?网|不联网|不连网|不接网')
 _CAPABILITY_CLAIMS = {
     'load_bearing': re.compile(r'承重(?:上限|为|是|约|不超过)?\s*[\d一二两三四五六七八九十百]+\s*(?:公斤|千克|斤|kg)|'

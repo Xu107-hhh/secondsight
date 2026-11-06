@@ -1525,6 +1525,10 @@ class TaskService:
 
     async def _consultation(self, state, old, request, category, started):
         text = request.text.strip()
+        if category == 'cane' and shopping.cane_support_request(text):
+            update = shopping.ShoppingUpdate(category='cane', entry_mode='needs', candidate_present=False)
+            return self._shopping_response(state, old, request, update, [], started, calls=0,
+                advice=shopping.CONSULTATION_ADVICE['cane_support'])
         previous = (old['answer'][:320] if old.get('consultation_revision') == old['revision']
                     and old['category'] == category else '')
         direct = shopping.direct_consultation(text, category)
@@ -1596,6 +1600,7 @@ class TaskService:
                                   r'[A-Za-z]+[- ]?\d|[一二三四五六七八九十\d]+代|[\u4e00-\u9fff]+牌(?:[，,。]|的|[^子号照面])|'
                                   r'保证|全网最低|售价|现货|已开通|已激活|肯定支持|厂家证实|认证通过|'
                                   r'这款.{0,8}(?:支持|能|有)|可以承重|可以撑住|能承托体重|治疗|用药剂量|'
+                                  r'[压撑靠].{0,10}(?:站起|起身)|(?:起身|站起).{0,8}借力|'
                                   r'(?:缓解|消除|改善).{0,5}(?:视疲劳|眼疲劳|视力)', part, re.I)
                             or any(s['provider'].casefold() in part.casefold() for s in self.sources.values()
                                    if s['domain'] == 'aid' and s['provider'])):
