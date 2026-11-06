@@ -1,0 +1,24 @@
+[
+  {
+    "name": "browser-device-preview",
+    "passed": true,
+    "result": {
+      "phoneFrame": "390x844",
+      "desktopFrame": "1280x800",
+      "switchingPreservesApp": true,
+      "touchEmulation": true,
+      "errors": [],
+      "limitation": "Chromium viewport and touch emulation, not physical Android/iPhone or VoiceOver/TalkBack validation."
+    }
+  },
+  {
+    "name": "browser-travel-sources",
+    "passed": false,
+    "error": "TimeoutError: locator.click: Timeout 12000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#more-saved')\u001b[22m\n"
+  },
+  {
+    "name": "browser-travel-preparation",
+    "passed": false,
+    "error": "TimeoutError: locator.click: Timeout 12000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#more-saved')\u001b[22m\n"
+  }
+]

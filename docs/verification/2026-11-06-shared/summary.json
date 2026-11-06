@@ -1,0 +1,26 @@
+{
+  "version": "3.3.0-rc.9",
+  "inputs": {
+    "master": "afe537890e6aac31fddc3be2949100ad10aba469",
+    "captain": "c0fbe60ce9bdf4aee7a0aaf634b882ffa38cb829"
+  },
+  "python": {
+    "total": 359,
+    "passed": 351,
+    "skipped": 8,
+    "reason": "POSIX fchmod certificate tool tests on Windows"
+  },
+  "node": {
+    "total": 297,
+    "passed": 297
+  },
+  "review": {
+    "frontend": "no remaining concrete blockers",
+    "backend": "legacy ASR disconnect issue fixed and independently rechecked",
+    "design": "camera remains full screen; brand-family highlight, keyboard focus and mobile/desktop controls checked"
+  },
+  "physical_acceptance": "pending user",
+  "cloud_deployment": "not performed",
+  "aid_new_work": "not included; existing aid retained",
+  "evidence": "docs/verification/2026-11-06-shared/"
+}

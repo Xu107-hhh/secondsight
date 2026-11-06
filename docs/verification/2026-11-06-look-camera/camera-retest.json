@@ -1,0 +1,27 @@
+{
+  "scope": "Chromium synthetic camera / permissions / lifecycle, no cloud calls",
+  "checks": [
+    {
+      "name": "mobile-lifecycle",
+      "passed": true
+    },
+    {
+      "name": "permission-retry",
+      "passed": true
+    },
+    {
+      "name": "late-permission",
+      "passed": true
+    },
+    {
+      "name": "photo-priority",
+      "passed": true
+    },
+    {
+      "name": "desktop-manual",
+      "passed": true
+    }
+  ],
+  "errors": [],
+  "passed": true
+}

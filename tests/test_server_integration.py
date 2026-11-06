@@ -3,6 +3,7 @@ import base64
 import unittest
 import io
 import wave
+import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -199,7 +200,7 @@ class TaskIntegrationTests(unittest.TestCase):
             server, 'API_KEY', 'test-only'
         ), patch.object(server, 'TTS_ENABLED', True), patch.object(
             server.task_service, 'process_turn', AsyncMock(return_value={})
-        ) as task, patch.object(server, 'SpeechSynthesizer') as tts:
+        ) as task, patch.object(server.speech, 'synthesize') as tts:
             first = self.client.post('/task/turn', json={'text': '问一下'}, headers={'X-Forwarded-For': '192.0.2.1'})
             second = self.client.post('/tts', json={'text': '你好'}, headers={'X-Forwarded-For': '192.0.2.2'})
             third = self.client.post('/task/turn', json={'action': 'next', 'text': '继续问'}, headers={'X-Forwarded-For': '192.0.2.3'})
@@ -217,41 +218,42 @@ class TaskIntegrationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 404)
         upstream.assert_not_called()
 
-    def test_quick_speech_uses_requested_rate_and_separate_cache(self):
+    def test_quick_and_normal_speech_share_provider_rate_and_cache(self):
         self.addCleanup(server._TTS_CACHE.clear)
         server._TTS_CACHE.clear()
-        fast_audio, normal_audio = b'F' * 300, b'N' * 300
-        result = SimpleNamespace(get_audio_data=lambda: fast_audio, get_response=lambda: SimpleNamespace(status_code=200))
-        with patch.object(server, 'TTS_ENABLED', True), patch.object(server, 'SambertSpeechSynthesizer', create=True) as fast, patch.object(server, 'SpeechSynthesizer') as normal:
-            fast.call.return_value = result
-            normal.return_value.call.return_value = normal_audio
+        audio = b'N' * 300
+        calls = []
+        async def synthesize(text, **kwargs):
+            calls.append((text, kwargs))
+            yield audio
+        with patch.object(server, 'TTS_ENABLED', True), patch.object(server.speech, 'synthesize', synthesize):
             url = '/tts?fmt=bin'
             body = {'text': 'A box beside the book.', 'rate': 1.2}
-            self.assertEqual(self.client.post(url, json={**body, 'quick': True}).content, fast_audio)
-            self.assertEqual(self.client.post(url, json=body).content, normal_audio)
-            self.assertEqual(self.client.post(url, json={**body, 'quick': 'true'}).content, normal_audio)
+            self.assertEqual(self.client.post(url, json={**body, 'quick': True}).content, audio)
+            self.assertEqual(self.client.post(url, json=body).content, audio)
+            self.assertEqual(self.client.post(url, json={**body, 'quick': 'true'}).content, audio)
             cached = self.client.post(url, json={**body, 'quick': True})
-            self.assertEqual(cached.content, fast_audio)
+            self.assertEqual(cached.content, audio)
             self.assertEqual(cached.headers['X-Cached'], '1')
-            self.assertEqual(self.client.post(url, json={'text': 'a' * 71, 'quick': True}).content, normal_audio)
-        fast.call.assert_called_once_with(model='sambert-zhichu-v1', text=body['text'], format='mp3', sample_rate=16000, rate=1.2)
-        self.assertEqual(normal.call_count, 2)
-        self.assertEqual(normal.call_args_list[0].kwargs['speech_rate'], 1.2)
+            self.assertEqual(self.client.post(url, json={'text': 'a' * 71, 'quick': True}).content, audio)
+            encoded = self.client.post('/tts', json=body).json()
+            self.assertTrue(encoded['audio'].startswith('data:audio/mpeg;base64,'))
+        self.assertEqual(calls, [(body['text'], {'audio_format': 'mp3', 'rate': 1.2}),
+                                 ('a' * 71, {'audio_format': 'mp3', 'rate': 1.0})])
 
-    def test_quick_speech_falls_back_on_sdk_exception_or_unsuccessful_result(self):
+    def test_quick_speech_failure_does_not_switch_voice(self):
         self.addCleanup(server._TTS_CACHE.clear)
         server._TTS_CACHE.clear()
-        normal_audio = b'N' * 300
-        failed = SimpleNamespace(get_audio_data=lambda: b'F' * 300, get_response=lambda: SimpleNamespace(status_code=502))
-        with patch.object(server, 'TTS_ENABLED', True), patch.object(server, 'SambertSpeechSynthesizer', create=True) as fast, patch.object(server, 'SpeechSynthesizer') as normal:
-            fast.call.side_effect = [RuntimeError('private SDK detail'), failed]
-            normal.return_value.call.return_value = normal_audio
+        calls = []
+        async def synthesize(text, **kwargs):
+            calls.append(text)
+            raise server.speech.SpeechError()
+            yield b''
+        with patch.object(server, 'TTS_ENABLED', True), patch.object(server.speech, 'synthesize', synthesize):
             for text in ('A box on the table.', 'A book on the shelf.'):
                 response = self.client.post('/tts?fmt=bin', json={'text': text, 'quick': True})
-                self.assertEqual(response.status_code, 200)
-                self.assertEqual(response.content, normal_audio)
-        self.assertEqual(fast.call.call_count, 2)
-        self.assertEqual(normal.call_count, 2)
+                self.assertEqual(response.status_code, 502)
+        self.assertEqual(len(calls), 2)
 
     def test_task_errors_are_translated_to_http(self):
         from task_service import TaskError
@@ -280,6 +282,17 @@ class TaskIntegrationTests(unittest.TestCase):
             self.assertEqual([p['image_url']['url'] for p in parts if p['type'] == 'image_url'], [self.VISUAL_IMAGE['data_url']])
             self.assertLess(payload['max_tokens'], 4096)
 
+    def test_live_question_uses_one_current_image_and_literal_question(self):
+        complete = AsyncMock(return_value='{"has_content":true,"text":"这是一个杯子。"}')
+        with patch.object(server, 'API_KEY', 'test-only'), patch.object(server, 'complete_task', complete):
+            response = self.client.post('/task/visual', json={'kind': 'question', 'image': self.VISUAL_IMAGE, 'question': '眼前是什么？'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['text'], '这是一个杯子。')
+        messages = complete.call_args.args[0]
+        self.assertIn('眼前是什么？', messages[-1]['content'][-1]['text'])
+        self.assertEqual(messages[-1]['content'][0]['image_url']['url'], self.VISUAL_IMAGE['data_url'])
+        self.assertIn('不能', messages[0]['content'])
+
     def test_visual_validates_single_image_without_echo_or_model_call(self):
         private_input = 'private-input-photo'
         invalid = [
@@ -306,6 +319,41 @@ class TaskIntegrationTests(unittest.TestCase):
             bad = client.post('/task/visual', json=body)
         self.assertEqual(empty.json(), {'text': '', 'has_content': False})
         self.assertEqual(bad.status_code, 502)
+
+    def test_label_check_formats_only_current_visible_label_fields(self):
+        cases = [
+            ({'visible_text': None, 'shelf_life': None, 'production_date': None, 'expiry_date': None}, '没有读到', None),
+            ({'visible_text': '面包 配料 小麦粉', 'shelf_life': None, 'production_date': None, 'expiry_date': None}, '没有读到', None),
+            ({'visible_text': '保质期：12个月\n生产日期：2026-10-01', 'shelf_life': '保质期：12个月', 'production_date': '生产日期：2026-10-01', 'expiry_date': None}, '12个月', '2026-10-01'),
+            ({'visible_text': '生产日期：2026-10-01', 'shelf_life': None, 'production_date': '生产日期：2026-10-01', 'expiry_date': None}, '没有读到保质期', '2026-10-01'),
+            ({'visible_text': '保质期：?个月', 'shelf_life': '保质期：?个月', 'production_date': None, 'expiry_date': None}, '没有读到', None),
+            ({'visible_text': '保质期：12', 'shelf_life': '保质期：12', 'production_date': None, 'expiry_date': None}, '没有读到', None),
+            ({'visible_text': '生产日期：2026-10-', 'shelf_life': None, 'production_date': '生产日期：2026-10-', 'expiry_date': None}, '没有读到', None),
+            ({'visible_text': '生产日期：2026-02-31', 'shelf_life': None, 'production_date': '生产日期：2026-02-31', 'expiry_date': None}, '没有读到', None),
+            ({'visible_text': '保质期至2026年11月', 'shelf_life': '保质期至2026年11月', 'production_date': None, 'expiry_date': None}, '没有读到', None),
+            ({'visible_text': '保质期：见包装\n生产日期：2026年10月1日', 'shelf_life': '保质期：见包装\n生产日期：2026年10月1日', 'production_date': None, 'expiry_date': None}, '没有读到', None),
+            ({'visible_text': '生产日期：见包装\n有效期至2026-10-01', 'shelf_life': None, 'production_date': '生产日期：见包装\n有效期至2026-10-01', 'expiry_date': None}, '没有读到', None),
+        ]
+        with patch.object(server, 'API_KEY', 'test-only'):
+            for content, expected, date in cases:
+                with patch.object(server, 'complete_task', AsyncMock(return_value=json.dumps(content))):
+                    response = self.client.post('/task/visual', json={'kind': 'label', 'image': self.VISUAL_IMAGE, 'question': '面包保质期多久'})
+                self.assertEqual(response.status_code, 200)
+                answer = response.json()['text']
+                self.assertIn(expected, answer)
+                self.assertNotIn('可以吃', answer)
+                if date:
+                    self.assertIn(date, answer)
+                else:
+                    self.assertNotRegex(answer, r'\d')
+
+    def test_label_check_rejects_unquoted_or_inferred_date(self):
+        content = {'visible_text': '面包', 'shelf_life': '保质期12个月', 'production_date': None, 'expiry_date': None}
+        with patch.object(server, 'API_KEY', 'test-only'), patch.object(server, 'complete_task', AsyncMock(return_value=json.dumps(content))):
+            response = self.client.post('/task/visual', json={'kind': 'label', 'image': self.VISUAL_IMAGE})
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('12', response.json()['text'])
+        self.assertIn('没有读到', response.json()['text'])
 
     def test_observation_reserves_both_observation_and_shared_hosted_budgets(self):
         reply = httpx.Response(200, json={'choices': [{'message': {'content': '{"has_content":true,"text":"桌面有一个纸盒。"}'}}]})
@@ -504,6 +552,62 @@ class DirectInferenceTests(unittest.IsolatedAsyncioTestCase):
             task.cancel()
             with self.assertRaises(asyncio.CancelledError):
                 await task
+
+    async def test_asr_http_disconnect_cancels_raw_and_json_provider_streams(self):
+        wav = TaskIntegrationTests.wav_audio([500, -500] * 4000)
+        bodies = [('audio/wav', wav), ('application/json', json.dumps({
+            'audio': 'data:audio/wav;base64,' + base64.b64encode(wav).decode('ascii')}).encode())]
+        for content_type, body in bodies:
+            with self.subTest(content_type=content_type):
+                started = asyncio.Event()
+
+                class PendingAudio(httpx.AsyncByteStream):
+                    closed = False
+
+                    async def __aiter__(self):
+                        started.set()
+                        await asyncio.Event().wait()
+                        yield b''
+
+                    async def aclose(self):
+                        self.closed = True
+
+                stream = PendingAudio()
+                transport = httpx.MockTransport(lambda request: httpx.Response(200, stream=stream))
+                uploaded = False
+                messages = []
+
+                async def receive():
+                    nonlocal uploaded
+                    if not uploaded:
+                        uploaded = True
+                        return {'type': 'http.request', 'body': body, 'more_body': False}
+                    await started.wait()
+                    return {'type': 'http.disconnect'}
+
+                async def send(message):
+                    messages.append(message)
+
+                scope = {'type': 'http', 'asgi': {'spec_version': '2.4'}, 'method': 'POST',
+                         'scheme': 'http', 'path': '/asr', 'query_string': b'',
+                         'headers': [(b'host', b'testserver'), (b'content-type', content_type.encode())],
+                         'client': ('127.0.0.1', 1234)}
+                async with httpx.AsyncClient(transport=transport, trust_env=False) as client:
+                    with patch.object(server, 'ASR_ENABLED', True), patch.object(
+                        server.app.state, 'model_client', client, create=True
+                    ):
+                        server._hits.clear()
+                        work = asyncio.create_task(server.app(scope, receive, send))
+                        try:
+                            await asyncio.wait_for(started.wait(), 1)
+                            done, _ = await asyncio.wait({work}, timeout=0.5)
+                            self.assertIn(work, done, 'HTTP disconnect did not cancel the pending ASR request')
+                            await work
+                            self.assertTrue(stream.closed, 'pending provider stream was not closed')
+                            self.assertEqual(messages[0]['status'], 499)
+                        finally:
+                            work.cancel()
+                            await asyncio.gather(work, return_exceptions=True)
 
 
 if __name__ == '__main__':

@@ -1,0 +1,70 @@
+{
+  "scope": "Chromium mobile emulation, synthetic media, mocked service",
+  "cases": [
+    {
+      "width": 390,
+      "height": 844,
+      "camera": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 844
+      },
+      "overlap": {
+        "answerBottom": 698,
+        "dockTop": 714
+      },
+      "currentImage": "photo-2",
+      "passed": true
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "camera": {
+        "x": 0,
+        "y": 0,
+        "width": 320,
+        "height": 568
+      },
+      "overlap": {
+        "answerBottom": 422,
+        "dockTop": 438
+      },
+      "currentImage": "photo-2",
+      "passed": true
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "camera": {
+        "x": 0,
+        "y": 0,
+        "width": 430,
+        "height": 932
+      },
+      "overlap": {
+        "answerBottom": 786,
+        "dockTop": 802
+      },
+      "currentImage": "photo-2",
+      "passed": true
+    },
+    {
+      "width": 780,
+      "height": 390,
+      "camera": {
+        "x": 18,
+        "y": 55,
+        "width": 744,
+        "height": 144
+      },
+      "overlap": {
+        "answerBottom": 175.75,
+        "dockTop": 193.75
+      },
+      "currentImage": "photo-2",
+      "passed": true
+    }
+  ],
+  "errors": []
+}

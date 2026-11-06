@@ -1,4 +1,4 @@
-/* Desktop message history only. Requests and speech remain in the shared app. */
+/* Shared message history. Requests and speech remain in the app. */
 (function (root, factory) {
   const api = factory(typeof module === 'object' && module.exports ? require('./sources.js') : root.SecondSightSources);
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -7,7 +7,7 @@
   'use strict';
   function createChat({ container, onReplay = () => {}, onImage = () => {}, onFollowUp = () => {}, onChange = () => {}, onRetry = () => {} }) {
     const doc = container.ownerDocument, view = doc.defaultView;
-    const rows = new Map(); let sequence = 0;
+    const rows = new Map(); let sequence = 0; let lastReply = null;
     container.setAttribute('aria-live', 'off');
     const node = (tag, className, text) => {
       const element = doc.createElement(tag);
@@ -19,10 +19,14 @@
       const element = node('button', '', label); element.type = 'button';
       element.addEventListener('click', () => action(element)); return element;
     };
-    const nearBottom = () => Boolean(container.getClientRects().length && view &&
-      doc.documentElement.scrollHeight - view.scrollY - view.innerHeight < 140);
+    const scrollBox = () => container.clientHeight > 0 && container.scrollHeight > container.clientHeight;
+    const nearBottom = () => Boolean(container.getClientRects().length && (scrollBox()
+      ? container.scrollHeight - container.scrollTop - container.clientHeight < 60
+      : view && doc.documentElement.scrollHeight - view.scrollY - view.innerHeight < 140));
     const followBottom = (row, follow) => {
-      if (follow && container.getClientRects().length) row.element.scrollIntoView({ block: 'end', behavior: 'auto' });
+      if (!follow || !container.getClientRects().length) return;
+      if (scrollBox()) container.scrollTop = container.scrollHeight;
+      else row.element.scrollIntoView({ block: 'end', behavior: 'auto' });
     };
     const copies = images => images.map(image => ({ ...image }));
     function disableRetry() { for (const row of rows.values()) if (row.retryControl) row.retryControl.hidden = true; }
@@ -56,8 +60,8 @@
       const row = rows.get(id);
       if (!row || row.status !== 'pending') return false;
       if (!String(answer).trim()) return fail(id, '没有收到可用回答，请重试。');
-      const follow = nearBottom(); row.status = 'complete'; row.state.hidden = true;
-      row.answer.append(node('p', 'chat-message-text', answer));
+      const follow = nearBottom(); update(id, answer); row.status = 'complete'; row.state.hidden = true;
+      lastReply = { text: speech || answer, localOnly: local };
       const actions = node('div', 'chat-actions');
       actions.append(button('重听', control => onReplay(speech || answer, control, { localOnly: local })));
       if (row.images.length === 1) actions.append(button('问这张图', () => onFollowUp({ text: row.text, images: copies(row.images) })));
@@ -75,6 +79,14 @@
         for (const source of evidence) details.append(sources.createCard(doc, source, { className: 'chat-source' }));
         row.answer.append(details);
       }
+      followBottom(row, follow); return true;
+    }
+    function update(id, text) {
+      const row = rows.get(id);
+      if (!row || row.status !== 'pending') return false;
+      const follow = nearBottom();
+      if (!row.answerText) { row.answerText = node('p', 'chat-message-text chat-answer-text'); row.answer.append(row.answerText); }
+      row.answerText.textContent = text; row.state.hidden = Boolean(text);
       followBottom(row, follow); return true;
     }
     function fail(id, message) {
@@ -99,11 +111,13 @@
     function cancel(id) {
       const row = rows.get(id);
       if (!row || row.status !== 'pending') return false;
-      row.status = 'cancelled'; row.state.textContent = '已停止这次请求。'; return true;
+      row.status = 'cancelled'; row.state.hidden = false; row.state.textContent = '已停止这次请求。'; return true;
     }
     return {
-      begin, complete, fail, retry, cancel, disableRetry,
-      clear() { rows.clear(); container.replaceChildren(); onChange(0); },
+      begin, complete, update, fail, retry, cancel, disableRetry,
+      separate(text) { disableRetry(); lastReply = null; container.append(node('p', 'chat-separator', text)); },
+      clear() { rows.clear(); lastReply = null; container.replaceChildren(); onChange(0); },
+      get lastReply() { return lastReply ? { ...lastReply } : null; },
       get count() { return rows.size; }, get hasMessages() { return rows.size > 0; },
     };
   }

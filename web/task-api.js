@@ -104,9 +104,9 @@
         }
         return data;
       },
-      async visual(kind, image, { signal } = {}) {
+      async visual(kind, image, { signal, question } = {}) {
         if (signal?.aborted) throw new DOMException('请求已停止', 'AbortError');
-        const data = await request('/task/visual', json({ kind, image }), signal);
+        const data = await request('/task/visual', json({ kind, image, ...(question ? { question: question.slice(0, 400) } : {}) }), signal);
         if (signal?.aborted) throw new DOMException('请求已停止', 'AbortError');
         if (typeof data?.text !== 'string' || typeof data.has_content !== 'boolean' || Boolean(data.text.trim()) !== data.has_content) {
           throw new Error('识别结果无法读取，请重试。');

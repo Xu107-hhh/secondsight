@@ -1,0 +1,64 @@
+{
+  "verification": {
+    "origin": "http://127.0.0.1:18082/",
+    "source_state": "shared-foundation merge worktree, before merge commit",
+    "evidence": "captured from the successful Playwright CLI returned report; no rerun",
+    "scope": "mocked service replies and synthetic Chromium media / viewport emulation",
+    "physical_device_validation": "pending",
+    "cloud_model_calls": false,
+    "deployment_performed": false
+  },
+  "result": {
+    "test": "tests/browser-fluid-ui.js",
+    "tested_at": "2026-11-06T01:43:04+08:00",
+    "checks": [
+      {
+        "width": 390,
+        "height": 844,
+        "metrics": {
+          "height": 338,
+          "scroll": 1520,
+          "font": "16px",
+          "clamp": "none"
+        },
+        "fullText": true,
+        "sharedModes": true,
+        "readerPosition": true,
+        "newImageIsolation": true,
+        "retry": true
+      },
+      {
+        "width": 320,
+        "height": 568,
+        "metrics": {
+          "height": 227,
+          "scroll": 1520,
+          "font": "16px",
+          "clamp": "none"
+        },
+        "fullText": true,
+        "sharedModes": true,
+        "readerPosition": true,
+        "newImageIsolation": true,
+        "retry": true
+      },
+      {
+        "width": 430,
+        "height": 932,
+        "metrics": {
+          "height": 373,
+          "scroll": 1520,
+          "font": "16px",
+          "clamp": "none"
+        },
+        "fullText": true,
+        "sharedModes": true,
+        "readerPosition": true,
+        "newImageIsolation": true,
+        "retry": true
+      }
+    ],
+    "errors": [],
+    "limitation": "Mock realtime and synthetic camera; physical microphone, phone audio and screen readers pending."
+  }
+}

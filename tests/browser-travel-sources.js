@@ -72,7 +72,10 @@ async (page, { outputDir } = {}) => {
     await answerSources.waitFor({ state: 'visible' }); check(await answerSources.evaluate(el => el.open), 'answer sources were hidden behind a second step');
     const answerCards = await checkCards(answerSources, width + ': answer');
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), width + ': answer overflow');
-    await byId('save-result').click(); await byId('open-saved').click();
+    if (!await byId('save-result').isVisible()) await byId('result-options').locator('summary').click();
+    await byId('save-result').click();
+    if (await byId('more').isVisible()) { await byId('more').click(); await byId('open-saved').click(); }
+    else await byId('desktop-open-saved').click();
     await byId('saved-list').getByText('查看结果', { exact: true }).click();
     const savedSources = byId('saved-detail-body').locator('.saved-sources'); await savedSources.locator(':scope > summary').click();
     const savedCards = await checkCards(savedSources, width + ': saved');

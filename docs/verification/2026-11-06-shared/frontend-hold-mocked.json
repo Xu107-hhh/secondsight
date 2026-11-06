@@ -1,0 +1,96 @@
+{
+  "verification": {
+    "origin": "http://127.0.0.1:18082/",
+    "source_state": "shared-foundation merge worktree, before merge commit",
+    "evidence": "captured from the successful Playwright CLI returned report; no rerun",
+    "scope": "mocked service replies and synthetic Chromium media / viewport emulation",
+    "physical_device_validation": "pending",
+    "cloud_model_calls": false,
+    "deployment_performed": false
+  },
+  "result": {
+    "test": "tests/browser-fluid-hold.js",
+    "tested_at": "2026-11-06T01:43:49+08:00",
+    "checks": [
+      {
+        "position": "center",
+        "heldLabel": "松开结束",
+        "requests": 1
+      },
+      {
+        "position": "icon",
+        "heldLabel": "松开结束",
+        "requests": 1
+      },
+      {
+        "position": "edge",
+        "heldLabel": "松开结束",
+        "requests": 1
+      }
+    ],
+    "errors": [],
+    "events": [
+      {
+        "type": "pointerdown",
+        "target": "mic",
+        "label": "按住说话"
+      },
+      {
+        "type": "gotpointercapture",
+        "target": "mic",
+        "label": "松开结束"
+      },
+      {
+        "type": "pointerup",
+        "target": "mic",
+        "label": "松开结束"
+      },
+      {
+        "type": "lostpointercapture",
+        "target": "mic",
+        "label": "按住说话"
+      },
+      {
+        "type": "pointerdown",
+        "target": "mic",
+        "label": "按住说话"
+      },
+      {
+        "type": "gotpointercapture",
+        "target": "mic",
+        "label": "松开结束"
+      },
+      {
+        "type": "pointerup",
+        "target": "mic",
+        "label": "松开结束"
+      },
+      {
+        "type": "lostpointercapture",
+        "target": "mic",
+        "label": "按住说话"
+      },
+      {
+        "type": "pointerdown",
+        "target": "mic",
+        "label": "按住说话"
+      },
+      {
+        "type": "gotpointercapture",
+        "target": "mic",
+        "label": "松开结束"
+      },
+      {
+        "type": "pointerup",
+        "target": "mic",
+        "label": "松开结束"
+      },
+      {
+        "type": "lostpointercapture",
+        "target": "mic",
+        "label": "按住说话"
+      }
+    ],
+    "limitation": "Real Chromium CDP touch dispatch with fake media and mocked ASR/task replies; physical touch/audio validation pending."
+  }
+}

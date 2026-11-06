@@ -1,0 +1,371 @@
+{
+  "scope": "Supplementary native realtime audio; synthetic greeting, actual cloud, same existing page",
+  "started": "2026-11-05T16:31:40.808Z",
+  "errors": [],
+  "round": {
+    "at": 170922.20000000298,
+    "user": "",
+    "answer": "",
+    "ordinaryAnswer": "图片中的杯子是红色的，下方文字也标注为“红色杯子”。",
+    "status": "我在听，可以继续说。",
+    "chatCount": 5,
+    "lastChat": "你你好，请。看见已停止这次请求。你好。我看到画面里是一个红色杯子的图标，下面写着“红色杯子”。",
+    "draft": "",
+    "editor": false,
+    "realtimeActive": true,
+    "peerCount": 2,
+    "peerStates": [
+      "closed",
+      "connected"
+    ],
+    "events": [
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 168499,
+        "type": "input_audio_buffer.speech_started",
+        "itemId": "item_DT1cO9q7YjDvXQNpdqsac"
+      },
+      {
+        "type": "secondsight.realtime.interrupted",
+        "at": 168500,
+        "detail": {
+          "elapsed_ms": 1,
+          "turn_id": "item_DT1cO9q7YjDvXQNpdqsac"
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 168753.8999999985,
+        "type": "conversation.item.created"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 168754,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_DT1cO9q7YjDvXQNpdqsac"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 168754,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_DT1cO9q7YjDvXQNpdqsac"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 169232.29999999702,
+        "type": "input_audio_buffer.speech_stopped",
+        "itemId": "item_DT1cO9q7YjDvXQNpdqsac"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 169251,
+        "type": "input_audio_buffer.committed",
+        "itemId": "item_DT1cO9q7YjDvXQNpdqsac"
+      },
+      {
+        "type": "secondsight.realtime.speech_end",
+        "at": 169250,
+        "detail": {
+          "elapsed_ms": 18,
+          "turn_id": "item_DT1cO9q7YjDvXQNpdqsac"
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 169412.5,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_DT1cO9q7YjDvXQNpdqsac"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 169412.6000000015,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_DT1cO9q7YjDvXQNpdqsac"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 169412.6000000015,
+        "type": "conversation.item.input_audio_transcription.completed",
+        "itemId": "item_DT1cO9q7YjDvXQNpdqsac",
+        "transcript": "你好，请。"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 169560.79999999702,
+        "type": "response.created",
+        "responseId": "resp_QaEl49SsoahefGrfYjfEw",
+        "status": "in_progress"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 169563.5,
+        "type": "response.output_item.added",
+        "responseId": "resp_QaEl49SsoahefGrfYjfEw"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 169563.5,
+        "type": "conversation.item.created"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 169563.5,
+        "type": "response.content_part.added",
+        "itemId": "item_SrTiBVKPRd1GCVeY6LIyY",
+        "responseId": "resp_QaEl49SsoahefGrfYjfEw"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 169641.3999999985,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_SrTiBVKPRd1GCVeY6LIyY",
+        "responseId": "resp_QaEl49SsoahefGrfYjfEw",
+        "delta": "你好"
+      },
+      {
+        "type": "secondsight.realtime.first_text",
+        "at": 169641.3999999985,
+        "detail": {
+          "elapsed_ms": 409,
+          "turn_id": "item_DT1cO9q7YjDvXQNpdqsac"
+        }
+      },
+      {
+        "type": "secondsight.realtime.first_audio",
+        "at": 169642.1000000015,
+        "detail": {
+          "elapsed_ms": 410,
+          "turn_id": "item_DT1cO9q7YjDvXQNpdqsac"
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 169765.70000000298,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_SrTiBVKPRd1GCVeY6LIyY",
+        "responseId": "resp_QaEl49SsoahefGrfYjfEw",
+        "delta": "。"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 169767.1000000015,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_SrTiBVKPRd1GCVeY6LIyY",
+        "responseId": "resp_QaEl49SsoahefGrfYjfEw",
+        "delta": "我看到"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 169767.5,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_SrTiBVKPRd1GCVeY6LIyY",
+        "responseId": "resp_QaEl49SsoahefGrfYjfEw",
+        "delta": "画面"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 169767.8999999985,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_SrTiBVKPRd1GCVeY6LIyY",
+        "responseId": "resp_QaEl49SsoahefGrfYjfEw",
+        "delta": "里是一个"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 169768.29999999702,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_SrTiBVKPRd1GCVeY6LIyY",
+        "responseId": "resp_QaEl49SsoahefGrfYjfEw",
+        "delta": "红色"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 169768.6000000015,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_SrTiBVKPRd1GCVeY6LIyY",
+        "responseId": "resp_QaEl49SsoahefGrfYjfEw",
+        "delta": "杯子的图标，"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 169769.20000000298,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_SrTiBVKPRd1GCVeY6LIyY",
+        "responseId": "resp_QaEl49SsoahefGrfYjfEw",
+        "delta": "下面写着“红色"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 169770,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_SrTiBVKPRd1GCVeY6LIyY",
+        "responseId": "resp_QaEl49SsoahefGrfYjfEw",
+        "delta": "杯子”。"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 170424.79999999702,
+        "type": "conversation.item.created"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 170424.8999999985,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_Ez2T816swvQjLx6rMPlYV"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 170428.8999999985,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_Ez2T816swvQjLx6rMPlYV"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 170440,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_Ez2T816swvQjLx6rMPlYV"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 170440,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_Ez2T816swvQjLx6rMPlYV"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 170495.5,
+        "type": "response.done",
+        "responseId": "resp_QaEl49SsoahefGrfYjfEw",
+        "status": "cancelled"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 170497.8999999985,
+        "type": "input_audio_buffer.speech_started",
+        "itemId": "item_Ez2T816swvQjLx6rMPlYV"
+      },
+      {
+        "type": "secondsight.realtime.interrupted",
+        "at": 170499.8999999985,
+        "detail": {
+          "elapsed_ms": 2,
+          "turn_id": "item_Ez2T816swvQjLx6rMPlYV"
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 170646.6000000015,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_Ez2T816swvQjLx6rMPlYV"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 170650.5,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_Ez2T816swvQjLx6rMPlYV"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 170658.5,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_Ez2T816swvQjLx6rMPlYV"
+      },
+      {
+        "transport": "realtime",
+        "peer": 1,
+        "at": 170662.20000000298,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_Ez2T816swvQjLx6rMPlYV"
+      }
+    ],
+    "audio": [
+      {
+        "type": "playing",
+        "at": 169642.1000000015,
+        "kind": "native-realtime",
+        "muted": false
+      }
+    ],
+    "requests": [],
+    "sockets": [
+      {
+        "url": "ws://127.0.0.1:18082/speech/asr",
+        "openedAt": 7663.60000000149,
+        "sentBytes": 73558,
+        "sentFrames": 55,
+        "finish": 1,
+        "firstPcmAt": 8258.5,
+        "lastPcmAt": 10510.20000000298,
+        "closedAt": 10757.70000000298,
+        "code": 1005
+      }
+    ]
+  },
+  "stopped": {
+    "at": 172567.6000000015,
+    "user": "",
+    "answer": "",
+    "ordinaryAnswer": "图片中的杯子是红色的，下方文字也标注为“红色杯子”。",
+    "status": "实时互动已结束，麦克风已关闭。",
+    "chatCount": 5,
+    "lastChat": "你你好，请。看见已停止这次请求。你好。我看到画面里是一个红色杯子的图标，下面写着“红色杯子”。",
+    "draft": "",
+    "editor": false,
+    "realtimeActive": false,
+    "peerCount": 2,
+    "peerStates": [
+      "closed",
+      "closed"
+    ],
+    "events": [],
+    "audio": [],
+    "requests": [],
+    "sockets": [
+      {
+        "url": "ws://127.0.0.1:18082/speech/asr",
+        "openedAt": 7663.60000000149,
+        "sentBytes": 73558,
+        "sentFrames": 55,
+        "finish": 1,
+        "firstPcmAt": 8258.5,
+        "lastPcmAt": 10510.20000000298,
+        "closedAt": 10757.70000000298,
+        "code": 1005
+      }
+    ]
+  },
+  "pass": false,
+  "finished": "2026-11-05T16:31:49.782Z"
+}

@@ -139,6 +139,7 @@ class PhoneShareLauncherTests(unittest.TestCase):
             with self.subTest(flags=flags), patch.object(Path, "read_text", side_effect=AssertionError("must not read")), patch("sys.stderr"), self.assertRaises(SystemExit):
                 main(["--config-csv", "/not-a-real-key.csv", *flags])
 
+    @unittest.skipUnless(hasattr(os, "fchmod"), "phone share launcher writes require POSIX file permissions (os.fchmod)")
     def test_launcher_is_loopback_only_and_writes_only_private_pairing_connection(self):
         with tempfile.TemporaryDirectory() as folder:
             directory = Path(folder)

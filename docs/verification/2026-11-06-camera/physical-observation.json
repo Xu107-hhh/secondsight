@@ -1,0 +1,74 @@
+{
+  "scope": "User-supplied USB phone diagnostic reports and filtered camera-service metadata; no user images, recordings, serial or opaque device IDs",
+  "model": "PMW110",
+  "native_app_camera": {
+    "camera": "0",
+    "focal_length_mm": 6.06
+  },
+  "browser_before_camera": {
+    "camera": "4",
+    "focal_length_mm": 15.38
+  },
+  "browser_before": {
+    "selected_camera_label": "camera2 4, facing back",
+    "actual": {
+      "width": 480,
+      "height": 640,
+      "zoom": null,
+      "facing_mode": "environment",
+      "resize_mode": "none"
+    },
+    "viewport": {
+      "width": 364,
+      "height": 702
+    },
+    "intrinsic": {
+      "width": 480,
+      "height": 640
+    },
+    "retained_fraction": 0.691358,
+    "available_camera_labels": [
+      "camera2 1, facing front",
+      "camera2 4, facing back",
+      "camera2 3, facing back",
+      "camera2 2, facing back",
+      "camera2 0, facing back"
+    ]
+  },
+  "browser_after": {
+    "selected_camera_label": "camera2 0, facing back",
+    "before": {
+      "width": 480,
+      "height": 640,
+      "focus_mode": "continuous"
+    },
+    "actual": {
+      "width": 1280,
+      "height": 960,
+      "focus_mode": "continuous",
+      "zoom": null,
+      "facing_mode": "environment",
+      "resize_mode": "none"
+    },
+    "intrinsic": {
+      "width": 960,
+      "height": 1280
+    },
+    "viewport": {
+      "width": 364,
+      "height": 702
+    },
+    "retained_fraction": 0.691358,
+    "resolution_change": "increased",
+    "focus_change": "unchanged",
+    "supported_focus_modes": [
+      "manual",
+      "single-shot",
+      "continuous"
+    ]
+  },
+  "postfix_connection_observed": "browser releases HAL4 and connects HAL0",
+  "user_fov_feedback": "基本恢复正常，随后反馈相机有些模糊",
+  "quality_parameters": "960x1280 drawable video; four times source pixels; continuous focus already active",
+  "visual_sharpness_acceptance": "No post-HD subjective result supplied yet; do not equate parameter changes to rated sharpness"
+}

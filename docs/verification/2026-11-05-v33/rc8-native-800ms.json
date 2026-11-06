@@ -1,0 +1,631 @@
+{
+  "scope": "Actual current JS with 800ms turn ending; cached synthetic greeting held only in memory; native playback interruption",
+  "started": "2026-11-05T16:39:23.619Z",
+  "errors": [
+    "Cannot read properties of undefined (reading 'turnDetection')"
+  ],
+  "round": {
+    "at": 7950.9000000059605,
+    "user": "你：你好，请简单介绍一下你自己。",
+    "answer": "你好，我是SecondSight，可以帮你识别身边的物品和文字。你想了解什么？",
+    "ordinaryAnswer": "",
+    "status": "正在回答，直接开口即可打断。",
+    "chatCount": 1,
+    "lastChat": "你你好，请简单介绍一下你自己。看见正在回答…你好，我是SecondSight，可以帮你识别身边的物品和文字。你想了解什么？",
+    "draft": "",
+    "editor": false,
+    "realtimeActive": true,
+    "peerCount": 1,
+    "peerStates": [
+      "connected"
+    ],
+    "events": [
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 3747,
+        "type": "input_audio_buffer.speech_started",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "type": "secondsight.realtime.interrupted",
+        "at": 3749.10000000149,
+        "detail": {
+          "elapsed_ms": 2,
+          "turn_id": "item_MLbfcVwRjsgqaqNxDEMLs"
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 3942,
+        "type": "conversation.item.created"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 3942.10000000149,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 3942.10000000149,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 5114.4000000059605,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 5117.20000000298,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 5125,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7054.20000000298,
+        "type": "input_audio_buffer.speech_stopped",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7064.70000000298,
+        "type": "input_audio_buffer.committed",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "type": "secondsight.realtime.speech_end",
+        "at": 7064.60000000149,
+        "detail": {
+          "elapsed_ms": 10,
+          "turn_id": "item_MLbfcVwRjsgqaqNxDEMLs"
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7222.10000000149,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7222.10000000149,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7230.10000000149,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7235.5,
+        "type": "conversation.item.input_audio_transcription.completed",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs",
+        "transcript": "你好，请简单介绍一下你自己。"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7260.30000000447,
+        "type": "response.created",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf",
+        "status": "in_progress"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7262,
+        "type": "response.output_item.added",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7262,
+        "type": "conversation.item.created"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7262.10000000149,
+        "type": "response.content_part.added",
+        "itemId": "item_Ix1HuYoqUsNY77dzhxDoU",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7262.10000000149,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ix1HuYoqUsNY77dzhxDoU",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf",
+        "delta": "你好"
+      },
+      {
+        "type": "secondsight.realtime.first_text",
+        "at": 7262.20000000298,
+        "detail": {
+          "elapsed_ms": 208,
+          "turn_id": "item_MLbfcVwRjsgqaqNxDEMLs"
+        }
+      },
+      {
+        "type": "secondsight.realtime.first_audio",
+        "at": 7344.80000000447,
+        "detail": {
+          "elapsed_ms": 291,
+          "turn_id": "item_MLbfcVwRjsgqaqNxDEMLs"
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7415.9000000059605,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ix1HuYoqUsNY77dzhxDoU",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf",
+        "delta": "，我是SecondS"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7417.5,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ix1HuYoqUsNY77dzhxDoU",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf",
+        "delta": "ight，可以"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7418.30000000447,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ix1HuYoqUsNY77dzhxDoU",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf",
+        "delta": "帮你识别"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7418.60000000149,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ix1HuYoqUsNY77dzhxDoU",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf",
+        "delta": "身边的"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7419.30000000447,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ix1HuYoqUsNY77dzhxDoU",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf",
+        "delta": "物品和"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7419.70000000298,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ix1HuYoqUsNY77dzhxDoU",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf",
+        "delta": "文字。你想了解"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7423.60000000149,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ix1HuYoqUsNY77dzhxDoU",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf",
+        "delta": "什么？"
+      }
+    ],
+    "audio": [
+      {
+        "type": "playing",
+        "at": 7344.80000000447,
+        "kind": "native-realtime",
+        "muted": false
+      }
+    ],
+    "requests": [],
+    "sockets": [],
+    "elements": [
+      {
+        "paused": false,
+        "muted": false,
+        "attached": true
+      }
+    ]
+  },
+  "stopped": {
+    "at": 9583.90000000596,
+    "user": "你：你好，请简单介绍一下你自己。",
+    "answer": "你好，我是SecondSight，可以帮你识别身边的物品和文字。你想了解什么？",
+    "ordinaryAnswer": "",
+    "status": "实时互动已结束，麦克风已关闭。",
+    "chatCount": 1,
+    "lastChat": "你你好，请简单介绍一下你自己。看见已停止这次请求。你好，我是SecondSight，可以帮你识别身边的物品和文字。你想了解什么？",
+    "draft": "",
+    "editor": false,
+    "realtimeActive": false,
+    "peerCount": 1,
+    "peerStates": [
+      "closed"
+    ],
+    "events": [],
+    "audio": [],
+    "requests": [],
+    "sockets": [],
+    "elements": [
+      {
+        "paused": true,
+        "muted": true,
+        "attached": false
+      }
+    ]
+  },
+  "failure": {
+    "at": 9586.20000000298,
+    "user": "你：你好，请简单介绍一下你自己。",
+    "answer": "你好，我是SecondSight，可以帮你识别身边的物品和文字。你想了解什么？",
+    "ordinaryAnswer": "",
+    "status": "实时互动已结束，麦克风已关闭。",
+    "chatCount": 1,
+    "lastChat": "你你好，请简单介绍一下你自己。看见已停止这次请求。你好，我是SecondSight，可以帮你识别身边的物品和文字。你想了解什么？",
+    "draft": "",
+    "editor": false,
+    "realtimeActive": false,
+    "peerCount": 1,
+    "peerStates": [
+      "closed"
+    ],
+    "events": [
+      {
+        "type": "secondsight.realtime.start",
+        "at": 1587.3000000044703,
+        "detail": {
+          "elapsed_ms": 1
+        }
+      },
+      {
+        "type": "secondsight.realtime.permission_ready",
+        "at": 1588.9000000059605,
+        "detail": {
+          "elapsed_ms": 3
+        }
+      },
+      {
+        "type": "secondsight.realtime.sdp_ready",
+        "at": 2027.5,
+        "detail": {
+          "elapsed_ms": 441
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 2226.2000000029802,
+        "type": "session.created"
+      },
+      {
+        "type": "secondsight.realtime.session_created",
+        "at": 2226.7000000029802,
+        "detail": {
+          "elapsed_ms": 641
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 2347.60000000149,
+        "type": "session.updated"
+      },
+      {
+        "type": "secondsight.realtime.media_ready",
+        "at": 2442.8000000044703,
+        "detail": {
+          "elapsed_ms": 857
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 3747,
+        "type": "input_audio_buffer.speech_started",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "type": "secondsight.realtime.interrupted",
+        "at": 3749.10000000149,
+        "detail": {
+          "elapsed_ms": 2,
+          "turn_id": "item_MLbfcVwRjsgqaqNxDEMLs"
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 3942,
+        "type": "conversation.item.created"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 3942.10000000149,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 3942.10000000149,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 5114.4000000059605,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 5117.20000000298,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 5125,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7054.20000000298,
+        "type": "input_audio_buffer.speech_stopped",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7064.70000000298,
+        "type": "input_audio_buffer.committed",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "type": "secondsight.realtime.speech_end",
+        "at": 7064.60000000149,
+        "detail": {
+          "elapsed_ms": 10,
+          "turn_id": "item_MLbfcVwRjsgqaqNxDEMLs"
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7222.10000000149,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7222.10000000149,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7230.10000000149,
+        "type": "conversation.item.input_audio_transcription.delta",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7235.5,
+        "type": "conversation.item.input_audio_transcription.completed",
+        "itemId": "item_MLbfcVwRjsgqaqNxDEMLs",
+        "transcript": "你好，请简单介绍一下你自己。"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7260.30000000447,
+        "type": "response.created",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf",
+        "status": "in_progress"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7262,
+        "type": "response.output_item.added",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7262,
+        "type": "conversation.item.created"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7262.10000000149,
+        "type": "response.content_part.added",
+        "itemId": "item_Ix1HuYoqUsNY77dzhxDoU",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7262.10000000149,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ix1HuYoqUsNY77dzhxDoU",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf",
+        "delta": "你好"
+      },
+      {
+        "type": "secondsight.realtime.first_text",
+        "at": 7262.20000000298,
+        "detail": {
+          "elapsed_ms": 208,
+          "turn_id": "item_MLbfcVwRjsgqaqNxDEMLs"
+        }
+      },
+      {
+        "type": "secondsight.realtime.first_audio",
+        "at": 7344.80000000447,
+        "detail": {
+          "elapsed_ms": 291,
+          "turn_id": "item_MLbfcVwRjsgqaqNxDEMLs"
+        }
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7415.9000000059605,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ix1HuYoqUsNY77dzhxDoU",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf",
+        "delta": "，我是SecondS"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7417.5,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ix1HuYoqUsNY77dzhxDoU",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf",
+        "delta": "ight，可以"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7418.30000000447,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ix1HuYoqUsNY77dzhxDoU",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf",
+        "delta": "帮你识别"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7418.60000000149,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ix1HuYoqUsNY77dzhxDoU",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf",
+        "delta": "身边的"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7419.30000000447,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ix1HuYoqUsNY77dzhxDoU",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf",
+        "delta": "物品和"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7419.70000000298,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ix1HuYoqUsNY77dzhxDoU",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf",
+        "delta": "文字。你想了解"
+      },
+      {
+        "transport": "realtime",
+        "peer": 0,
+        "at": 7423.60000000149,
+        "type": "response.audio_transcript.delta",
+        "itemId": "item_Ix1HuYoqUsNY77dzhxDoU",
+        "responseId": "resp_WkrLjtvCNRFh2ogdcIcOf",
+        "delta": "什么？"
+      }
+    ],
+    "audio": [
+      {
+        "type": "playing",
+        "at": 7344.80000000447,
+        "kind": "native-realtime",
+        "muted": false
+      }
+    ],
+    "requests": [
+      {
+        "path": "/task/health",
+        "at": 77.40000000596046,
+        "method": "GET",
+        "status": 200,
+        "headersAt": 88.80000000447035
+      },
+      {
+        "path": "/realtime/health",
+        "at": 1593.5,
+        "method": "GET",
+        "status": 200,
+        "headersAt": 1596.9000000059605
+      },
+      {
+        "path": "/realtime/session",
+        "at": 1796.7000000029802,
+        "method": "POST",
+        "status": 200,
+        "headersAt": 2023.3000000044703
+      }
+    ],
+    "sockets": []
+  },
+  "pass": false,
+  "finished": "2026-11-05T16:39:33.235Z",
+  "assessment": {
+    "behavioralPass": true,
+    "completeInput": "你好，请简单介绍一下你自己。",
+    "inputSegmentCount": 1,
+    "conversationRows": 1,
+    "nativePlaybackAfterVadEndMs": 291,
+    "playingBeforeStop": true,
+    "pausedMutedDetachedAfterStop": true,
+    "noNewPlaybackWithin1600ms": true,
+    "browserFetchedSource": {
+      "turnDetectionSource": "          turn_detection: { type: 'semantic_vad', prefix_padding_ms: 500, silence_duration_ms: 800, threshold: 0.5, interrupt_response: true, create_response: true },\r",
+      "sha256": "3e399c20e7b68a4cc58dbbb88c195dbb17ce4d26050be92e250bd7e6ff2ca829"
+    },
+    "limitation": "Post-run configuration observer did not capture session.update. It wrapped locally-created data channels only; remotely-created channels were not covered. Wire configuration was not recorded. Fresh reload used the current served source shown by SHA256. Behavioral result is successful; raw pass=false and observer error retained."
+  }
+}

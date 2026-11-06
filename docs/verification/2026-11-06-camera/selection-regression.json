@@ -1,0 +1,299 @@
+[
+  {
+    "name": "browser-camera-check",
+    "passed": true,
+    "result": {
+      "scope": "Synthetic Chromium camera diagnostic; physical phone verification pending",
+      "checks": [
+        {
+          "name": "shared-stream-report-copy-mobile",
+          "passed": true
+        },
+        {
+          "name": "native-request-desktop",
+          "passed": true
+        },
+        {
+          "name": "native-overconstrained-explicit-fallback",
+          "passed": true
+        },
+        {
+          "name": "unsupported-native",
+          "passed": true
+        },
+        {
+          "name": "permission-denied",
+          "passed": true
+        },
+        {
+          "name": "late-permission-release",
+          "passed": true
+        },
+        {
+          "name": "fixed-main-rear-reversed-labels",
+          "passed": true
+        }
+      ],
+      "errors": [],
+      "passed": true
+    }
+  },
+  {
+    "name": "browser-camera-selection",
+    "passed": true,
+    "result": {
+      "scope": "Chromium synthetic camera-selection integration; physical phone FOV pending",
+      "errors": [],
+      "checks": [
+        {
+          "name": "main-rear-selected-from-reversed-labels",
+          "passed": true,
+          "acquisitions": 2,
+          "selectedLabel": "camera2 0, facing back",
+          "defaultStopped": true,
+          "viewport": {
+            "width": 364,
+            "height": 702
+          },
+          "source": {
+            "width": 480,
+            "height": 640
+          },
+          "geometry": {
+            "x": 0,
+            "y": 0,
+            "width": 364,
+            "height": 702,
+            "top": 0,
+            "right": 364,
+            "bottom": 702,
+            "left": 0
+          },
+          "payloadPixel": [
+            36,
+            99,
+            255,
+            255
+          ],
+          "visualCalls": 1,
+          "profileWrites": 0
+        }
+      ],
+      "passed": true
+    }
+  },
+  {
+    "name": "browser-look-camera",
+    "passed": true,
+    "result": {
+      "scope": "Chromium synthetic camera / permissions / lifecycle, no cloud calls",
+      "checks": [
+        {
+          "name": "mobile-lifecycle",
+          "passed": true
+        },
+        {
+          "name": "permission-retry",
+          "passed": true
+        },
+        {
+          "name": "late-permission",
+          "passed": true
+        },
+        {
+          "name": "photo-priority",
+          "passed": true
+        },
+        {
+          "name": "desktop-manual",
+          "passed": true
+        }
+      ],
+      "errors": [],
+      "passed": true
+    }
+  },
+  {
+    "name": "browser-fluid-ui",
+    "passed": true,
+    "result": {
+      "scope": "Chromium layout, synthetic camera and mocked replies",
+      "checks": [
+        {
+          "width": 390,
+          "height": 844,
+          "metrics": {
+            "height": 338,
+            "scroll": 1520,
+            "font": "16px",
+            "clamp": "none"
+          },
+          "fullText": true,
+          "sharedModes": true,
+          "readerPosition": true,
+          "newImageIsolation": true,
+          "retry": true
+        },
+        {
+          "width": 320,
+          "height": 568,
+          "metrics": {
+            "height": 227,
+            "scroll": 1520,
+            "font": "16px",
+            "clamp": "none"
+          },
+          "fullText": true,
+          "sharedModes": true,
+          "readerPosition": true,
+          "newImageIsolation": true,
+          "retry": true
+        },
+        {
+          "width": 430,
+          "height": 932,
+          "metrics": {
+            "height": 373,
+            "scroll": 1520,
+            "font": "16px",
+            "clamp": "none"
+          },
+          "fullText": true,
+          "sharedModes": true,
+          "readerPosition": true,
+          "newImageIsolation": true,
+          "retry": true
+        }
+      ],
+      "errors": []
+    }
+  },
+  {
+    "name": "browser-fluid-hold",
+    "passed": true,
+    "result": {
+      "checks": [
+        {
+          "position": "center",
+          "heldLabel": "松开结束",
+          "requests": 1
+        },
+        {
+          "position": "icon",
+          "heldLabel": "松开结束",
+          "requests": 1
+        },
+        {
+          "position": "edge",
+          "heldLabel": "松开结束",
+          "requests": 1
+        }
+      ],
+      "errors": [],
+      "events": [
+        {
+          "type": "pointerdown",
+          "target": "mic",
+          "label": "按住说话"
+        },
+        {
+          "type": "gotpointercapture",
+          "target": "mic",
+          "label": "松开结束"
+        },
+        {
+          "type": "pointerup",
+          "target": "mic",
+          "label": "松开结束"
+        },
+        {
+          "type": "lostpointercapture",
+          "target": "mic",
+          "label": "按住说话"
+        },
+        {
+          "type": "pointerdown",
+          "target": "mic",
+          "label": "按住说话"
+        },
+        {
+          "type": "gotpointercapture",
+          "target": "mic",
+          "label": "松开结束"
+        },
+        {
+          "type": "pointerup",
+          "target": "mic",
+          "label": "松开结束"
+        },
+        {
+          "type": "lostpointercapture",
+          "target": "mic",
+          "label": "按住说话"
+        },
+        {
+          "type": "pointerdown",
+          "target": "mic",
+          "label": "按住说话"
+        },
+        {
+          "type": "gotpointercapture",
+          "target": "mic",
+          "label": "松开结束"
+        },
+        {
+          "type": "pointerup",
+          "target": "mic",
+          "label": "松开结束"
+        },
+        {
+          "type": "lostpointercapture",
+          "target": "mic",
+          "label": "按住说话"
+        }
+      ]
+    }
+  },
+  {
+    "name": "browser-travel-sources",
+    "passed": true,
+    "result": {
+      "checks": [
+        {
+          "width": 1280,
+          "textScale": 1,
+          "columns": 2,
+          "railCards": 5,
+          "airCards": 6,
+          "answerCards": 3,
+          "savedCards": 3,
+          "keyboard": true
+        },
+        {
+          "width": 390,
+          "textScale": 1,
+          "columns": 1,
+          "railCards": 5,
+          "airCards": 6,
+          "answerCards": 3,
+          "savedCards": 3,
+          "keyboard": true
+        },
+        {
+          "width": 320,
+          "textScale": 2,
+          "columns": 1,
+          "railCards": 5,
+          "airCards": 6,
+          "answerCards": 3,
+          "savedCards": 3,
+          "keyboard": true
+        }
+      ],
+      "catalogs": 4,
+      "turns": 3,
+      "errors": [],
+      "limitation": "Simulated desktop/mobile viewports and keyboard; no actual VoiceOver/TalkBack validation."
+    }
+  }
+]

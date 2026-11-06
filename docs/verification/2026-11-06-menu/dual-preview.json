@@ -1,0 +1,34 @@
+{
+  "scope": "Dual preview and mobile viewport emulation; no cloud calls",
+  "checks": [
+    {
+      "mode": "手机端",
+      "initialMenu": [
+        "阅读与语音设置"
+      ],
+      "focusReturn": true
+    },
+    {
+      "mode": "网页端",
+      "initialMenu": [
+        "阅读与语音设置"
+      ],
+      "focusReturn": true
+    },
+    {
+      "scene": "aid",
+      "savedEntryRetained": true
+    },
+    {
+      "scene": "travel",
+      "savedEntryRetained": true
+    },
+    {
+      "dynamicReplayAndReset": true,
+      "transparentDock": true,
+      "narrowLargeText": true
+    }
+  ],
+  "errors": [],
+  "passed": true
+}
