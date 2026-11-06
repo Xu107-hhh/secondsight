@@ -58,7 +58,7 @@ function page(overrides = {}) {
     pause() { this.pauseCalls = (this.pauseCalls || 0) + 1; }
     load() {}
     getContext() { return { drawImage(...args) { frameDraws.push(args); } }; }
-    toDataURL() { return 'data:image/jpeg;base64,/9j/dGVzdA=='; }
+    toDataURL() { return overrides.frameData ? overrides.frameData() : 'data:image/jpeg;base64,/9j/dGVzdA=='; }
   }
   const html = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8');
   for (const [, id, tail] of html.matchAll(/id="([^"]+)"([^>]*)/g)) {
@@ -1284,6 +1284,85 @@ test('a realtime visual question is answered from this turn frame in the same co
   assert.equal(ui.realtime.active, true); assert.equal(ui.get('desktop-chat').children.length, 1);
   assert.match(descendants(ui.get('desktop-chat')).map(e => e.textContent).join(' '), /桌上有一个杯子/);
   assert.equal(ui.get('question').value, '');
+});
+
+test('object recognition never reuses the start frame when the preview is unavailable at speech end', async () => {
+  const calls = [];
+  const ui = page({ mobile: true, api: { visual: async (...args) => { calls.push(args); return { has_content: true, text: '旧画面里的物品' }; } } });
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  const rt = ui.realtimeOptions(), video = ui.get('camera-video');
+  for (const atEnd of [{ videoWidth: 0 }, { readyState: 1 }, { paused: true }, { ended: true },
+    { srcObject: { getVideoTracks: () => [{ readyState: 'ended' }] } }]) {
+    Object.assign(video, { videoWidth: 640, videoHeight: 480, readyState: 4, paused: false, ended: false, srcObject: null });
+    rt.onSpeechStart({ itemId: 'turn' });
+    Object.assign(video, atEnd);
+    rt.onSpeechEnd({ itemId: 'turn' });
+    assert.equal(rt.onTranscript('user', '眼前这是什么东西？', true, { itemId: 'turn' }), false);
+    await tick();
+    assert.equal(calls.length, 0, JSON.stringify(atEnd));
+    assert.doesNotMatch(ui.get('realtime-answer').textContent, /包装|日期|旧画面/);
+    assert.match(ui.get('realtime-answer').textContent, /画面|镜头/);
+  }
+  ui.hide();
+});
+
+test('object follow-ups check the new image, without inheriting a guessed object or releasing native speech', async () => {
+  const calls = [];
+  let pixels = '';
+  const ui = page({ mobile: true, frameData: () => 'data:image/jpeg;base64,' + Buffer.from(pixels).toString('base64'),
+    api: { visual: async (kind, image, { question }) => {
+      calls.push({ kind, pixels: Buffer.from(image.data_url.split(',')[1], 'base64').toString(), question });
+      return { has_content: true, text: '模拟的上一条回答' };
+    } } });
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  Object.assign(ui.get('camera-video'), { videoWidth: 640, videoHeight: 480, readyState: 4 });
+  const rt = ui.realtimeOptions();
+  async function say(text, lastFrame) {
+    pixels = '句首旧画面'; rt.onSpeechStart({ itemId: text });
+    pixels = lastFrame; rt.onSpeechEnd({ itemId: text });
+    pixels = '等待转写时镜头已经移开';
+    const answer = rt.onTranscript('user', text, true, { itemId: text });
+    await tick(); return answer;
+  }
+  const sequence = ['眼前这是什么东西', '草莓呢？', '有吗？', '什么颜色？', '我觉得是草莓', '你刚才说有草莓',
+    '哦，我喜欢吃草莓', '有吗？', '昨天我买了草莓', '接着描述一下', '我换了一个，这是什么？'];
+  for (const [i, text] of sequence.entries()) {
+    const frame = '水瓶或新的目标' + i;
+    assert.equal(await say(text, frame), false, text);
+    assert.equal(calls.length, i + 1, 'once per visual question');
+    assert.equal(calls[i].kind, 'question'); assert.equal(calls[i].pixels, frame);
+    assert.doesNotMatch(calls[i].question, /模拟的上一条回答/);
+  }
+  assert.match(calls[2].question, /草莓/);
+  assert.match(calls[7].question, /草莓/);
+  assert.doesNotMatch(calls.at(-1).question, /草莓/);
+  assert.notEqual(await say('你能听到我吗？', 'irrelevant'), false);
+  assert.notEqual(await say('你好', 'irrelevant'), false);
+  assert.equal(calls.length, sequence.length); assert.equal(ui.realtime.active, true);
+  assert.equal(await say('有吗？', 'unrelated frame'), false);
+  assert.match(ui.get('realtime-answer').textContent, /想.*(?:找|看|确认).*什么/);
+  assert.equal(calls.length, sequence.length, 'ask for the missing target before image inference');
+  assert.equal(await say('有没有草莓？', '桌上'), false);
+  assert.equal(calls.at(-1).question, '有没有草莓？');
+  assert.notEqual(await say('给我讲个笑话', 'irrelevant'), false);
+  assert.equal(await say('有没有草莓？', '另一张图'), false, 'explicit presence query needs no preceding visual turns');
+  ui.hide();
+});
+
+test('a named object can be the first realtime presence or location question', async () => {
+  for (const text of ['钥匙呢？', '是钥匙吗？', '钥匙在哪里？', '你好', '你呢？', '那你呢？']) {
+    const calls = [];
+    const ui = page({ mobile: true, api: { visual: async (kind, image, options) => {
+      calls.push(options.question); return { has_content: true, text: '模拟观察' };
+    } } });
+    ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+    Object.assign(ui.get('camera-video'), { videoWidth: 640, videoHeight: 480, readyState: 4 });
+    const rt = ui.realtimeOptions(); rt.onSpeechStart({ itemId: 'first' }); rt.onSpeechEnd({ itemId: 'first' });
+    const claimed = rt.onTranscript('user', text, true, { itemId: 'first' }) === false;
+    const visual = text.includes('钥匙');
+    assert.equal(claimed, visual, text); assert.deepEqual(calls, visual ? [text] : []);
+    ui.hide();
+  }
 });
 
 test('online speech uses one streaming voice for quick answer and replay without device fallback', async () => {

@@ -37,6 +37,7 @@
   let realtimeQuestion = ''; let realtimeFrame = null; let realtimeTurnId = null; let pendingRealtimeFrame = null;
   let realtimeDraft = '';
   let realtimeAskedQuestion = false;
+  let lastObjectQuestion = null; // Null outside a visual conversation, empty while waiting for a target.
   let labelRequest = null; let labelQuestion = ''; let presentation = 'none';
   let activeChatTurn = null; let retryChatTurn = null;
   let travelGuide = null; let selectedSaved = null; let lastEvidence = null;
@@ -80,29 +81,47 @@
       if (realtimeChatTurn !== null) desktopChat.cancel(realtimeChatTurn);
       realtimeChatTurn = null;
       cancelLabelCheck(); stopSpeech();
-      realtimeTurnId = itemId || null; realtimeQuestion = ''; realtimeFrame = visualFrame(1280);
+      realtimeTurnId = itemId || null; realtimeQuestion = ''; realtimeFrame = undefined;
       $('realtime-user').textContent = ''; $('realtime-answer').textContent = ''; $('realtime-handoff').hidden = true;
     },
-    onSpeechEnd: ({ itemId } = {}) => { if (!realtimeTurnId || itemId === realtimeTurnId) realtimeFrame = visualFrame(1280) || realtimeFrame; },
+    onSpeechEnd: ({ itemId } = {}) => { if (!realtimeTurnId || itemId === realtimeTurnId) realtimeFrame = captureRealtimeFrame(); },
     onTranscript: (role, text, complete, { itemId } = {}) => {
       if (role === 'user') {
         if (realtimeTurnId && itemId !== realtimeTurnId) return;
         if (!labelQuestion && incidentalAcknowledgement(text, true)) return false;
         realtimeAskedQuestion = false;
         realtimeQuestion = text;
+        // If ASR arrived first, capture now. A null speech-end frame means acquisition failed.
+        if (realtimeFrame === undefined) realtimeFrame = captureRealtimeFrame();
         if (realtimeChatTurn === null) realtimeChatTurn = desktopChat.begin({ text, images: realtimeFrame ? [realtimeFrame] : [] });
         $('realtime-user').textContent = text ? `你：${text}` : '';
         const labelFollowUp = /^(?:(?:那)?(?:现在|这下|这样|这一面|这面)(?:呢|可以吗|看清了吗|能看清了吗|能看清吗)?|再看(?:一下|一眼)?|能看清(?:了吗|吗)|看清了吗|好了|我翻过来了)$/.test(text.replace(/[\s，。！？,.!?]/g, ''));
         if (needsLabelCheck(text) || (labelQuestion && labelFollowUp)) {
+          lastObjectQuestion = null;
           if (needsLabelCheck(text)) labelQuestion = text;
           checkRealtimeVisual(labelQuestion, realtimeFrame);
           return false;
         }
         labelQuestion = '';
-        if (scene === 'look' && !needsEvidenceCheck(text) && /这|那|眼前|前面|面前|镜头|画面|图片|照片|包装|牌子|品牌|颜色|写着|写的|文字|看一|看看|读一|读字|上面/.test(text)) {
-          checkRealtimeVisual(text, realtimeFrame, /读|写着|写的|文字/.test(text) ? 'read' : 'question');
+        const words = text.replace(/[\s，。！？,.!?]/g, '');
+        const barePresence = /^(?:有吗|有没有|有么)$/.test(words);
+        const namedTarget = /^(?:请问)?(?:是不是.{1,16}|[是有].{1,16}[吗么]|.{1,12}(?:呢|在哪[里儿]?))$/.test(words);
+        const visualQuestion = /这|那|眼前|前面|面前|镜头|画面|图片|照片|包装|牌子|品牌|颜色|写着|写的|文字|看一|看看|读一|读字|上面|什么东西|^(?:请问)?有没有/.test(words);
+        if (scene === 'look' && !needsEvidenceCheck(text) && !isSeparateConversation(words) && (visualQuestion || namedTarget || barePresence || lastObjectQuestion !== null)) {
+          if (barePresence && !lastObjectQuestion) {
+            lastObjectQuestion = '';
+            checkRealtimeVisual(text, null, 'question', '你想让我找什么物品？');
+            return false;
+          }
+          const kind = /读|写着|写的|文字/.test(text) ? 'read' : 'question';
+          const implicit = lastObjectQuestion && /^(?:它(?:们)?|到底)?(?:有吗|有没有|有么|在吗|是什么颜色|什么颜色|在哪里|在哪|有几个)$/.test(words);
+          const question = implicit ? `用户上句说“${lastObjectQuestion}”，本次问“${text}”。对象是否存在仅以本图为准。` : text;
+          if (kind === 'read') lastObjectQuestion = null;
+          else if (!implicit) lastObjectQuestion = /(?:这|那|眼前).*是什么(?:东西|物品)?$/.test(words) ? '' : text.slice(0, 120);
+          checkRealtimeVisual(question, realtimeFrame, kind);
           return false;
         }
+        lastObjectQuestion = null;
         $('realtime-handoff').hidden = !text || !(needsEvidenceCheck(text) || scene !== 'look' || /配置|套餐|型号|朗读|激活|辅具|参数|对比|高铁|铁路|飞机|航班|车站|出行|申请|预约|规定/.test(text));
         if (needsEvidenceCheck(text)) { realtime.interrupt(); handoffRealtime({ automatic: true }); }
       } else {
@@ -130,7 +149,7 @@
       desktopChat.cancel(realtimeChatTurn); realtimeChatTurn = null;
     }
     if (!active) {
-      stopSpeech(); cancelLabelCheck(); labelQuestion = '';
+      stopSpeech(); cancelLabelCheck(); labelQuestion = ''; lastObjectQuestion = null;
       if (realtimeChatTurn !== null) desktopChat.cancel(realtimeChatTurn);
       realtimeChatTurn = null;
     }
@@ -138,16 +157,27 @@
     renderActivity();
   }
   function cancelLabelCheck() { labelRequest?.abort(); labelRequest = null; }
-  async function checkRealtimeVisual(question, image, kind = 'label') {
+  function captureRealtimeFrame() {
+    const video = $('camera-video');
+    const track = video.srcObject?.getVideoTracks?.()[0];
+    if (video.readyState < 2 || video.paused || video.ended || track?.muted || track?.readyState === 'ended' || track?.enabled === false) return null;
+    return visualFrame(1280);
+  }
+  function isSeparateConversation(words) {
+    if (/^(?:[你您]好[呀啊吗]?|(?:那)?[你您我]呢|早上好|晚上好|再见|嗨)$|你是谁|你叫什么|介绍.*自己|听(?:到|得到|见|得见)我|换(?:个|一个)?话题|(?:讲|说)(?:一?[个段])(?:笑话|故事)|唱(?:一?首)歌/.test(words)) return true;
+    return !/眼前|镜头|画面|图片|照片|这个|这张|上面/.test(words)
+      && /^(?:请问)?(?:什么是|科普|一般来说)|是什么意思|怎么(?:做|种植|清洗)|天气怎么样/.test(words);
+  }
+  async function checkRealtimeVisual(question, image, kind = 'label', clarification = '') {
     cancelLabelCheck();
     const controller = new AbortController(); labelRequest = controller;
     const chatTurn = realtimeChatTurn;
     const current = () => labelRequest === controller && realtime.active;
     $('realtime-answer').textContent = '';
-    status('正在看包装…');
+    status(kind === 'label' ? '正在看包装…' : '正在看…');
     try {
       const result = image ? await api.visual(kind, image, { signal: controller.signal, question })
-        : { text: '画面还没准备好，请把日期位置对准镜头，再问一次。' };
+        : { text: clarification || (kind === 'label' ? '没取得这次画面，请把日期位置对准镜头，再问一次。' : '没取得这次画面，请稳住镜头再问一次。') };
       if (!current()) return;
       if (!result.has_content && !result.text) result.text = kind === 'read' ? '这面没有读到清晰文字，请靠近文字并稳住镜头。' : '这次没有看清，请把要看的物品对准镜头。';
       $('realtime-answer').textContent = result.text;
@@ -156,7 +186,7 @@
       if (prefs.autoSpeak) await speak(result.text, { quiet: true, stillCurrent: current, preferLocal: true, keepRealtime: true, control: $('realtime-replay') });
     } catch (error) {
       if (!current() || error.name === 'AbortError') return;
-      const text = '这次没能看清，请稳住包装后再问一次。';
+      const text = kind === 'label' ? '这次没能看清，请稳住包装后再问一次。' : '这次识别没成功，可以再问一次。';
       desktopChat.complete(chatTurn, { answer: text });
       $('realtime-answer').textContent = text; status(text, true);
       if (prefs.autoSpeak) await speak(text, { quiet: true, stillCurrent: current, preferLocal: true, keepRealtime: true, control: $('realtime-replay') });
