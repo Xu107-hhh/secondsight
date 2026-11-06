@@ -6,8 +6,8 @@
 
 ## 当前状态
 
-- 当前应用版本为 `3.3.0-rc.21`，在 rc.20 共同播报响度校准的基础上，提前准备长回答的下一段语音，减少分段等待。三场景整合、出行语音松手发送和多人试用播报修复继续保留。变化见 [CHANGELOG](CHANGELOG.md)。
-- 打开[魔搭手机与电脑体验](https://www.modelscope.cn/studios/XuYi137/secondsight-v31-mobile?mode=full)。2026-11-06 已核对线上运行 `rc.21`，部署对应的源码为 `ac30933`。当前状态、验证结果与待验收项见[发布记录](docs/v3.3-verification.md)。线上实际版本以应用的 `release.json` 为准，文档提交单独记录。
+- 当前应用版本为 `3.3.0-rc.22`。选辅具的无图连续问答、品类纠正、商品图标注与配置核对已整合，变化见 [CHANGELOG](CHANGELOG.md)。rc.20 的播报响度校准与 rc.21 的长回答衔接也包含在此版本中。
+- 打开[魔搭手机与电脑体验](https://www.modelscope.cn/studios/XuYi137/secondsight-v31-mobile?mode=full)。发布记录、验证结果与待验收项见[发布记录](docs/v3.3-verification.md)，线上实际版本和源码提交以应用的 `release.json` 为准。
 - 辅具分支已整合到 `6ba4c05`。队友后续提交 `3c75ee8` 仍在 [PR #23](https://github.com/Xu107-hhh/secondsight/pull/23) 待整合，完整 PR 的能力与成绩按其分支记录查看。
 - 出行专项已随 [rc.18 整合 #24](https://github.com/Xu107-hhh/secondsight/pull/24) 并入主线，此前的[出行专项交接包](docs/travel-handoff/README.md)保留供追溯。
 - 队友可用 `git fetch origin` 获取最新 `origin/master`，从该提交新建自己的功能分支。[四人总入口#8](https://github.com/Xu107-hhh/secondsight/issues/8)、[V3.3计划](docs/v3.3-plan.md)和[协作指南](docs/团队协作指南.md)记录任务与验收。指定 Intel 电脑的安装步骤见 [V3 赛前交接](docs/v3-prep.md)。
@@ -21,7 +21,7 @@
 - **依据与来源**：可直接查看的八类“依据与来源”目录每条显示正式文件名、制定机构、层级、适用范围、核验日期及官方原文链接，电脑与手机共用适配卡片，准备建议和摘要按需展开（[出行依据展示与双端适配](docs/v3.3-source-display.md)）。厂家知识、图中观察、用户口述和卖家回复继续区分，详见[来源迁移账本](docs/v3.3-sources.md)和[20类验收模板](docs/validation-pack/v33-acceptance.md)，模板不代表通过成绩。
 - **保存与导出**：主动保存阅读版结果后，可在同一浏览器查看、逐条删除或导出文本。保存带来源和核验时间，不包含签名会话、照片、录音；重新核对新建任务并沿用已选主题。
 
-已登记资料主要涉及 Snow 12、Luna 6、部分 Ambutech 盲杖信息、有限铁路／航空规则，以及全国无障碍和城市公共交通规范。资料有型号、承运人、地区与核验日期边界，详见 [V3.3来源目录](docs/v3.3-sources.md)和[分类出行说明](docs/v3.3-travel-modes.md)，不代表覆盖全部辅具和各地全部出行政策。
+已登记资料主要涉及 Snow 12、Luna 6、部分 Ambutech 与 Svarovsky 探路杖信息、有限铁路／航空规则，以及全国无障碍和城市公共交通规范。资料有型号、承运人、地区与核验日期边界，详见 [V3.3来源目录](docs/v3.3-sources.md)和[分类出行说明](docs/v3.3-travel-modes.md)。知识库和检索覆盖仍需继续完善，具体商品的价格、库存与适用性按已给材料核对。
 
 ## 怎样使用
 

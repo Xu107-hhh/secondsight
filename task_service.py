@@ -1157,7 +1157,8 @@ class TaskService:
         photo = request.images[0] if len(images) == 1 and request.focus_image_id in (None, images[0]['id']) else None
         if seller and not images and re.fullmatch(r'(?:Zoomax\s+)?Snow\s*(?:12|十二)', seller['model'].strip(), re.I):
             quote, origin = seller[0], 'user'
-        elif (photo and note.get('id') == photo.id and note.get('digest') == images[0]['digest']
+        elif (photo and (not seller or re.fullmatch(r'(?:Zoomax\s+)?Snow\s*(?:12|十二)', seller['model'].strip(), re.I))
+              and note.get('id') == photo.id and note.get('digest') == images[0]['digest']
               and re.search(r'型号(?:是|为|[:：])?\s*(?:Zoomax\s+)?Snow\s*12\s*(?=[。；，、,;]|$)', note.get('observation', ''), re.I)
               and not re.search(r'可能|疑似|不确定|未能确定|无法确认型号|或者|或是', note['observation'])):
             quote, origin = 'Snow 12', 'image'

@@ -8,6 +8,21 @@ from test_task_service import image
 
 
 class SnowSkuRouteTests(unittest.IsolatedAsyncioTestCase):
+    async def test_new_seller_model_is_not_overridden_by_the_same_old_snow_photo(self):
+        for model in ('ABC', 'Snow 12 Pro'):
+            with self.subTest(model=model):
+                quoted = '卖家说这款叫 ' + model
+                complete = AsyncMock(return_value=extracted('magnifier', candidate_present=True,
+                    entry_mode='product', identity=dict(model=model, quote=quoted, origin='user')))
+                svc = TaskService(complete, read_aid_labels=AsyncMock(return_value='型号是 Snow 12。'))
+                photo = image()
+                first = await svc.process_turn(dict(scene='aid', text='请读图上型号。', images=[photo]))
+                result = await svc.process_turn(dict(scene='aid', text=quoted + '，我选的这台到手能朗读吗？',
+                    state=first['state'], images=[photo]))
+                self.assertEqual(result['state']['shopping']['objects'][0]['identity']['model'], model)
+                self.assertNotIn('aid-zoomax-snow12-ocr-version', result['state']['selected_source_ids'])
+                complete.assert_awaited_once()
+
     async def test_incomplete_image_extraction_returns_only_the_unverified_next_step(self):
         svc = TaskService(AsyncMock(return_value='{}'))
         r = await svc.process_turn(dict(scene='aid', images=[image()],
