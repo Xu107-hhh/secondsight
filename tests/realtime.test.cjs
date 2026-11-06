@@ -829,9 +829,9 @@ test('ending while shared camera selection is pending releases late camera witho
 
 
 test('wire session update remains below the small control-message budget with full allowed instructions', async () => {
-  const s = fixture(); await s.realtime.start({ video: {}, instructions: '你'.repeat(150) });
+  const s = fixture(); await s.realtime.start({ video: {}, instructions: '你'.repeat(125) });
   s.event({ type: 'session.created' });
-  assert.ok(Buffer.byteLength(JSON.stringify(s.sent[0]), 'utf8') <= 1000);
+  assert.ok(Buffer.byteLength(JSON.stringify(s.sent[0]), 'utf8') <= 800);
   assert.equal(s.sent[0].session.audio.output.voice, 'Serena');
   assert.equal(s.sent[0].session.turn_detection.silence_duration_ms, 800);
   s.realtime.stop();

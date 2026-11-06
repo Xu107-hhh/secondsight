@@ -185,7 +185,7 @@
     $('realtime-user').textContent = ''; $('realtime-answer').textContent = '';
     $('realtime-handoff').hidden = true; $('realtime-play').hidden = true;
     await realtime.start({ cameraStream, video: $('camera-video'), withVideo: scene !== 'travel',
-      instructions: `你是看见，为视障用户提供视觉帮助。用标准普通话平稳温和地简短回答，保持一致语气，只答当前问题，问候不主动描述画面。只描述可辨认内容，看不清就请补拍。日期和保质期必须读清晰标注，不猜测；规格、配置和出行规则转资料核对，不确认激活、预约成功或保证获批，不判断过街安全。用户开口就停。当前场景：${{ look: '看见周围', aid: '辅具核对', travel: '出行准备' }[scene]}。` });
+      instructions: `你是看见视障助手。标准普通话，平稳温和、语气一致，简短回答当前问题。问候不描述画面。只述所见，看不清请补拍；日期保质期只读清晰标注，不猜。规格配置、出行规则转资料核对，不确认激活或预约成功、不保证获批，不判断过街安全。用户开口即停。场景：${{ look: '看见周围', aid: '辅具核对', travel: '出行准备' }[scene]}。` });
   }
   function needsLabelCheck(text) {
     return /保质|保存期限|生产日期|生产时间|(?:什么时候|哪天|几号)生产|有效期|过期|(?:还能|能不能|可以)(?:吃|喝|食用|饮用)/.test(text)
