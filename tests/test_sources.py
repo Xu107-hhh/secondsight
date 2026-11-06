@@ -3,9 +3,10 @@
 import json
 import re
 import unittest
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
+from travel_rules import CHINA_TZ
 
 
 CATALOGUE = Path(__file__).resolve().parents[1] / "data" / "sources.json"
@@ -106,7 +107,7 @@ class SourceCatalogueTests(unittest.TestCase):
             with self.subTest(source=source["id"]):
                 verified = date.fromisoformat(source["verified_on"])
                 self.assertGreaterEqual(verified, date(2026, 10, 28))
-                self.assertLessEqual(verified, date.today())
+                self.assertLessEqual(verified, datetime.now(CHINA_TZ).date())
                 if source["id"] == "rail-12306-appointment-time":
                     self.assertEqual(verified, date(2026, 11, 4))
                 self.assertTrue(any(version in source["location"] + source["title"]
