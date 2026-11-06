@@ -111,6 +111,72 @@ test('permission rejection and setup timeout return actionable errors and releas
   assert.equal(timeout.realtime.state, 'idle'); assert.equal(timeout.mic.readyState, 'ended');
   assert.match(timeout.states.at(-1)[1], /通道未连通/);
 });
+test('unacknowledged configuration recovers on the same peer without opening media early', async () => {
+  const s = fixture(); await s.realtime.start({ video: {} });
+  // The provider delivers session.created on its own "txt" channel.
+  const outbound = [], remote = { readyState: 'open', send: raw => outbound.push(JSON.parse(raw)), close() {} };
+  s.peer.ondatachannel({ channel: remote });
+  const receive = event => remote.onmessage({ data: JSON.stringify(event) });
+  receive({ type: 'session.created' }); s.event({ type: 'session.created' });
+  for (const delay of [2800, 5000]) {
+    const pending = [...s.timers.values()].find(t => t.ms === delay);
+    assert.ok(pending, 'missing bounded recovery on the existing connection'); pending.fn();
+  }
+  assert.equal(s.sent.length, 0);
+  assert.equal(outbound.length, 3);
+  assert.equal(new Set(outbound.map(event => event.event_id)).size, 3);
+  for (const event of outbound) {
+    assert.equal(event.type, 'session.update'); assert.deepEqual(event.session, outbound[0].session);
+  }
+  assert.deepEqual([...s.timers.values()].map(t => t.ms), [25000], 'no extra config retries');
+  assert.equal(s.requests.filter(entry => entry[0] === '/realtime/session').length, 1);
+  assert.ok(s.peer.senders.every(sender => sender.track === null));
+  assert.ok(!s.states.some(([state]) => state === 'listening'));
+  receive({ type: 'session.updated', session: outbound[0].session }); await tick();
+  receive({ type: 'session.updated', session: outbound[1].session }); await tick();
+  assert.deepEqual(s.replacements, [null, null, 'audio', 'video']);
+  assert.equal(s.realtime.state, 'listening');
+  assert.equal(s.timers.size, 0);
+  s.realtime.stop();
+});
+
+test('a prompt configuration acknowledgement cancels the retry before enabling user media', async () => {
+  const s = fixture(); await s.realtime.start({ video: {} });
+  s.event({ type: 'session.created' });
+  const pending = [...s.timers.values()].find(t => t.ms === 2800);
+  s.event({ type: 'session.updated', session: s.sent[0].session }); await tick();
+  pending.fn(); // Even if a cleared timer was already queued in the browser's event loop.
+  assert.equal(s.sent.length, 1); assert.equal(s.realtime.state, 'listening');
+  assert.equal(s.timers.size, 0); s.realtime.stop();
+});
+
+test('late configuration recovery and acknowledgement cannot reopen a superseded session', async () => {
+  const next = fixture(); let restarted = false;
+  const s = fixture({ createPeer: () => restarted ? next.peer : s.peer,
+    getUserMedia: async () => restarted ? stream(next.mic) : stream(s.mic, s.camera) });
+  await s.realtime.start({ video: {} });
+  s.event({ type: 'session.created' });
+  const pending = [...s.timers.values()].find(t => t.ms < 25000), oldMessage = s.dc.onmessage;
+  assert.ok(pending, 'missing recovery to cancel');
+  s.realtime.stop(); restarted = true; await s.realtime.start({ withVideo: false });
+  pending.fn(); oldMessage({data:JSON.stringify({type:'session.updated', session:s.sent[0].session})});
+  await tick();
+  assert.equal(s.sent.length, 1); assert.equal(next.sent.length, 0);
+  assert.ok(next.peer.senders.every(sender => sender.track === null));
+  assert.ok(!s.states.some(([state]) => state === 'listening'));
+  s.realtime.stop();
+});
+
+test('configuration acknowledgement timeout explains the failed stage and releases both tracks', async () => {
+  const s = fixture(); await s.realtime.start({ video: {} });
+  s.event({ type: 'session.created' });
+  [...s.timers.values()].find(t => t.ms === 25000).fn();
+  assert.equal(s.realtime.state, 'idle'); assert.ok(s.peer.closed);
+  assert.equal(s.mic.readyState, 'ended'); assert.equal(s.camera.readyState, 'ended');
+  assert.match(s.states.at(-1)[1], /(?:配置|设置).*确认|确认.*(?:配置|设置)/);
+  assert.equal(s.timers.size, 0);
+});
+
 test('permission waiting does not consume the network connection timeout', async () => {
   const permission = deferred(), s = fixture({ getUserMedia: () => permission.promise });
   const started = s.realtime.start({ video: {} }); await tick();

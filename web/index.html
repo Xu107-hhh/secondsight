@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f7f2ea">
   <title>看见 SecondSight · 辅具信息与出行规定</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23a34e34'/%3E%3Cpath d='M7 24Q24 4 41 24Q24 44 7 24Z' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='24' cy='24' r='6' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=3.3.0-rc.11">
+  <link rel="stylesheet" href="style.css?v=3.3.0-rc.17">
   <link rel="stylesheet" href="desktop.css?v=3.3-travel-modes">
   <script defer src="task-api.js?v=3.3.0-rc.9"></script>
   <script defer src="task-client.js?v=3.3-travel-handoff.1"></script>
@@ -15,11 +15,11 @@
   <script defer src="sources.js?v=3.3-sources"></script>
   <script defer src="saved-results.js?v=3.3-sources.1"></script>
   <script defer src="observe.js?v=3.1-local-lite"></script>
-  <script defer src="camera.js?v=3.3.0-rc.12-q1"></script>
-  <script defer src="realtime.js?v=3.3.0-rc.13"></script>
+  <script defer src="camera.js?v=3.3.0-rc.17"></script>
+  <script defer src="realtime.js?v=3.3.0-rc.16"></script>
   <script defer src="speech.js?v=3.3.0-rc.9"></script>
   <script defer src="desktop-chat.js?v=3.3.0-rc.9"></script>
-  <script defer src="app.js?v=3.3.0-rc.14"></script>
+  <script defer src="app.js?v=3.3.0-rc.17"></script>
 </head>
 <body data-scene="look">
   <svg class="icon-definitions" aria-hidden="true"><defs>
@@ -222,6 +222,7 @@
           </div>
           <p id="voice-help" class="help-text">点按开始和结束录音，联网转写后可修改再发送。</p>
           <p id="status" class="activity-status" role="status" aria-live="polite" aria-atomic="true"></p>
+          <button id="recheck-tele" type="button" class="outline-button" hidden>长焦取景偏近，重新检测主摄</button>
           <p class="dock-disclosure">语音和提交的画面会联网处理</p>
         </div>
 
@@ -295,6 +296,7 @@
       <button id="open-saved" type="button" class="outline-button" hidden aria-haspopup="dialog" aria-controls="saved-dialog">保存的清单</button>
       <button id="more-replay" type="button" class="outline-button" hidden disabled>重听上一条</button>
       <button id="more-materials" type="button" class="outline-button" hidden>照片与查询选项</button>
+      <button id="more-recheck-lens" type="button" class="outline-button" hidden>未确认主摄，重新检测</button>
       <button id="more-settings" type="button" class="outline-button">阅读与语音设置</button>
       <button id="more-reset" type="button" class="outline-button" hidden>新对话</button>
     </div>

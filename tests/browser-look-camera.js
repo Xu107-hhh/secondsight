@@ -28,6 +28,7 @@ async page => {
         if (qa.mode === 'pending') return new Promise(resolve => { qa.resolve = () => resolve(create()); });
         return create();
       };
+      if (mode === 'enumeration-pending') navigator.mediaDevices.enumerateDevices = () => new Promise(() => {});
     }, mode);
     await target.route('**/task/health', route => route.fulfill({ json: { ok: true, local_ocr: false } }));
     await target.route('**/task/visual', route => { queries++; return route.fulfill({ json: { has_content: true, text: '桌上有一个蓝色杯子。' } }); });
@@ -78,6 +79,21 @@ async page => {
     await target.evaluate(() => cameraQA.resolve()); await target.waitForTimeout(150);
     check(await target.evaluate(() => cameraQA.stopped === 1 && document.body.dataset.scene === 'travel'), 'Late stream is released after leaving');
     check(await target.locator('#camera-video').isHidden(), 'Late stream cannot restore preview');
+  });
+  await scenario('enumeration-pending', 390, 'enumeration-pending', async target => {
+    await preview(target);
+    check(await target.evaluate(() => cameraQA.calls === 1 && cameraQA.stopped === 0), 'Already granted stream is shown without a second permission request');
+  });
+  await scenario('stalled-start-retry', 390, 'pending', async target => {
+    const open = target.locator('#open-camera');
+    await target.waitForFunction(() => cameraQA.calls === 1 && document.getElementById('open-camera').disabled);
+    await target.waitForFunction(() => !document.getElementById('open-camera').disabled, null, { timeout: 20000 });
+    check(await target.evaluate(() => cameraQA.calls === 1), 'A slow camera must not trigger repeated permission prompts');
+    await target.evaluate(() => { cameraQA.mode = 'allowed'; });
+    await open.click(); await preview(target);
+    await target.evaluate(() => cameraQA.resolve());
+    await target.waitForFunction(() => cameraQA.stopped === 1);
+    check(await target.locator('#camera-video').isVisible(), 'Late first permission result cannot replace or stop the new preview');
   });
   await scenario('photo-priority', 390, 'allowed', async target => {
     await preview(target);

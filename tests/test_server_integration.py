@@ -283,15 +283,46 @@ class TaskIntegrationTests(unittest.TestCase):
             self.assertLess(payload['max_tokens'], 4096)
 
     def test_live_question_uses_one_current_image_and_literal_question(self):
-        complete = AsyncMock(return_value='{"has_content":true,"text":"这是一个杯子。"}')
+        complete = AsyncMock(return_value=json.dumps({'visible': '杯把在杯身右边', 'status': 'clear', 'text': '杯把朝右。'}))
         with patch.object(server, 'API_KEY', 'test-only'), patch.object(server, 'complete_task', complete):
-            response = self.client.post('/task/visual', json={'kind': 'question', 'image': self.VISUAL_IMAGE, 'question': '眼前是什么？'})
+            response = self.client.post('/task/visual', json={'kind': 'question', 'image': self.VISUAL_IMAGE, 'question': '杯把在哪一边？'})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()['text'], '这是一个杯子。')
+        self.assertEqual(response.json()['text'], '杯把朝右。')
+        complete.assert_awaited_once()
         messages = complete.call_args.args[0]
-        self.assertIn('眼前是什么？', messages[-1]['content'][-1]['text'])
+        self.assertIn('杯把在哪一边？', messages[-1]['content'][-1]['text'])
         self.assertEqual(messages[-1]['content'][0]['image_url']['url'], self.VISUAL_IMAGE['data_url'])
-        self.assertIn('不能', messages[0]['content'])
+
+    def test_open_identification_speaks_a_category_without_adding_fill_state(self):
+        for name, expected in [('透明空瓶子', '瓶子'), ('装满饮料的玻璃瓶', '玻璃瓶'), ('空调', '空调')]:
+            raw = json.dumps({'visible': '主体和轮廓清晰', 'status': 'clear', 'object_name': name,
+                              'text': '这是一个带黑色盖子的透明空瓶子。'})
+            with self.subTest(name=name), patch.object(server, 'API_KEY', 'test-only'), patch.object(server, 'complete_task', AsyncMock(return_value=raw)):
+                response = self.client.post('/task/visual', json={'kind': 'question', 'image': self.VISUAL_IMAGE, 'question': '眼前这是什么东西？'})
+                self.assertEqual(response.json(), {'has_content': True, 'text': '眼前是' + expected + '。'})
+
+    def test_live_question_speaks_only_supported_identifications(self):
+        cases = [
+            ('我刚提到的草莓在这吗？', 'not_visible', '画面中央是一只透明瓶', '有草莓。', '透明瓶', '有草莓'),
+            ('我面前是什么？', 'unclear', '只看清黑色长方形外壳', '这是一部手机。', '外壳', '手机'),
+            ('里面是黄色饮料吗？', 'contents_unknown', '能看到瓶内的液体，瓶身有暖色反光', '不是饮料。', '不能确认里面装的是什么', '不是饮料'),
+            ('里面是什么？', 'clear', '', '里面是黄色饮料。', '', '饮料'),
+            ('我拿的是草莓吗？', 'clear', '红色果实表面有小籽，顶部有绿色叶片', '这是一颗草莓。', '草莓', '看不清'),
+        ]
+        with patch.object(server, 'API_KEY', 'test-only'):
+            for question, status, visible, text, wanted, forbidden in cases:
+                # Stray free-form text must never override missing or inconclusive visual evidence.
+                raw = json.dumps({'has_content': True, 'visible': visible, 'status': status, 'text': text})
+                with self.subTest(status=status, visible=visible), patch.object(server, 'complete_task', AsyncMock(return_value=raw)):
+                    response = self.client.post('/task/visual', json={'kind': 'question', 'image': self.VISUAL_IMAGE, 'question': question})
+                    self.assertEqual(response.status_code, 200)
+                    result = response.json()
+                    if wanted:
+                        self.assertTrue(result['has_content'])
+                        self.assertIn(wanted, result['text'])
+                    else:
+                        self.assertEqual(result, {'has_content': False, 'text': ''})
+                    self.assertNotIn(forbidden, result['text'])
 
     def test_visual_validates_single_image_without_echo_or_model_call(self):
         private_input = 'private-input-photo'
