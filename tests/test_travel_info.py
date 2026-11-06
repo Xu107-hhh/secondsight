@@ -4,10 +4,105 @@ import unittest
 from datetime import datetime, timedelta
 
 from task_service import TaskError, TaskService
-from travel_rules import travel_source_catalogue
+from travel_rules import travel_information, travel_source_catalogue
 
 
 NOW = datetime.fromisoformat("2026-11-05T08:00:00+08:00")
+
+
+class FocusedTravelInformationTests(unittest.TestCase):
+    def setUp(self):
+        self.service = TaskService(lambda messages: None)
+
+    def info(self, question='', mode='rail', service='visual_assistance', operator='CR', sources=None):
+        return travel_information(dict(mode=mode, service=service, operator=operator),
+                                  self.service.sources if sources is None else sources, question=question)
+
+    def test_short_first_answer_keeps_full_steps_and_registered_evidence(self):
+        result = self.info()
+        self.assertNotIn('1．', result['answer'])
+        self.assertLess(len(result['speech']), 220)
+        self.assertEqual(len(result['next_steps']), 7)
+        self.assertEqual(len(result['evidence']), 3)
+        self.assertIn('未提交或预约', ''.join(result['warnings']))
+        self.assertIn('实际乘车站', result['speech'])
+
+    def test_rail_application_time_preserves_online_and_local_deadlines_together(self):
+        result = self.info('需要提前多久申请？')
+        self.assertIn('6小时', result['answer'])
+        self.assertIn('不足6小时', result['answer'])
+        self.assertIn('60分钟', result['answer'])
+        self.assertNotIn('有效车票', result['speech'])
+        self.assertTrue(any('有效车票' in step for step in result['next_steps']))
+        self.assertIn('中国大陆', result['speech'])
+
+    def test_rail_material_answer_retains_ticket_and_proof_without_reciting_deadlines(self):
+        result = self.info('要带什么材料？')
+        for word in ('有效车票', '乘车站', '到站', '车次', '所需服务', '证明材料'):
+            self.assertIn(word, result['answer'])
+        self.assertNotIn('6小时', result['speech'])
+        self.assertEqual(len(result['next_steps']), 7)
+
+    def test_combined_question_keeps_both_materials_and_application_windows(self):
+        result = self.info('需要哪些材料，提前多久申请？')
+        for word in ('有效车票', '证明材料', '6小时', '不足6小时', '60分钟'):
+            self.assertIn(word, result['speech'])
+
+    def test_air_application_and_checkin_are_separate_conditions(self):
+        ca = self.info('什么时候申请？', 'air', operator='CA')
+        for text in ('2小时', '120分钟', '实际承运', '国内'):
+            self.assertIn(text, ca['speech'])
+        self.assertNotIn('48小时', ca['speech'])
+        mu = self.info('什么时候申请？', 'air', operator='MU')
+        self.assertIn('120分钟', mu['speech'])
+        self.assertIn('不是申请截止时间', mu['speech'])
+        self.assertIn('未列', mu['speech'])
+        self.assertNotIn('24小时', mu['speech'])
+
+    def test_materials_remain_service_specific(self):
+        ca = self.info('要准备什么证明材料？', 'air', operator='CA')
+        self.assertIn('未单列清单', ca['speech'])
+        for scope in ('国内', '实际承运', '国航航班号', '单段'):
+            self.assertIn(scope, ca['speech'])
+        self.assertNotIn('出示服务犬身份证明', ca['speech'])
+        mu = self.info('要带什么材料？', 'air', 'guide_dog', 'MU')
+        for scope in ('实际承运', '航班号', '两端机场'):
+            self.assertIn(scope, mu['speech'])
+        for material in ('服务性动物运输申请书', '有效工作证明', '动物检疫合格证明', '两份', '原件'):
+            self.assertIn(material, mu['speech'])
+        rail = self.info('要带什么材料？', service='guide_dog')
+        for material in ('残疾人证', '导盲犬工作证', '动物健康免疫证明', '使用者信息', 'IGDF'):
+            self.assertIn(material, rail['speech'])
+
+    def test_first_air_guide_dog_reply_includes_deadline_and_documents_with_scope(self):
+        result = self.info(mode='air', service='guide_dog', operator='CA')
+        for key in ('48小时', '服务犬身份证明', '检疫证明', '120分钟', 'CA航班号', '单段'):
+            self.assertIn(key, result['speech'])
+        self.assertNotIn('1．', result['speech'])
+
+    def test_material_lookup_reads_changed_source_instead_of_an_old_fact_template(self):
+        sources = copy.deepcopy(self.service.sources)
+        source = sources['rail-12306-application-prep']
+        source['text'] = '准备事项已更新，请按官方入口核对所需材料。'
+        source.pop('preparation_steps')
+        result = self.info('材料有哪些？', sources=sources)
+        self.assertIn(source['text'], result['speech'])
+        self.assertNotIn('有效车票', result['speech'])
+
+    def test_unknown_or_missing_sources_never_turn_into_a_supported_answer(self):
+        unknown = self.info('提前多久申请？', 'air', 'guide_dog', None)
+        self.assertEqual(unknown['evidence'], [])
+        self.assertIn('实际承运', unknown['speech'])
+        self.assertNotIn('48小时', unknown['speech'])
+        sources = copy.deepcopy(self.service.sources)
+        sources.pop('rail-12306-appointment-time')
+        missing = self.info('提前多久申请？', sources=sources)
+        self.assertTrue(missing['missing'])
+        self.assertIn('资料', missing['speech'])
+        self.assertNotIn('6小时', missing['speech'])
+        partial = self.info('要带什么材料？', sources=sources)
+        self.assertTrue(partial['evidence'])
+        self.assertIn(partial['missing'][0], partial['speech'])
 
 
 class TravelInformationTests(unittest.IsolatedAsyncioTestCase):
@@ -40,10 +135,11 @@ class TravelInformationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("6小时", result["answer"])
         self.assertIn("60分钟", result["answer"])
         self.assertIn("实际乘车站", result["answer"])
-        self.assertIn("有效车票", result["speech"])
+        self.assertTrue(any("有效车票" in step for step in result["next_steps"]))
         self.assertIn("未提交或预约", result["speech"])
-        self.assertIn("6小时", result["answer"].splitlines()[1])
-        self.assertLess(result["answer"].index("有效车票"), result["answer"].index("引导帮扶"))
+        self.assertIn("6小时", result["answer"])
+        details = " ".join(result["next_steps"])
+        self.assertLess(details.index("有效车票"), details.index("引导帮扶"))
         self.assertNotIn("买票前", result["answer"])
         self.assertIn("具体接应地点", result["speech"])
         self.assertEqual(self.calls, [])
@@ -132,8 +228,9 @@ class TravelInformationTests(unittest.IsolatedAsyncioTestCase):
         for operator in ("MU", "FM"):
             result = await self.info("air", "cabin_aids", operator)
             self.assertEqual([item["source_id"] for item in result["evidence"]], ["air-ceair-cabin-aids"])
-            for condition in ("盲杖", "实际承运", "航班号", "空间", "危险品", "95530"):
+            for condition in ("盲杖", "实际承运", "航班号", "空间", "危险品"):
                 self.assertIn(condition, result["speech"])
+            self.assertTrue(any("95530" in step for step in result["next_steps"]))
         ca = await self.info("air", "cabin_aids", "CA")
         self.assertEqual([item["source_id"] for item in ca["evidence"]], ["air-airchina-cabin-aids"])
         unknown = await self.info("air", "cabin_aids")
@@ -197,7 +294,7 @@ class TravelInformationTests(unittest.IsolatedAsyncioTestCase):
         text = "准备事项已更新，请按官方入口核对所需材料。"
         self.service.sources["rail-12306-application-prep"]["text"] = text
         self.service.sources["rail-12306-application-prep"].pop("preparation_steps", None)
-        result = await self.info()
+        result = await self.info(text="要准备什么材料？")
         self.assertIn(text, result["answer"])
         self.assertIn(text, result["speech"])
         self.assertNotIn("准备有效车票信息", result["answer"])
@@ -205,7 +302,7 @@ class TravelInformationTests(unittest.IsolatedAsyncioTestCase):
     async def test_short_checklist_is_spoken_and_complete_original_text_remains_in_evidence(self):
         source = self.service.sources["rail-12306-application-prep"]
         source["preparation_steps"] = ["准备车票和服务需求，证件按官方表单提供。"]
-        result = await self.info()
+        result = await self.info(text="要准备什么材料？")
         self.assertIn(source["preparation_steps"][0], result["answer"])
         self.assertIn(source["preparation_steps"][0], result["speech"])
         self.assertNotIn(source["text"], result["answer"])
@@ -242,7 +339,7 @@ class TravelInformationTests(unittest.IsolatedAsyncioTestCase):
     async def test_personal_time_uncertainty_keeps_general_advice_available(self):
         result = await self.service.process_turn(dict(text="高铁进站引导还有多久截止？我发车时间不确定"))
         self.assertIn("6小时", result["answer"])
-        self.assertIn("有效车票", result["speech"])
+        self.assertIn("有效车票", ''.join(result["next_steps"]))
         self.assertTrue(result["missing"])
         self.assertNotIn("现在可通过", result["answer"])
 

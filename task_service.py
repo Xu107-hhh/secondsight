@@ -790,7 +790,7 @@ class TaskService:
                 or query["mode"] == "air" and query["operator"] == "CR"
                 or query["mode"] in GENERAL_MODES and query["operator"] not in (None, "OTHER")):
             raise TaskError(422, "交通方式与实际运营方不匹配。")
-        result = travel_information(query, self.sources)
+        result = travel_information(query, self.sources, question=request.text)
         state.update(revision=state["revision"] + 1, domain="travel", category=query["mode"],
                      provider={"CR": "中国铁路12306", "MU": "中国东方航空", "FM": "中国东方航空",
                                "CA": "中国国际航空"}.get(query["operator"], "中国铁路12306" if query["mode"] == "rail" else ""),
@@ -801,12 +801,24 @@ class TaskService:
         state["history"] = (state["history"] + [dict(role="user", text=request.text or "查看出行准备事项", domain="travel"),
                                                dict(role="assistant", text=result["answer"], domain="travel")])[-24:]
         response = self._response(state, result["answer"], [], started)
+        response["speech"] = self._speech(result["speech"], state["warnings"], state["restrictions"])
         response["title"] = result["title"]
         return response
 
     def _general_travel_text(self, state, request, started):
         """Route only explicit mode mentions; never infer live/local conditions."""
         text = request.text.strip()
+        # A short follow-up may retain its signed topic. New routes, dates,
+        # carriers and equipment conditions still need fresh interpretation.
+        if (request.scene == 'travel' and state['domain'] == 'travel' and state.get('travel_info')
+                and re.fullmatch(
+                    r'(?:那|请问|那请问)?(?:(?:需要|要)?(?:准备|带|提交|提供)?(?:哪些|什么)(?:材料|证件|证明|信息)|'
+                    r'什么时候(?:申请|预约)|(?:需要)?提前(?:多久|多长时间)(?:申请|预约)?|'
+                    r'(?:怎么|如何|在哪|哪里)(?:申请|预约)|(?:能|可以)?(?:提供|获得)(?:哪些|什么)(?:帮助|协助)|'
+                    r'(?:完整|全部|详细)(?:清单|步骤|准备事项))(?:吗|呢)?', text.strip(' ，,。.!！?？'))):
+            info_request = request.model_copy(update={'action': 'travel_info',
+                'travel_info': TravelInfoRequest(**state['travel_info'])})
+            return self._travel_information(state, info_request, started)
         # A walking/bus context does not turn an aid comparison into a policy query.
         if (_AID_PRODUCT_QUESTION.search(text)
                 and re.search(r"放大|盲杖|辅具|手杖|助视|magnifier|cane|Snow\s*12|Luna\s*6", text, re.I)):
@@ -1068,7 +1080,9 @@ class TaskService:
                      missing=missing, next_steps=[next_step, *preparation_steps], warnings=[], restrictions=[], comparisons=[], reuse_aid=False)
         state["history"] = (state["history"] + [dict(role="user", text=text, domain="travel"),
                                                dict(role="assistant", text=answer, domain="travel")])[-24:]
-        return self._response(state, answer, [], started)
+        response = self._response(state, answer, [], started)
+        response["speech"] = self._speech(answer, state["warnings"], state["restrictions"])
+        return response
 
     def _snow_reading_purchase(self, state, question_model='Snow 12'):
         model = "Snow 12"
@@ -1970,6 +1984,9 @@ class TaskService:
         )
         content = [{"type": "text", "text": json.dumps(prompt_data, ensure_ascii=False, separators=(",", ":"))}]
         if shopping_turn and category not in ('magnifier', ''):
+            # This branch extracts supplied material; catalogue conclusions and
+            # citations are rebuilt locally from the full sources below.
+            content[0]['text'] = json.dumps(dict(prompt_data, sources=[]), ensure_ascii=False, separators=(",", ":"))
             # Keep the legacy instructions untouched outside this narrow task.
             # Mixing its Fact schema into shopping extraction caused invented
             # origin fields and conflated limitations in real-model trials.

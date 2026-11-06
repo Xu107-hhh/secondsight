@@ -63,7 +63,8 @@ async (page, { outputDir } = {}) => {
     await byId('travel-browse').click();
     for (const mode of ['metro', 'bus', 'taxi', 'rail', 'air', 'coach', 'ferry', 'walk']) await usable('travel-mode-' + mode);
     const rail = await query('travel-quick-rail');
-    check(rail.speech.includes('有效车票') && rail.speech.includes('6小时'), 'rail materials/timing missing from speech');
+    check(rail.next_steps.join('').includes('有效车票') && rail.speech.includes('6小时')
+      && rail.speech.includes('60分钟'), 'rail materials or paired timing missing');
     const transfer = await query('travel-topic-transfer');
     check(transfer.evidence.some(source => source.source_id === 'rail-12306-transfer'), 'transfer knowledge unused');
     const dog = await query('travel-topic-guide_dog');
