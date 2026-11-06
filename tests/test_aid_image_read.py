@@ -11,7 +11,7 @@ from test_task_service import image
 
 class ShoppingPhotoTests(unittest.IsolatedAsyncioTestCase):
     def test_only_supported_single_photo_questions_are_eligible(self):
-        for text in ('请帮我读一下照片上的型号和屏幕尺寸', '屏幕几英寸？', '这个多少钱？'):
+        for text in ('请帮我读一下照片上的型号和屏幕尺寸', '请默读一下这张商品说明上的型号和屏幕尺寸。', '屏幕几英寸？', '这个多少钱？'):
             self.assertTrue(_aid_label_fields(text), text)
         for text in ('看图上多少钱，加运费到手多少？', '图上型号和价格符合我的预算吗',
                      '记住这张图上的型号', '请对比两张图上的屏幕尺寸', '图上写的是不含朗读的版本吗？'):

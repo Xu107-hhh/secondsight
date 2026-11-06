@@ -513,7 +513,7 @@ _LABEL_FIELDS = re.compile(
     r'屏幕(?:尺寸|大小|有多大|多大|几英寸|多少英寸)|(?:(?:(?:无线|有线)?充电器|机身|主机|整机|外形|底座|配件)的?)?'
     r'(?:尺寸|净重|毛重|重量)|型号|标价|价格|多少钱')
 _LABEL_WORDS = re.compile(
-    r'(?:请问|麻烦|帮我|给我|告诉我|请|我想知道|读一读|读一下|读出|读|看一看|看一下|看看|'
+    r'(?:请问|麻烦|帮我|给我|告诉我|请|我想知道|(?:朗读|默读|读|念)(?:一读|一念|一下|出来|出)?|看一看|看一下|看看|'
     r'这个|这张|这份|这页|这件|这款|这台|这|商品|产品|说明书|说明页|说明|截图|照片|图片|图|'
     r'包装|标签|铭牌|价签|页面|参数表|上面|上|中|里|写着|写的|标注|标明|标的|标着|'
     r'给我听|分别|是什么|是多少|多少|多重|多大|什么|是|为|的|和|及|与|还有|呢|吗|一下|[\s，。？！、,?！!：:])'
@@ -1065,7 +1065,7 @@ class TaskService:
                                                dict(role="assistant", text=answer, domain="travel")])[-24:]
         return self._response(state, answer, [], started)
 
-    def _snow_reading_purchase(self, state):
+    def _snow_reading_purchase(self, state, question_model='Snow 12'):
         model = "Snow 12"
         # The model can identify Snow 12 from the image after prompt sources were selected.
         sources = self._select_sources("aid", "magnifier", "", model)
@@ -1080,24 +1080,132 @@ class TaskService:
             from_photo = sku["origin"] == "image"
             answer = f"{'照片所选配置看起来' if from_photo else '据你提供的信息，所选版本'}是{sku['value']}。"
         else:
-            answer = f"目前不能确认这台 {model} 所选版本。"
-            if state["images"]:
-                answer += "请补拍已选套餐或订单选项，让型号与版本同框。"
+            answer = "还不能确认所选版本，"
         if activation:
-            answer += f"朗读标注为「{activation['value']}」，请用实机演示核对。"
+            answer += f"朗读标注为「{activation['value']}」。"
         else:
             answer += "朗读激活状态仍需确认。"
         if evidence:
-            answer += "该系列有朗读和无朗读版本，升级需问经销商。"
+            answer = "该系列有朗读和无朗读版本。" + answer
         if _PURCHASE_CONFLICT in state["warnings"]:
             answer = _PURCHASE_CONFLICT + answer
-        next_step = f"问卖家：我选的 {model} 到手能直接朗读吗？需另购激活或升级吗？请演示。"
+        next_step = f"问卖家：我选的{question_model}到手能朗读，还是需要经销商升级？"
+        if state["images"] and not sku:
+            next_step = f"问卖家：请补拍已选套餐的朗读配置，确认{question_model}是否需要经销商升级。"
         if sku and "不含" in sku["value"]:
-            next_step = f"问卖家：这台 {model} 升级朗读的条件和费用是什么？请用实机演示并确认是否已开通。"
+            next_step = f"问卖家：能演示{question_model}升级后的朗读，并说明费用吗？"
+        if not evidence:
+            next_step = f"问卖家：我选的{question_model}已经开通朗读了吗？"
         state.update(goal=_READING_PURCHASE_GOAL, evidence=evidence, next_steps=[next_step], warnings=[], restrictions=[],
                      missing=(["所选版本"] if not sku else []) + (["实机朗读激活证明"] if not activation else []),
                      selected_source_ids=[entry["source_id"] for entry in evidence])
         return answer + next_step
+
+    def _snow_quote_facts(self, raw, image_id, user_texts, missing):
+        if not isinstance(raw, str) or len(raw) > 2000:
+            raise ValueError('unusable SKU readback')
+        readback = json.loads(raw)
+        if not isinstance(readback, dict) or not any(key in readback for key in ('sku_quote', 'activation_quote')):
+            raise ValueError('missing SKU readback')
+        candidates = []
+        for key, field, pattern in (("sale_configuration", "sku_quote", _SKU_LABEL),
+                                    ("reading_activation", "activation_quote", _ACTIVATION_LABEL)):
+            quote = readback.get(field)
+            if (key not in missing or not isinstance(quote, str) or len(quote) > 120
+                    or not _SNOW_MODEL.search(quote) or "http" in quote.lower() or _SKU_AMBIGUITY.search(quote)):
+                continue
+            lines = quote.splitlines()
+            if len(lines) > 2 or len(lines) == 2 and not _SKU_HEADING.fullmatch(lines[0].strip(" ：:")):
+                continue
+            labels = pattern.findall(quote)
+            if len(labels) == 1:
+                candidates.append(Fact(key=key, value=labels[0], quote=quote, subject="Snow 12",
+                                       origin="image", image_id=image_id))
+        facts, _ = self._facts(candidates, user_texts, {image_id})
+        return facts
+
+    async def _bound_snow_purchase(self, request, state, images, started):
+        """Check a single, unambiguous model attribution without asking the LLM to re-extract it."""
+        text = request.text.strip()
+        if (len(text) > 140 or not _READING_FEATURE.search(text)
+                or not re.search(r'吗|么|能否|是否|能不能|能确认|了没|[?？]', text)
+                or re.search(r'另[一外]|换|更正|撤回|不是|不想|不买|假如|如果|比较|对比|预算|价格|多少钱|身高|尺寸|屏幕|重量|续航|多重|多大|多久|多少|航班|飞机|高铁|导盲犬', text)):
+            return None
+        seller = re.match(r'^(?:卖家|商家|客服)(?:说|称|表示|标的)[，,：:\s]*(?:这[款台件个]|型号|产品)?(?:的?型号)?(?:叫|是|为)'
+                          r'\s*(?P<model>[A-Za-z0-9][A-Za-z0-9 十二一二三四五六七八九零〇+_-]{0,39}?)(?=[，,。；;！!？?]|我选|我买|买来|到手)', text, re.I)
+        question = text[seller.end():] if seller else text
+        # The bounded shortcut answers a purchase/activation question only.
+        # New material or separate requests must pass normal evidence extraction.
+        if (not re.search(r'到手|买来|买回|所选|选的|这台|这款|版本|朗读版|开通|激活|配置', question)
+                or len(re.findall(r'[?？]', question)) > 1
+                or re.search(r'卖家|客服|顺便|另外|折叠|放大|纸张大小|订单[：:]|(?:已激活|已开通|不含朗读|未开通)[，。；;]|[0-9]', question)):
+            return None
+        current = shopping.refresh_images(state['shopping'], images)
+        objects = current['objects']
+        if len(objects) > 1 or current.get('pending_question_key') or (objects and (
+                objects[0].get('category') not in ('unknown', 'magnifier') or objects[0].get('seller_claims')
+                or objects[0].get('details') or any(f['key'] in ('sale_configuration', 'reading_activation')
+                                                    for f in objects[0].get('verified_facts', [])))):
+            return None
+        active_model = ((objects[0].get('identity') or {}).get('model') if objects else None)
+        note = state.get('aid_image_read') or {}
+        photo = request.images[0] if len(images) == 1 and request.focus_image_id in (None, images[0]['id']) else None
+        if seller and not images and re.fullmatch(r'(?:Zoomax\s+)?Snow\s*(?:12|十二)', seller['model'].strip(), re.I):
+            quote, origin = seller[0], 'user'
+        elif (photo and note.get('id') == photo.id and note.get('digest') == images[0]['digest']
+              and re.search(r'型号(?:是|为|[:：])?\s*(?:Zoomax\s+)?Snow\s*12\s*(?=[。；，、,;]|$)', note.get('observation', ''), re.I)
+              and not re.search(r'可能|疑似|不确定|未能确定|无法确认型号|或者|或是', note['observation'])):
+            quote, origin = 'Snow 12', 'image'
+        elif (not images and
+              (seller and not any(_model_id(seller['model']) == _model_id(src['model']) for src in self.sources.values())
+               or not seller and not active_model and not re.search(r'[a-zA-Z]|品牌|特定|某型号', text)
+               and not any(f['key'] == 'product_model' for f in state['facts']))):
+            answer = '还不能确认所选配置是否已开通朗读。可以问卖家：“我选的具体型号和版本是什么，到手能直接朗读吗？”'
+            if seller:
+                update = shopping.ShoppingUpdate(category='unknown', entry_mode='product', candidate_present=True,
+                    identity=dict(model=seller['model'].strip(), quote=seller[0], origin='user'))
+                current = shopping.apply_update(current, update, state['revision'] + 1, image_refs=[])
+                state['facts'] = [f for f in state['facts'] if f['subject'] == 'user']
+                answer = f"卖家说的型号是 {seller['model'].strip()}。" + answer
+            state.update(revision=state['revision'] + 1, domain='aid', shopping=current, images=images, answer=answer,
+                         goal='核对所选配置的朗读状态', evidence=[], selected_source_ids=[], missing=['所选型号和版本', '实机朗读激活证明'],
+                         warnings=[], restrictions=[], next_steps=[], comparisons=[])
+            state['history'] = (state['history'] + [dict(role='user', text=text, domain='aid'), dict(role='assistant', text=answer, domain='aid')])[-24:]
+            return self._response(state, answer, [], started)
+        else:
+            return None
+        if active_model and _model_id(active_model) != 'snow12':
+            return None
+
+        sale_facts = []
+        if photo:
+            # Check the full submitted page even if the preceding question only read its model.
+            try:
+                raw = await asyncio.wait_for(self.complete([
+                    dict(role='system', content=_SKU_READ_RULE.replace('这张局部图', '这张商品图')),
+                    dict(role='user', content=[dict(type='image_url', image_url={'url': photo.data_url})]),
+                ]), self.timeout)
+                sale_facts = self._snow_quote_facts(raw, photo.id, [], {'sale_configuration', 'reading_activation'})
+            except TimeoutError:
+                raise TaskError(504, '这次核对所选配置用时较长，可以重试。') from None
+            except (ValueError, TypeError):
+                raise TaskError(502, '商品配置标注暂时没有读清，可以重试。') from None
+        image_id = photo.id if photo else ''
+        identity = dict(model='Snow 12', quote=quote, origin=origin, image_id=image_id)
+        update = shopping.ShoppingUpdate(category='magnifier', entry_mode='product', candidate_present=True, identity=identity)
+        revision = state['revision'] + 1
+        current = shopping.apply_update(current, update, revision, image_refs=images)
+        current.update(dialogue_enabled=True, entry_mode='product', product_guidance=None)
+        model_fact = Fact(key='product_model', value='Snow 12', quote=quote, subject='Snow 12', origin=origin, image_id=image_id)
+        state['facts'] = [f for f in state['facts'] if f['subject'] == 'user'] + [dict(model_fact.model_dump(), domain='aid')] + sale_facts
+        state.update(revision=revision, domain='aid', category='magnifier', shopping=current, images=images,
+                     provider='', reuse_aid=False, warnings=[], comparisons=[])
+        answer = ('卖家说的是 Snow 12。' if seller else '图上的型号是 Snow 12。') + self._snow_reading_purchase(state, '这台')
+        self._shopping_materials(current, images, AidVerificationResult.from_state(state, answer))
+        state['answer'] = answer
+        state['history'] = (state['history'] + [dict(role='user', text=text, domain='aid'),
+                                               dict(role='assistant', text=answer, domain='aid')])[-24:]
+        return self._response(state, answer, [], started, calls=int(bool(photo)))
 
     async def _recheck_snow_crop(self, image, box, allow_page_fallback, user_texts, missing, started):
         budget = min(7, self.timeout - (time.monotonic() - started))
@@ -1114,27 +1222,7 @@ class TaskService:
                     {"role": "system", "content": _SKU_READ_RULE},
                     {"role": "user", "content": [{"type": "image_url", "image_url": {"url": cropped}}]},
                 ])
-            if not isinstance(raw, str) or len(raw) > 2000:
-                return [], attempted
-            readback = json.loads(raw)
-            if not isinstance(readback, dict):
-                return [], attempted
-            candidates = []
-            for key, field, pattern in (("sale_configuration", "sku_quote", _SKU_LABEL),
-                                        ("reading_activation", "activation_quote", _ACTIVATION_LABEL)):
-                quote = readback.get(field)
-                if (key not in missing or not isinstance(quote, str) or len(quote) > 120
-                        or not _SNOW_MODEL.search(quote) or "http" in quote.lower() or _SKU_AMBIGUITY.search(quote)):
-                    continue
-                lines = quote.splitlines()
-                if len(lines) > 2 or len(lines) == 2 and not _SKU_HEADING.fullmatch(lines[0].strip(" ：:")):
-                    continue
-                labels = pattern.findall(quote)
-                if len(labels) == 1:
-                    candidates.append(Fact(key=key, value=labels[0], quote=quote, subject="Snow 12",
-                                           origin="image", image_id=image.id))
-            facts, _ = self._facts(candidates, user_texts, {image.id})
-            return facts, attempted
+            return self._snow_quote_facts(raw, image.id, user_texts, missing), attempted
         except Exception:
             # The detail check is optional. Keep the whole-image result if it fails.
             return [], attempted
@@ -1236,9 +1324,7 @@ class TaskService:
         if needs_only:
             action = dict(kind='needs', key=None)
             values = list(dict.fromkeys(n.value for n in update.needs)) if not update.clarifications else []
-            answer = '好，先理清你的需求。'
-            if values:
-                answer += '这次记下：' + '、'.join(values) + '。'
+            answer = '记下了：' + '、'.join(values) + '。' if values else ''
             reply = dict(answer=answer, missing=[], next_steps=[], evidence=[])
         elif obj and fields and current["active"] and not current["pending_question_key"]:
             replies = []
@@ -1350,8 +1436,7 @@ class TaskService:
         try:
             return await self._process_turn(payload, started)
         except TaskError as error:
-            # Only a request for help asking the seller may recover from an
-            # unusable extraction. Never publish the rejected facts or draft.
+            # Never publish a rejected extraction or count it as SKU evidence.
             extraction_errors = {
                 '模型返回格式无效，请重试或补充照片。',
                 '这次信息还没核对完整，已保留之前的任务，请重试或更正刚才的描述。',
@@ -1360,13 +1445,19 @@ class TaskService:
             if error.status_code != 502 or error.detail not in extraction_errors:
                 raise
             req = TaskTurnRequest.model_validate(payload)
-            if (req.scene != 'aid' or req.action != 'turn' or len(req.images) != 1
-                    or not shopping._SELLER_MATERIAL_ONLY.search(req.text)
-                    or not re.search(r'(?:该|要|需要|应该|怎么|如何)(?:向卖家|跟卖家)?(?:核对|问(?:卖家)?)(?:什么|哪[些项点])', req.text)
-                    or re.search(r'多少|多长|多重|是否|能不能|能否|对比|更正|改成|撤回|预算', req.text)):
+            if req.scene != 'aid' or req.action != 'turn' or len(req.images) != 1:
+                raise
+            if (_READING_FEATURE.search(req.text) and re.search(r'到手|所选|买的版本|开通|激活', req.text)
+                    and re.search(r'[吗么?？]|能否|是否|了没', req.text)
+                    and not re.search(r'多少|尺寸|重量|价格|运费|对比|更正|改成|撤回|预算', req.text)):
+                answer = '这次没能从图中核实所选套餐的朗读状态。可以问卖家：“我选的这个版本到手就能朗读纸书吗？”'
+            elif (shopping._SELLER_MATERIAL_ONLY.search(req.text)
+                    and re.search(r'(?:该|要|需要|应该|怎么|如何)(?:向卖家|跟卖家)?(?:核对|问(?:卖家)?)(?:什么|哪[些项点])', req.text)
+                    and not re.search(r'多少|多长|多重|是否|能不能|能否|对比|更正|改成|撤回|预算', req.text)):
+                answer = '这次还没可靠读出截图里的商品信息。可以直接问卖家：“我选的这个配置包含哪些功能和配件？能发一份对应型号的规格说明吗？”'
+            else:
                 raise
             state = self._state(req.state)
-            answer = '这次还没可靠读出截图里的商品信息。可以直接问卖家：“我选的这个配置包含哪些功能和配件？能发一份对应型号的规格说明吗？”'
             out = self._response(state, answer, [], started, calls=1)
             out.update(speech=answer, evidence=[], missing=['可核对的商品说明'], next_steps=[], warnings=[], comparisons=[])
             out['meta'].update(input_kind='help', screenshot_unverified=True)
@@ -1512,6 +1603,10 @@ class TaskService:
         previous_read = state.get('aid_image_read')
         if previous_read and (domain != 'aid' or previous_read['id'] not in unchanged_ids):
             state.pop('aid_image_read')
+        if request.scene == 'aid' and request.action == 'turn' and domain == 'aid':
+            purchase = await self._bound_snow_purchase(request, state, changed_images, started)
+            if purchase is not None:
+                return purchase
         if (self.read_aid_labels and request.action == 'turn' and request.scene == 'aid' and domain == 'aid'
                 and not state['shopping'].get('pending_question_key')
                 and len(active_images) == 1 and request.focus_image_id in (None, active_images[0].id)):
@@ -1591,7 +1686,8 @@ class TaskService:
                            images=[{"id": i.id, "label": i.label, "changed": i.id not in unchanged_ids} for i in active_images], sources=sources)
         shopping_turn = purchase_context
         if shopping_turn and request.scene == 'aid' and not request.images:
-            known = shopping.budget_update(text, state['shopping']) or shopping.named_catalogue_question(text, state['shopping'], self.sources)
+            known = (shopping.budget_update(text, state['shopping']) or shopping.reading_goal_update(text, state['shopping'])
+                     or shopping.named_catalogue_question(text, state['shopping'], self.sources))
             if known:
                 return self._shopping_response(state, old, request, known, changed_images, started, calls=0)
         if shopping_turn and state.get('aid_image_read'):
@@ -1930,7 +2026,10 @@ class TaskService:
         if domain != "general" and (image_reference_ids or any(f["origin"] == "image" for f in facts)):
             answer = "照片信息为模型观察，仍需核实。" + answer
         if reference_warnings:
-            answer = "引用未通过核验，本次不提供据此作出的结论。请补充准确型号或行程，并联系官方确认。"
+            if domain == 'aid':
+                answer = "这项商品说法缺少可核对的出处，本次不提供结论。"
+            else:
+                answer = "引用未通过核验，本次不提供据此作出的结论。请补充准确型号或行程，并联系官方确认。"
             state["next_steps"] = ["补充准确型号或行程，并向实际厂家或运营方确认"]
         if domain == "travel" and (not provider or not sources):
             state["warnings"].append("当前资料未覆盖已确认运营方和行程，请联系实际运营方确认。")

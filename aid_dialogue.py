@@ -29,9 +29,9 @@ PROFILES = {
         ('handling', '实际操作负担', '你在握持、摆动或展开收纳时，最需要照顾哪一点？', r'握|手腕|手指|单手|双手|疲|重|轻|收纳|折叠|接头'),
     ),
     'magnifier': (
-        ('task', '主要阅读任务', '你最常想看清什么，主要想自己看，还是听它读出来？', r'纸质|报纸|读书|看书|阅读|看字|看手机|看电脑|远处|听读|朗读|写字'),
+        ('task', '主要阅读任务', '你最常想看清什么，主要想自己看，还是听它读出来？', r'纸质|纸书|报纸|看报|读书|看书|阅读|看字|看手机|看电脑|远处|听读|听它(?:读|念)|朗读|写字'),
         ('effect', '实际阅读效果', '你以前试过什么放大或听读方式，哪些效果够用、哪些仍有困难？', r'(?:试过|试用|用过|放大后|调整后).{0,20}(?:清|效果|累|舒适)|放大.{0,8}(?:倍|才|能)|对比度|高对比|反色|读着累|识别效果'),
-        ('operation', '操作与使用环境', '你主要在桌面使用还是随身携带，操作或移动材料时有什么不方便？', r'桌上|桌面|手持|触屏|按键|单手|双手|携带|拿不稳|带出门'),
+        ('operation', '操作与使用环境', '你主要在桌面使用还是随身携带，操作或移动材料时有什么不方便？', r'桌上|桌面|桌边|书桌|手持|触屏|按键|单手|双手|携带|拿不稳|带出门'),
     ),
     'audio_player': (
         ('content', '内容来源与导入方式', '你平时想听的书主要从哪里获得，通常怎样放进设备？', r'MP3|DAISY|EPUB|USB|U盘|电脑.{0,8}(?:导入|文件)|导入|下载|书源|电台|有声平台'),
@@ -177,6 +177,20 @@ def confirmed_conditions(shopping):
             if r['key'] in allowed and r['status'] == 'answered' and 'condition:' + r['key'] in needs]
 
 
+def paper_reading_goal(quotes):
+    """A stated wish to hear printed text is already a usable selection criterion."""
+    use = '，'.join(quotes)
+    material = re.search(r'纸质(?:书|教材)|纸书|书本|报纸|看报|印刷(?:品|材料)|纸页', use)
+    listening = re.search(r'听(?:它|机器)?(?:读|念)|朗读|听书|念给我听|读给我听', use)
+    if not (material and listening) or re.search(r'(?:不想|不需要|不用|不要).{0,5}(?:听|朗读|念)', use):
+        return None
+    place = '在家' if '在家' in use else '在桌边' if re.search(r'桌边|桌上|桌前|书桌', use) else ''
+    item = '报纸' if material[0] in ('报纸', '看报') else material[0]
+    if re.search(r'看累|读累', use):
+        return f'你想{place}看{item}，累了再听。'
+    return f'你希望{place}听它读{item}。'
+
+
 def effective_topics(shopping):
     """Current category answers, with one revision/withdrawal rule for every reader."""
     profile = profile_category(shopping.get('category', 'unknown'))
@@ -270,7 +284,7 @@ def guide(shopping, reply, text=''):
     if conditions:
         summary = '好，记下了：' + '；'.join('“' + value + '”' for _, value in conditions if value not in reply['answer']) + '。'
         if summary != '好，记下了：。':
-            reply['answer'] = reply['answer'].rstrip() + '\n' + summary
+            reply['answer'] = (reply['answer'].rstrip() + '\n' + summary).strip()
     for key in keys:
         record = records.get(key)
         if record and record['status'] != 'answered':
@@ -295,7 +309,7 @@ def guide(shopping, reply, text=''):
             question = '你更在意接头松动，还是使用中容易弯曲等问题？'
         asked.append(question_key)
         if question not in reply['answer']:
-            reply['answer'] = reply['answer'].rstrip() + '\n' + question
+            reply['answer'] = (reply['answer'].rstrip() + '\n' + question).strip()
         reply['next_steps'] = [question, *(v for v in product_steps if v != question)]
     else:
         count = len(current.get('objects', []))
