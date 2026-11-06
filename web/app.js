@@ -5,6 +5,7 @@
   const tapMic = $('tap-mic');
   const { createTaskClient, loadPreferences, savePreferences, splitSpeech, splitSpeechForPlayback, createSpeechQueue, encodeWav, PREFERENCES_KEY } = TaskClient;
   const api = TaskAPI.createTaskAPI();
+  const cameraCapture = typeof SecondSightCamera !== 'undefined' ? SecondSightCamera : null;
   const cloudSpeech = typeof SecondSightSpeech !== 'undefined' ? SecondSightSpeech.createSpeech() : null;
   let storage;
   try { storage = window.localStorage; } catch (_) { storage = null; }
@@ -70,6 +71,7 @@
     onState: renderObservation,
   });
   const realtime = SecondSightRealtime.createRealtime({
+    acquireCamera: isCurrent => acquirePreview(isCurrent),
     drawVideo: (canvas, maxSide) => drawCameraFrame(canvas, maxSide),
     onState: renderRealtime,
     onPreview: stream => { cameraGeneration++; cameraPending = false; cameraStream = stream; $('camera-video').srcObject = stream; $('capture').disabled = false; renderCamera(); configureCamera(stream); },
@@ -1108,7 +1110,15 @@
     if (!recorder && !micPending) resetMicUI();
     renderCamera();
   }
+  function acquirePreview(isCurrent) {
+    const media = navigator.mediaDevices;
+    if (!cameraCapture) return media.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    return cameraCapture.acquireCamera({ getUserMedia: constraints => media.getUserMedia(constraints),
+      enumerateDevices: () => media.enumerateDevices?.() || [],
+      getSupportedConstraints: () => media.getSupportedConstraints?.() || {}, isCurrent });
+  }
   async function configureCamera(stream) {
+    if (cameraCapture) { await (cameraCapture.configurePreview || cameraCapture.resetZoom)(stream, () => cameraStream === stream); return; }
     const track = stream.getVideoTracks?.()[0];
     try {
       const zoom = track?.getCapabilities?.().zoom;
@@ -1137,8 +1147,7 @@
     if (automatic) $('camera-help').textContent = waiting;
     else cameraMessage(waiting);
     try {
-      const video = { facingMode: { ideal: 'environment' } };
-      const stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+      const stream = await acquirePreview(() => generation === cameraGeneration && (!automatic || canAutoCamera()));
       if (generation !== cameraGeneration || automatic && !canAutoCamera()) {
         stream.getTracks().forEach(track => track.stop());
         if (generation === cameraGeneration) { cameraPending = false; renderCamera(); }
@@ -1165,6 +1174,7 @@
         return true;
       }
     } catch (error) {
+      if (error.name === 'AbortError') { if (generation === cameraGeneration) { cameraPending = false; renderCamera(); } return; }
       if (attempt === cameraAttempt && ['NotAllowedError', 'SecurityError'].includes(error.name)) autoCameraBlocked = true;
       if (generation !== cameraGeneration) return;
       cameraPending = false; autoCameraBlocked = true;

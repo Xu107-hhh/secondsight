@@ -24,6 +24,7 @@ function fixture(overrides = {}) {
   const requests = [];
   const realtime = (overrides.createRealtime || createRealtime)({
     getUserMedia: overrides.getUserMedia || (async constraints => { requests.push(constraints); return stream(mic, camera); }),
+    acquireCamera: overrides.acquireCamera,
     createPeer: overrides.createPeer || (() => peer), createAudio: overrides.createAudio || (() => audio),
     createVideo: overrides.useCanvasVideo ? undefined : () => ({ track: canvas, stream: stream(canvas), stop() { canvas.stop(); } }),
     fetch: overrides.fetch || (async (url, options) => { requests.push([url, options]); return { ok: true, json: async () => ({ ok: true, configured: true }), text: async () => 'v=0\no=answer\n' }; }),
@@ -50,7 +51,8 @@ test('media stays detached until session.created and session.updated; audio RTP 
   assert.deepEqual(s.replacements, [null, null, 'audio', 'video']);
   assert.equal(s.realtime.state, 'listening');
   assert.equal(s.requests[0].audio.echoCancellation, true);
-  assert.equal(s.requests[0].video.width.ideal, 1280); assert.equal(s.requests[0].video.height.ideal, 720);
+  assert.equal(s.requests[0].video.facingMode.ideal, 'environment');
+  assert.equal(s.requests[0].video.width, undefined); assert.equal(s.requests[0].video.height, undefined);
   assert.equal(s.peer.remoteDescription.sdp, 'v=0\r\no=answer\r\n');
   s.realtime.stop();
 });
@@ -805,4 +807,22 @@ test('realtime frames follow intrinsic video dimensions through metadata and rot
   assert.equal(canvas.width, 640); assert.equal(canvas.height, 360);
   assert.deepEqual(draws.at(-1).slice(1), [0, 0, 640, 360]);
   s.realtime.stop(); assert.equal(stopped, true); assert.equal(captured.readyState, 'ended');
+});
+
+
+test('realtime without preview acquires shared selected camera before microphone', async () => {
+  const selected = track('video'), mic = track('audio'), requests = []; let acquisitions = 0;
+  const s = fixture({ acquireCamera: async guard => { acquisitions++; assert.equal(guard(), true); return stream(selected); },
+    getUserMedia: async constraints => { requests.push(constraints); return stream(mic); } });
+  await s.realtime.start({ video: {} });
+  assert.equal(acquisitions, 1); assert.equal(requests[0].video, false);
+  s.realtime.stop(); assert.equal(selected.readyState, 'ended'); assert.equal(mic.readyState, 'ended');
+});
+
+test('ending while shared camera selection is pending releases late camera without microphone', async () => {
+  const pending = deferred(), selected = track('video'); let microphoneCalls = 0;
+  const s = fixture({ acquireCamera: () => pending.promise, getUserMedia: async () => { microphoneCalls++; return stream(); } });
+  const started = s.realtime.start({ video: {} }); await tick(); s.realtime.stop();
+  pending.resolve(stream(selected)); await started;
+  assert.equal(selected.readyState, 'ended'); assert.equal(microphoneCalls, 0);
 });

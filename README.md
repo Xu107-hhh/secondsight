@@ -48,7 +48,7 @@ license: Apache License 2.0
 
 当前来源展示验证见[rc.8 出行依据展示](docs/v3.3-source-display.md)。语音与手机连接记录见[rc.7 手机测试与语音修复](docs/v3.3-phone-test.md)。历史记录：[rc.6 分类出行与双端验证](docs/v3.3-travel-modes.md)、[V3.3验证记录](docs/v3.3-verification.md)、[rc.5 出行简化](docs/v3.3-accessible-travel.md)。当前整合候选在本机验收；可选 HTTPS 手机测试通道按需另行开启。正式线上版本仍以其 `release.json` 为准。
 
-当前整合候选为 **3.3.0-rc.11**，参见[公共能力交接与验收](docs/v3.3-shared-foundation.md)。帮我看与出行已进入统一整合；辅具新版另行接入。本地验收完成前不合并，当前未部署魔搭。手机进入“帮我看”自动开启后置取景，底色与其他功能统一，取景底栏透明、更多菜单按状态精简（[rc.11说明](docs/v3.3-compact-menu.md)）；桌面保留手动开启。权限失败、后台恢复与上传照片的行为见[相机与米白界面记录](docs/v3.3-look-camera.md)。
+当前整合候选为 **3.3.0-rc.12**，参见[公共能力交接与验收](docs/v3.3-shared-foundation.md)。帮我看与出行已进入统一整合；辅具新版另行接入。本地验收完成前不合并，当前未部署魔搭。手机进入“帮我看”自动开启后置取景，优先选择可识别的常规主摄并按能力申请高清（[相机修复记录](docs/v3.3-camera-field.md)），底色与其他功能统一，取景底栏透明、更多菜单按状态精简（[rc.11说明](docs/v3.3-compact-menu.md)）；桌面保留手动开启。权限失败、后台恢复与上传照片的行为见[相机与米白界面记录](docs/v3.3-look-camera.md)。
 
 ## 怎样使用
 

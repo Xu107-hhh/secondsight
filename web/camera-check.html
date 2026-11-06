@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f2ea">
+  <title>看见 · 相机取景对比</title>
+  <style>
+    :root { color-scheme: light; font: 17px/1.6 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; color: #2c2925; background: #f7f2ea; --frame-aspect: 1; }
+    * { box-sizing: border-box; } [hidden] { display: none !important; }
+    body { margin: 0; } main { max-width: 1080px; margin: auto; padding: 28px 20px 48px; }
+    h1 { margin: 0 0 8px; font-size: clamp(1.5rem, 4vw, 2.2rem); line-height: 1.3; }
+    p { margin: 8px 0 16px; } .muted { color: #665e55; font-size: .9rem; }
+    .controls, .report { padding: 18px; border: 1px solid #d9cfc2; border-radius: 14px; background: #fffdf8; }
+    .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    label { display: block; font-weight: 650; } select, button, textarea { font: inherit; }
+    select { width: 100%; min-height: 48px; margin-top: 6px; padding: 8px; border: 1px solid #a89b8b; border-radius: 8px; background: #fffdf8; color: inherit; }
+    button { min-height: 48px; padding: 9px 18px; border: 1px solid #a34e34; border-radius: 9px; color: #7d3825; background: #fffdf8; cursor: pointer; }
+    button.primary { color: white; background: #a34e34; } button:disabled { opacity: .55; cursor: default; }
+    :focus-visible { outline: 3px solid #406552; outline-offset: 3px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    #status { min-height: 1.6em; margin-bottom: 0; } #status[data-error] { color: #8a3024; }
+    .views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 22px 0; align-items: start; }
+    figure { min-width: 0; margin: 0; } figcaption { font-weight: 700; margin-bottom: 8px; }
+    .frame { position: relative; aspect-ratio: var(--frame-aspect); overflow: hidden; border-radius: 10px; background: #242522; border: 1px solid #c7baaa; }
+    video { display: block; width: 100%; height: 100%; } #full-video { object-fit: contain; } #cover-video { object-fit: cover; }
+    .caption { margin: 8px 0 0; font-size: .82rem; color: #665e55; }
+    h2 { margin: 0; font-size: 1.12rem; } #crop-summary { font-weight: 650; }
+    textarea { display: block; width: 100%; min-height: 260px; margin-top: 12px; padding: 12px; border: 1px solid #b5a696; border-radius: 8px; color: #2c2925; background: #faf7f0; font-size: .8rem; line-height: 1.5; resize: vertical; }
+    @media (max-width: 600px) { main { padding: 20px 12px 32px; } .controls, .report { padding: 14px; } .fields { grid-template-columns: minmax(0, 1fr); } .views { gap: 10px; } figcaption { font-size: .88rem; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>同一画面，两种取景</h1>
+  <p class="muted">只开启相机，不收音、不识别、不上传，也不保存到浏览器。两块预览共用同一条视频流，方便比较显示裁切。</p>
+  <section class="controls" aria-label="相机设置">
+    <div class="fields">
+      <label for="capture-mode">取景请求
+        <select id="capture-mode"><option value="app">修复前 · 浏览器默认后置</option><option value="fixed">修复后 · 优先常规后置</option><option id="native-option" value="native">原始尺寸请求 · resizeMode=none</option></select>
+      </label>
+      <label id="device-field" for="camera-device" hidden>选择相机（可选）
+        <select id="camera-device"><option value="">默认后置，不指定设备</option></select>
+      </label>
+    </div>
+    <p id="mode-help" class="muted">原始尺寸模式只请求浏览器不额外裁切或缩放，不保证获得更广的镜头视野。修复后模式根据授权后的相机名称选择常规后置；手动指定设备时直接使用该设备。切换选项后，请点“开启相机”应用。</p>
+    <div class="actions"><button id="start-camera" class="primary" type="button">开启相机</button><button id="stop-camera" type="button" disabled>停止相机</button><button id="fallback-camera" type="button" hidden>改用当前应用请求</button></div>
+    <p id="status" role="status" aria-live="polite">点“开启相机”后再允许相机权限。</p>
+  </section>
+  <div class="views">
+    <figure><figcaption>完整画面 · contain</figcaption><div class="frame"><video id="full-video" autoplay muted playsinline aria-label="完整原始画面"></video></div><p class="caption">完整显示浏览器交付的画面，比例不符时留边。</p></figure>
+    <figure><figcaption>应用铺满 · cover</figcaption><div class="frame"><video id="cover-video" autoplay muted playsinline aria-label="模拟应用铺满裁切"></video></div><p class="caption">框比例跟随当前窗口宽度与可见视口高度，居中裁切。</p></figure>
+  </div>
+  <section class="report" aria-labelledby="report-title">
+    <h2 id="report-title">取景报告</h2>
+    <p id="crop-summary">开启相机后显示裁切估算。</p>
+    <p id="camera-label" class="muted">相机名称会在授权后显示，仅留在本页。</p>
+    <p class="muted">各模式均尝试把可用缩放设为 1；修复后模式还会在支持时请求更清晰的预览与连续对焦。效果以报告中的实际尺寸和对焦模式为准。裁切比例描述页面显示范围，不是传感器视野。复制内容包含相机名称、尺寸与裁切参数；名称中明显的序列号或长设备标识会移除，不包含设备 ID、画面或录音。</p>
+    <button id="copy-report" type="button" disabled>复制诊断报告</button>
+    <label for="report-json" class="muted">也可以在下方全选复制</label><textarea id="report-json" readonly spellcheck="false" aria-label="可复制的 JSON 诊断报告"></textarea>
+  </section>
+</main>
+<script src="camera.js?v=3.3.0-rc.12-q1"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const videos = [$('full-video'), $('cover-video')];
+  const supportedResize = navigator.mediaDevices?.getSupportedConstraints?.().resizeMode === true;
+  let stream = null, generation = 0, pending = false, report = null;
+  const number = value => typeof value === 'number' && Number.isFinite(value) ? value : null;
+  const round = value => Math.round(value * 1000000) / 1000000;
+  const safeLabel = value => String(value || '未命名相机').replace(/(?:\bserial(?:\s*number)?|\bs\/?n\b|序列号)\s*[:：#=]?\s*[^\s,;，；)]+/gi, '').replace(/\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/gi, '').replace(/\b[0-9a-f]{16,}\b/gi, '').trim().slice(0, 120) || '未命名相机';
+  function status(text, error = false) { $('status').textContent = text; $('status').toggleAttribute('data-error', error); }
+  function viewport() {
+    return { width: innerWidth, height: innerHeight, visual_width: number(window.visualViewport?.width),
+      visual_height: number(window.visualViewport?.height), visual_scale: number(window.visualViewport?.scale) };
+  }
+  function updateReport() {
+    const view = viewport(), height = view.visual_height || view.height;
+    document.documentElement.style.setProperty('--frame-aspect', `${view.width} / ${height}`);
+    if (!report) return;
+    report.viewport = view;
+    const width = videos[0].videoWidth, sourceHeight = videos[0].videoHeight;
+    if (stream && width && sourceHeight) {
+      const scale = Math.max(view.width / width, height / sourceHeight);
+      const visibleWidth = Math.min(width, view.width / scale), visibleHeight = Math.min(sourceHeight, height / scale);
+      report.intrinsic = { width, height: sourceHeight };
+      report.crop = { cover_scale_css_px_per_source_px: round(scale), visible_width: round(visibleWidth), visible_height: round(visibleHeight),
+        offset_x: round((width - visibleWidth) / 2), offset_y: round((sourceHeight - visibleHeight) / 2),
+        retained_fraction: round(visibleWidth * visibleHeight / (width * sourceHeight)) };
+      $('crop-summary').textContent = `铺满显示保留约 ${(report.crop.retained_fraction * 100).toFixed(1)}% 的交付画面面积。`;
+    }
+    $('report-json').value = JSON.stringify(report, null, 2); $('copy-report').disabled = false;
+  }
+  function stop(message = '相机已停止。可以继续复制这份报告。') {
+    generation++; pending = false;
+    stream?.getTracks().forEach(track => track.stop()); stream = null;
+    for (const video of videos) { video.pause(); video.srcObject = null; }
+    $('start-camera').disabled = false; $('stop-camera').disabled = true;
+    if (report) report.camera_active = false;
+    updateReport(); status(message);
+  }
+  async function start() {
+    if (pending || document.visibilityState === 'hidden') return;
+    stop('正在请求相机权限…');
+    const current = generation, mode = $('capture-mode').value;
+    const isCurrent = () => current === generation && document.visibilityState !== 'hidden';
+    report = { diagnostic_version: 1, requested_mode: mode, resize_none_supported: supportedResize, outcome: 'requesting', camera_active: false };
+    $('fallback-camera').hidden = true;
+    if (!navigator.mediaDevices?.getUserMedia) { report.outcome = 'unsupported'; updateReport(); status('此浏览器无法打开相机，请通过支持相机的 HTTPS 浏览器使用。', true); return; }
+    if (mode === 'native' && !supportedResize) { report.outcome = 'resize_none_unsupported'; $('fallback-camera').hidden = false; updateReport(); status('浏览器未声明支持 resizeMode=none，可明确改用当前应用请求。', true); return; }
+    pending = true; $('start-camera').disabled = true; $('stop-camera').disabled = false;
+    const selectedDevice = $('camera-device').value;
+    const video = { ...(mode === 'fixed' ? SecondSightCamera.videoConstraints() : { facingMode: { ideal: 'environment' } }), ...(selectedDevice ? { deviceId: { exact: selectedDevice } } : {}) };
+    if (mode === 'native') video.resizeMode = { exact: 'none' };
+    try {
+      const accepted = mode === 'fixed' && !selectedDevice
+        ? await SecondSightCamera.acquireCamera({ isCurrent })
+        : await navigator.mediaDevices.getUserMedia({ video, audio: false });
+      if (current !== generation || document.visibilityState === 'hidden') { accepted.getTracks().forEach(track => track.stop()); return; }
+      stream = accepted;
+      const track = stream.getVideoTracks()[0];
+      let capabilities = {};
+      try { capabilities = track.getCapabilities?.() || {}; } catch (_) { /* Optional diagnostics. */ }
+      const before = track.getSettings?.() || {};
+      if (mode === 'fixed' && SecondSightCamera.configurePreview) await SecondSightCamera.configurePreview(stream, isCurrent);
+      else await SecondSightCamera.resetZoom(stream, isCurrent);
+      report.zoom_reset = track.getSettings?.().zoom === 1 ? 'at_1' : 'not_available_or_not_applied';
+      if (current !== generation) return;
+      const settings = track.getSettings?.() || {};
+      const facing = settings.facingMode;
+      const dimensions = value => ({ width: number(value.width), height: number(value.height), focus_mode: typeof value.focusMode === 'string' ? value.focusMode : null });
+      const beforeArea = number(before.width) * number(before.height), afterArea = number(settings.width) * number(settings.height);
+      report.quality_observation = { before: dimensions(before), after: dimensions(settings),
+        resolution_change: !beforeArea || !afterArea ? 'unknown' : afterArea > beforeArea ? 'increased' : afterArea < beforeArea ? 'decreased' : 'unchanged',
+        focus_change: before.focusMode === settings.focusMode ? 'unchanged' : 'changed' };
+      report.supported_focus_modes = Array.isArray(capabilities.focusMode) ? capabilities.focusMode.filter(value => ['none', 'manual', 'single-shot', 'continuous'].includes(value)) : [];
+      report.selected_camera_label = safeLabel(track.label);
+      report.actual = { width: number(settings.width), height: number(settings.height), zoom: number(settings.zoom), facing_mode: typeof facing === 'string' ? facing : null,
+        resize_mode: typeof settings.resizeMode === 'string' ? settings.resizeMode : null, focus_mode: typeof settings.focusMode === 'string' ? settings.focusMode : null };
+      report.zoom_capability = capabilities.zoom ? { min: number(capabilities.zoom.min), max: number(capabilities.zoom.max), step: number(capabilities.zoom.step) } : null;
+      report.camera_active = true; report.outcome = 'preview';
+      $('camera-label').textContent = `当前相机：${safeLabel(track.label)}`;
+      for (const element of videos) element.srcObject = stream;
+      await Promise.all(videos.map(element => element.play()));
+      if (current !== generation) return;
+      for (const item of stream.getTracks()) item.addEventListener('ended', () => { if (current === generation) stop('相机已断开。请重新开启。'); }, { once: true });
+      pending = false; $('start-camera').disabled = false; $('start-camera').textContent = '重新开启相机';
+      updateReport(); status('两块预览共用同一条画面。切换模式或相机后，点“重新开启相机”应用。');
+      let devices;
+      try { devices = await navigator.mediaDevices.enumerateDevices?.(); }
+      catch (_) { if (current === generation) status('预览可用，但浏览器未提供相机列表。'); return; }
+      if (current !== generation || !devices) return;
+      report.available_camera_labels = devices.filter(item => item.kind === 'videoinput').map(item => safeLabel(item.label)); updateReport();
+      const selected = $('camera-device').value;
+      $('camera-device').replaceChildren(new Option('默认后置，不指定设备', ''));
+      for (const device of devices.filter(item => item.kind === 'videoinput' && item.deviceId)) $('camera-device').add(new Option(safeLabel(device.label), device.deviceId));
+      $('camera-device').value = selected; $('device-field').hidden = false;
+    } catch (error) {
+      if (current !== generation) return;
+      const constrained = error.name === 'OverconstrainedError' && mode === 'native';
+      stop(); report.outcome = constrained ? 'overconstrained' : ['NotAllowedError', 'SecurityError'].includes(error.name) ? 'permission_denied' : 'camera_error';
+      $('fallback-camera').hidden = !constrained; updateReport();
+      status(constrained ? '浏览器无法满足原始尺寸请求，尚未回退。可点“改用当前应用请求”再试。' : report.outcome === 'permission_denied' ? '相机权限未开启。请在网站权限中允许相机后重试。' : '相机暂时无法使用，请检查占用或权限后重试。', true);
+    }
+  }
+  $('native-option').disabled = !supportedResize;
+  if (!supportedResize) $('mode-help').textContent += ' 本浏览器未声明支持 resizeMode=none，该选项不可用。';
+  $('start-camera').addEventListener('click', start);
+  $('stop-camera').addEventListener('click', () => stop());
+  $('fallback-camera').addEventListener('click', () => { $('capture-mode').value = 'app'; start(); });
+  $('copy-report').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('report-json').value); status('报告已复制。'); }
+    catch (_) { $('report-json').focus(); $('report-json').select(); status('已选中报告，请使用系统的复制操作。'); }
+  });
+  for (const element of videos) element.addEventListener('loadedmetadata', updateReport);
+  window.addEventListener('resize', updateReport); window.visualViewport?.addEventListener('resize', updateReport);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') stop('页面离开前台，相机已停止。返回后请手动开启。'); });
+  window.addEventListener('pagehide', () => stop());
+  updateReport();
+})();
+</script>
+</body>
+</html>

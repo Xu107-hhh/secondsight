@@ -96,6 +96,7 @@ function page(overrides = {}) {
   context.SecondSightTravelGuide = SecondSightTravelGuide;
   context.SecondSightSaved = SecondSightSaved;
   context.SecondSightSources = SecondSightSources;
+  if (overrides.cameraCapture) context.SecondSightCamera = overrides.cameraCapture;
   if (overrides.speech) context.SecondSightSpeech = { createSpeech: () => overrides.speech };
   const createElement = doc.createElement;
   doc.createElement = tag => { const element = createElement(); element.tagName = tag.toUpperCase(); return element; };
@@ -1958,4 +1959,34 @@ test('simplified More asynchronous close cannot pull focus out of the saved dial
   ui.get('more').click(); ui.get('more-settings').click(); ui.get('close-settings').focus();
   await tick(); assert.equal(ui.active(), ui.get('close-settings'));
   ui.get('close-settings').click(); await tick(); assert.equal(ui.active(), ui.get('more'));
+});
+
+
+test('ordinary preview uses shared camera selection and zoom ownership guards', async () => {
+  const calls = [], zooms = []; let native = 0, stopped = 0;
+  const media = { getTracks: () => [{ stop() { stopped++; } }], getVideoTracks: () => [] };
+  const ui = page({ mobile: true, getUserMedia: async () => { native++; return media; },
+    cameraCapture: { acquireCamera: async options => { calls.push(options); return media; }, resetZoom: async (...args) => zooms.push(args) } });
+  ui.get('open-camera').click(); await tick();
+  assert.equal(calls.length, 1); assert.equal(native, 0);
+  assert.equal(ui.get('camera-video').srcObject, media); assert.equal(zooms[0][0], media);
+  assert.equal(calls[0].isCurrent(), true); assert.equal(zooms[0][1](), true);
+  ui.hide(); assert.equal(calls[0].isCurrent(), false); assert.equal(stopped, 1);
+});
+
+test('realtime fallback and ordinary preview expose the same camera selector', async () => {
+  const calls = []; const media = { getTracks: () => [], getVideoTracks: () => [] }; let current = true;
+  const ui = page({ cameraCapture: { acquireCamera: async options => { calls.push(options); return media; }, resetZoom: async () => {} } });
+  assert.equal(await ui.realtimeOptions().acquireCamera(() => current), media);
+  assert.equal(calls.length, 1); assert.equal(calls[0].isCurrent(), true);
+  current = false; assert.equal(calls[0].isCurrent(), false);
+});
+
+
+test('selected preview delegates optional quality configuration to the shared camera policy', async () => {
+  const configured = []; const media = { getTracks: () => [{ stop() {} }], getVideoTracks: () => [] };
+  const ui = page({ cameraCapture: { acquireCamera: async () => media,
+    configurePreview: async (...args) => configured.push(args), resetZoom: () => assert.fail('quality policy must own zoom and resolution') } });
+  ui.get('open-camera').click(); await tick();
+  assert.equal(configured.length, 1); assert.equal(configured[0][0], media); assert.equal(configured[0][1](), true);
 });

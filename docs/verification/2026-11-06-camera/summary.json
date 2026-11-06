@@ -1,0 +1,21 @@
+{
+  "version": "3.3.0-rc.12",
+  "baseline_source": "2da69480e215c58499fd3933aaefeec3c9275d2f",
+  "node": {
+    "total": 347,
+    "passed": 347
+  },
+  "camera_unit_cases": 26,
+  "browser_suites": 6,
+  "browser_result": "all passed, including shared lens selection, main-stream pixel payload, HD drawable source, prior camera lifecycle/chat/hold/travel sources",
+  "physical": "lens0 observed in system log; user FOV basically normal; post-HD intrinsic960x1280 verified by user diagnostic report",
+  "limits": [
+    "Known Android camera2 logical0 label compatibility is evidence-backed on this phone, not a universal camera-ID guarantee.",
+    "Unknown or ambiguous camera names retain browser default.",
+    "Browser unsupported or ignored optional controls are not claimed applied.",
+    "Post-HD subjective sharpness and other devices still require acceptance."
+  ],
+  "model_calls": "No added paid AI/model calls; synthetic visual requests mocked",
+  "deployment": "not performed",
+  "merge": "pending overall user acceptance"
+}

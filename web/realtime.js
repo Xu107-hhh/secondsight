@@ -327,14 +327,19 @@
       notify('connecting', '正在连接，请允许使用麦克风和相机…');
       mark(session, 'start');
       try {
+        if (withVideo && !session.camera && options.acquireCamera) {
+          const selected = await options.acquireCamera(() => current(session));
+          if (!current(session)) { selected.getTracks().forEach(track => track.stop()); return false; }
+          session.camera = selected;
+        }
         const local = await gum({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-          video: withVideo && !cameraStream ? { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } } : false });
+          video: withVideo && !session.camera ? { facingMode: { ideal: 'environment' } } : false });
         if (!current(session)) { local.getTracks().forEach(track => track.stop()); return false; }
-        session.local = local; session.camera = cameraStream || (local.getVideoTracks().length ? local : null);
+        session.local = local; session.camera ||= local.getVideoTracks().length ? local : null;
         session.audioTrack = local.getAudioTracks()[0];
         if (!session.audioTrack) throw new Error('没有找到麦克风，请使用点按录音或文字提问。');
         session.audioTrack.enabled = false;
-        for (const track of [...local.getTracks(), ...(cameraStream?.getVideoTracks() || [])]) {
+        for (const track of [...local.getTracks(), ...(session.camera?.getVideoTracks() || [])]) {
           track.addEventListener?.('ended', () => fail(session, '麦克风或相机已断开，请重新连接。'), { once: true });
         }
         mark(session, 'permission_ready');
