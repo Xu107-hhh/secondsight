@@ -26,7 +26,7 @@ license: Apache License 2.0
 
 手机进入「帮我看」会取景；「选辅具」在点「拍商品」时才开相机，点「连续聊」才开麦。「查出行」可直接说话或输入问题，也可按交通方式查询。手机按住说话后松手发送，电脑点击麦克风开始、再点一次发送；原有文字草稿单独保留。
 
-本轮协作候选为 `3.3.0-rc.18`，已整合 rc.17 相机修复与辅具选购分支。队友可用 `git fetch origin`、`git switch --track origin/integrate/v33-rc18` 获取，之后从该提交新建自己的功能分支。[四人总入口#8](https://github.com/Xu107-hhh/secondsight/issues/8)、[V3.3计划](docs/v3.3-plan.md)和[协作指南](docs/团队协作指南.md)记录任务与验收。指定 Intel 电脑的安装步骤见 [V3 赛前交接](docs/v3-prep.md)。
+当前源码候选为 `3.3.0-rc.19`，包含 rc.18 的三场景整合与多人试用播报修复。队友可用 `git fetch origin` 获取最新 `origin/master`，从该提交新建自己的功能分支。[四人总入口#8](https://github.com/Xu107-hhh/secondsight/issues/8)、[V3.3计划](docs/v3.3-plan.md)和[协作指南](docs/团队协作指南.md)记录任务与验收。指定 Intel 电脑的安装步骤见 [V3 赛前交接](docs/v3-prep.md)。
 
 本地rc.8降低对话气泡背景不透明度，移除手机悬浮停止按钮及过程小字，接入边录边转写和统一Serena流式播报。实时视觉问题在原对话中核对本轮取景，主语音键可打断；普通模型经同题比较暂保留3.8 Flash。[rc.8本地验收记录](docs/v3.3-fluid-voice.md)说明真实云端与手机验收的边界。此前[rc.7对话流记录](docs/v3.3-conversation.md)和[rc.6修复记录](docs/v3.3-mobile-flow.md)保留。
 

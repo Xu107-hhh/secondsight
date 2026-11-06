@@ -175,11 +175,38 @@ class TaskIntegrationTests(unittest.TestCase):
         ), patch.object(server, 'TTS_ENABLED', True), patch.object(
             server, 'RATE_LIMIT_PER_HOUR', 1
         ):
-            for route in ('/asr', '/tts'):
+            for route in ('/asr',):
                 first = self.client.post(route, json={}, headers={'X-Forwarded-For': '192.0.2.1'})
                 second = self.client.post(route, json={}, headers={'X-Forwarded-For': '192.0.2.2'})
                 self.assertEqual(first.status_code, 400, route)
                 self.assertEqual(second.status_code, 429, route)
+
+    def test_hosted_tts_limit_is_per_visitor_when_proxy_is_trusted(self):
+        with patch.object(server, 'HOSTED_PREVIEW', True), patch.object(
+            server, 'TTS_ENABLED', True
+        ), patch.object(server, 'RATE_LIMIT_PER_HOUR', 1), patch.object(
+            server, 'TRUSTED_PROXY_IPS', {'testclient'}
+        ):
+            statuses = [self.client.post('/tts', json={}, headers={
+                'X-Forwarded-For': address
+            }).status_code for address in ['192.0.2.1', '192.0.2.2', '192.0.2.1']]
+        self.assertEqual(statuses, [400, 400, 429])
+
+    def test_hosted_tts_behind_shared_proxy_uses_the_site_budget(self):
+        with patch.object(server, 'HOSTED_PREVIEW', True), patch.object(
+            server, 'TTS_ENABLED', True
+        ), patch.object(server, 'RATE_LIMIT_PER_HOUR', 1), patch.object(
+            server, 'HOSTED_RATE_LIMIT_PER_HOUR', 3
+        ), patch.object(server, 'TRUSTED_PROXY_IPS', set()), patch.object(
+            server.speech, 'check_request'
+        ):
+            statuses = [self.client.post(route, json={}, headers={
+                'X-Forwarded-For': address
+            }).status_code for route, address in [
+                ('/tts', '192.0.2.1'), ('/speech/tts', '192.0.2.2'),
+                ('/tts', '192.0.2.3'), ('/speech/tts', '192.0.2.4')
+            ]]
+        self.assertEqual(statuses, [400, 400, 400, 429])
 
     def test_trusted_proxy_chain_cannot_be_spoofed_by_prefix(self):
         with patch.object(server, 'TRUSTED_PROXY_IPS', {'testclient', '10.0.0.1'}), patch.object(

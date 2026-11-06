@@ -1813,6 +1813,18 @@ test('mobile answer keeps the current focus and manual replay uses already fetch
   ui.get('stop').click(); await tick();
 });
 
+test('streamed speech quota failure preserves the answer and explains why replay is unavailable', async () => {
+  const ui = page({ mobile: true, autoSpeak: true, speech: {
+    preparePlayback() {},
+    async speak() { throw new Error('语音体验次数已达本小时上限，请稍后重听。'); },
+  } });
+  ui.get('question').value = '请告诉我乘车规定';
+  ui.get('task-form').dispatch('submit'); await tick();
+  assert.match(ui.get('status').textContent, /语音体验次数.*本小时上限/);
+  assert.equal(ui.get('more-replay').disabled, false);
+  assert.ok(ui.turns.length);
+});
+
 test('long speech begins with a short chunk and prepares only the next chunk while playing', async () => {
   const spoken = []; const text = '先联系车站确认接应地点。' + '请准备好购票证件。'.repeat(65);
   const ui = page({ autoSpeak: true, api: {
