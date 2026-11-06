@@ -16,11 +16,11 @@ function ui() {
   }
   doc = { createElement: tag => new Element(tag), activeElement: null };
   const container = new Element('section'), queries = [];
-  let cancellations = 0, questions = 0;
+  let cancellations = 0;
   const api = guide.createUI({ container, onNavigate() { cancellations++; },
-    onQuery: (request, label) => queries.push({ request, label }), onQuestion() { questions++; } });
+    onQuery: (request, label) => queries.push({ request, label }) });
   const all = root => [root, ...root.children.flatMap(all)];
-  return { api, queries, container, doc, cancellations: () => cancellations, questions: () => questions,
+  return { api, queries, container, doc, cancellations: () => cancellations,
     find: id => all(container).find(el => el.id === id), text: () => all(container).map(el => el.textContent || '').join(' ') };
 }
 
@@ -37,16 +37,15 @@ test('rail preparation is available without buying tickets or entering a date', 
   assert.equal(page.find('travel-check-time'), undefined);
 });
 
-test('direct question precedes shortcuts and shortcuts ask only for missing information', () => {
-  const page = ui(), order = page.container.children.map(el => el.id);
-  assert.ok(order.indexOf('travel-ask-question') >= 0);
+test('guidance shortcuts ask only for missing information and leave input to the shared composer', () => {
+  const page = ui();
+  assert.equal(page.find('travel-ask-question'), undefined);
   assert.equal(page.find('travel-browse').tagName, 'summary');
   assert.equal(page.api.selection().browseOpen, false);
-  page.find('travel-ask-question').click();
-  assert.equal(page.questions(), 1); assert.equal(page.queries.length, 0);
   page.find('travel-quick-rail').click();
   assert.deepEqual(page.queries[0].request, { mode: 'rail', operator: 'CR', service: 'visual_assistance' });
   page.api.reset(); page.find('travel-quick-air').click();
+  assert.equal(page.find('travel-ask-question'), undefined);
   assert.deepEqual(page.api.selection(), { mode: 'air', operator: null, service: 'cabin_aids', browseOpen: false });
   assert.equal(page.queries.length, 1);
   page.find('travel-carrier-unknown').click();

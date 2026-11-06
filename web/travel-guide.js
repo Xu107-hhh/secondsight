@@ -23,7 +23,7 @@
     if (mode === 'air' && !Object.hasOwn(carriers, operator)) throw new Error('请先选择实际承运的航空公司；不清楚可选“还不确定”。');
     return { mode, service, operator: mode === 'rail' ? 'CR' : mode === 'air' && operator !== 'unknown' ? operator : null };
   }
-  function createUI({ container, onNavigate, onQuery, onQuestion, onSources = () => {} }) {
+  function createUI({ container, onNavigate, onQuery, onSources = () => {} }) {
     const doc = container.ownerDocument;
     let selection = { mode: null, operator: null, service: null }; let busy = false; let heading; let browse; let queryControls = []; let buttons = {};
     const node = (tag, text, className) => { const el = doc.createElement(tag); if (text != null) el.textContent = text; if (className) el.className = className; return el; };
@@ -49,12 +49,9 @@
       container.replaceChildren(); queryControls = []; buttons = {}; browse = null; container.setAttribute('aria-busy', String(busy));
       const title = node('h2', !selection.mode ? '你想查哪条出行规定？' : selection.mode !== 'air' ? `${modes[selection.mode]}：需要什么帮助？` : selection.operator === null ? '飞机：由哪家航空公司实际承运？' : `${carriers[selection.operator]}：需要什么帮助？`);
       title.id = 'travel-guide-title'; title.tabIndex = -1; heading = title;
-      container.append(title, node('p', selection.mode ? '中国大陆境内出行。不需要先买票或填写行程。' : '可以直接问国内出行的携带规定或协助办理方式。', 'help-text'));
+      container.append(title, node('p', selection.mode ? '中国大陆境内出行。不需要先买票或填写行程。' : '在下方说出或输入你的国内出行问题，也可以选一个常用问题。', 'help-text'));
       const choices = node('div', null, selection.mode ? 'travel-choices' : 'travel-mode-groups');
       if (!selection.mode) {
-        const ask = button('travel-ask-question', '直接提问', onQuestion);
-        ask.setAttribute('aria-controls', 'message-editor');
-        container.append(ask);
         const shortcuts = node('div', null, 'travel-choices travel-shortcuts');
         shortcuts.append(button('travel-quick-rail', '高铁进站协助', () => query({ mode: 'rail', operator: null, service: 'visual_assistance' })),
           button('travel-quick-air', '飞机携带辅具', () => askCarrier('cabin_aids')));
@@ -88,7 +85,6 @@
       const actions = node('div', null, 'travel-guide-actions');
       if (selection.mode) actions.append(button('travel-back', selection.mode === 'air' && selection.operator !== null ? '重新选择航空公司' : '重新选择出行方式', () => navigate(selection.mode === 'air' && selection.operator !== null ? { mode: 'air', operator: null, service: null } : { mode: null, operator: null, service: null }, true)));
       actions.append(button('travel-open-sources', '依据与来源', () => onSources(selection.mode)));
-      if (selection.mode) actions.append(button('travel-ask-question', '直接提问', onQuestion));
       container.append(actions);
     }
     draw();

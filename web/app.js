@@ -51,6 +51,12 @@
   const desktopChat = SecondSightChat.createChat({
     container: $('desktop-chat'),
     onChange: count => document.body.classList.toggle('desktop-has-messages', count > 0),
+    expandTravelSources: () => !phoneLayout.matches,
+    onComplete: (turn, answer) => {
+      if (scene !== 'travel' || !phoneLayout.matches || document.activeElement?.closest?.('dialog[open], .chat-evidence')) return;
+      if (!prefs.autoSpeak) { answer.tabIndex = -1; answer.focus({ preventScroll: true }); }
+      turn.scrollIntoView?.({ block: 'start' });
+    },
     onReplay: (text, control, options) => speak(text, { ...options, control }),
     onRetry: id => {
       if (id === quickChatTurn && quickRetry) quickVisual(quickRetry.kind, quickRetry.image, id);
@@ -320,7 +326,7 @@
   function simpleTravelWording(text) {
     // Only short, generic policy questions may bypass interpretation. Destinations,
     // equipment specifications, deadlines and other qualifiers stay in the original question.
-    const tokens = /中国大陆境内|中国大陆|国内|境内|中国东方航空|上海航空|中国国际航空|东航|上航|国航|实际承运(?:方|人)?|执飞|盲杖|手杖|助视器|辅具|导盲犬|飞机|航班|高铁|火车|动车|进站|出站|上下车|乘降|换乘|中转|引导|协助|帮扶|申请|预约|规定|办理|携带|随身|乘坐|乘机|出行|带着|这件|这台|这根|这个|它|请问|我想知道|想了解|我想|一下|是否|能不能|可不可以|可以|需要|能|要|怎么|怎样|如何|什么|提前|手续|服务|那|我|坐|乘|带|该|上|的|由|是|为|还|去|吗|呢|么|了|[\s，,。.!！?？：:；;]/g;
+    const tokens = /中国大陆境内|中国大陆|国内|境内|中国东方航空|上海航空|中国国际航空|东航|上航|国航|实际承运(?:方|人)?|执飞|盲杖|手杖|助视器|辅具|导盲犬|飞机|航班|高铁|火车|动车|进站|出站|上下车|乘降|换乘|中转|引导|协助|帮扶|申请|预约|规定|办理|携带|随身|乘坐|乘机|出行|带着|这件|这台|这根|这个|它|请问|我想知道|想了解|我想|一下|是否|能不能|可不可以|可以|需要|能|要|怎么|怎样|如何|什么|注意|事项|哪些|提前|手续|服务|那|我|坐|乘|带|该|上|的|由|是|为|还|去|吗|呢|么|了|[\s，,。.!！?？：:；;]/g;
     return !text.replace(tokens, '') && !/(?:实际承运|执飞)(?:吗|么|呢|吧|[?？])|是否.{0,8}(?:承运|执飞)/.test(text);
   }
   function routeExplicitTurn(text, frame, consumeDraft = false) {
@@ -497,7 +503,7 @@
     $('send').hidden = !(hasText || hasProductPhoto) || activeMic;
     $('composer-mic').hidden = hasText && !activeMic;
     $('composer-mic').disabled = preparingPhotos || client.snapshot().state?.status === 'ended' || transcribing;
-    $('composer-mic').setAttribute('aria-label', transcribing ? '正在转写' : micPending ? '取消麦克风请求' : recording ? '结束录音' : '开始录音');
+    $('composer-mic').setAttribute('aria-label', transcribing ? '正在转写' : micPending ? '取消麦克风请求' : recording ? recordingEndLabel() : '开始录音');
     $('composer-mic').setAttribute('aria-pressed', String(recording));
     $('composer-mic').setAttribute('aria-busy', String(micPending || transcribing));
     const input = $('question');
@@ -630,11 +636,15 @@
     }
     for (const source of evidence) $('evidence-list').append(SecondSightSources.createCard(document, source, { className: 'evidence-item' }));
   }
+  function recordingEndLabel(mode) {
+    if (mode === 'hold') return scene === 'travel' ? '松开发送' : '松开结束';
+    return scene === 'travel' ? '结束并发送' : '结束录音';
+  }
   function setMicUI(mode, phase) {
     const held = mode !== 'tap';
     const waiting = phase === 'waiting';
     const recording = phase === 'recording';
-    const label = waiting ? '等待麦克风…' : mode === 'hold' ? '松开结束' : '结束录音';
+    const label = waiting ? '等待麦克风…' : recordingEndLabel(mode);
     const defaultLabel = realtime.active ? '点按打断' : phoneLayout.matches ? '按住说话' : '点击说话';
     const mainLabel = phase ? label : defaultLabel;
     $('mic-label').textContent = mainLabel;
@@ -731,7 +741,7 @@
     finishChatTurn(chatTurn, result);
     if (!result) { if (voiceOriginal && client.snapshot().canRetry) showEditor(true); return; }
     if (action === 'turn') followUp = null;
-    const returnToViewfinder = fromEditor && editorOpen && phoneLayout.matches;
+    const returnToViewfinder = fromEditor && editorOpen && phoneLayout.matches && usesConversationView();
     const returnFocus = returnToViewfinder && [$('question'), $('send')].includes(document.activeElement);
     if (!preserveDraft) { $('question').value = ''; clearVoiceDraft(); showEditor(false); renderVoiceReview(); }
     if (result.state.status === 'ended') { if (scene === 'aid') realtime.stop({ keepCamera: true }); pendingRealtimeFrame = null; photos = []; renderPhotos(); $('reuse-aid').checked = false; }
@@ -1069,7 +1079,7 @@
       };
       current.start(); micPending = false;
       setMicUI(mode, 'recording');
-      const release = mode === 'hold' ? '松开结束' : '结束录音';
+      const release = recordingEndLabel(mode);
       status(`麦克风已就绪，正在录音。${mode === 'tap' ? '说完点“结束录音”' : release}。`);
     } catch (error) {
       stream?.getTracks().forEach(track => track.stop());
@@ -1080,6 +1090,15 @@
     if (!client.isCurrent(token) || recordingTurn !== turn && asrRecording?.turn !== turn) return;
     if (asrRecording?.turn === turn) asrRecording = null;
     if (!text.trim() || incidentalAcknowledgement(text) && !$('question').value.trim()) { status(''); return; }
+    if (scene === 'travel' && text.trim().length <= 4000) {
+      // A spoken travel question is its own message. A parked keyboard draft belongs to the user.
+      const question = text.trim();
+      asrController = null;
+      showEditor(false);
+      const routed = routeExplicitTurn(question, () => null);
+      await (routed || send('turn', question, { preserveDraft: true, routedImages: [] }));
+      return;
+    }
     const draft = $('question').value.trimEnd();
     if (draft !== voicePrefix + voiceOriginal) voicePrefix = draft ? `${draft}\n` : '';
     voiceOriginal = text; voiceFrame = turn.frame; $('question').value = voicePrefix + text;
@@ -1341,10 +1360,16 @@
     if ($('camera-surface').parentElement !== $('camera-home')) $('camera-home').append($('camera-surface'));
     $('camera-help').setAttribute('aria-live', 'off');
     $('camera-help').textContent = sceneHints[scene];
-    $('voice-help').textContent = inline ? '按住说话，松开结束。读屏和键盘可激活主麦克风开始和结束录音。录音会联网转写，取景时只上传结束时的一帧。' : '点按开始和结束录音，联网转写后可修改再发送。取景时会附上结束录音时的一帧。';
+    updateVoiceHelp();
     showEditor(editorOpen);
     if (!recorder && !micPending) resetMicUI();
     renderCamera();
+  }
+  function updateVoiceHelp() {
+    const mobile = phoneLayout.matches;
+    $('voice-help').textContent = scene === 'travel'
+      ? (mobile ? '按住说话，松手后发送这次提问。读屏和键盘可点一次开始，再点一次发送。' : '点麦克风开始说话，再点一次发送这次提问。')
+      : mobile ? '按住说话，松开结束。读屏和键盘可激活主麦克风开始和结束录音。录音会联网转写，取景时只上传结束时的一帧。' : '点按开始和结束录音，联网转写后可修改再发送。取景时会附上结束录音时的一帧。';
   }
   function acquirePreview(isCurrent) {
     const media = navigator.mediaDevices;
@@ -1681,6 +1706,7 @@
     sceneSessions.set(scene, saveScene());
     cancelAll();
     scene = next;
+    updateVoiceHelp();
     $('travel-guide').hidden = next !== 'travel';
     document.body.setAttribute('data-scene', next);
     for (const key of Object.keys(sceneHints)) $(`scene-${key}`).setAttribute('aria-pressed', String(scene === key));
@@ -1832,10 +1858,7 @@
     finishChatTurn(chatTurn, response); if (!response) return;
     status('准备事项已更新。可以重听回答，或查看办理步骤与来源。');
     presentAnswer(response, prefs.autoSpeak);
-    if (phoneLayout.matches) {
-      $('answer').scrollIntoView?.({ block: 'start' });
-      if (!prefs.autoSpeak) { $('answer-text').tabIndex = -1; $('answer-text').focus(); }
-    } else if (!prefs.autoSpeak) {
+    if (!phoneLayout.matches && !prefs.autoSpeak) {
       $('desktop-chat').tabIndex = -1; $('desktop-chat').focus();
     }
   }
@@ -1844,8 +1867,7 @@
   $('travel-sources-dialog').addEventListener('close', () => sourceCatalog.close());
   travelGuide = SecondSightTravelGuide.createUI({ container: $('travel-guide'),
     onNavigate: cancelTravelQuery, onQuery: queryTravelInfo,
-    onSources: mode => { stopSpeech(); showDialog($('travel-sources-dialog')); sourceCatalog.open(mode); $('close-travel-sources').focus({ preventScroll: true }); },
-    onQuestion: () => { cancelTravelQuery(); focusQuestion(); status('可以直接提问，不需要先填写行程。'); } });
+    onSources: mode => { stopSpeech(); showDialog($('travel-sources-dialog')); sourceCatalog.open(mode); $('close-travel-sources').focus({ preventScroll: true }); } });
   $('save-result').addEventListener('click', () => {
     const snapshot = client.snapshot(); if (!snapshot.result || snapshot.travelDraft || snapshot.busy) return;
     const value = SecondSightSaved.project(snapshot.result);

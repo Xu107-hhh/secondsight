@@ -5,7 +5,7 @@
   else root.SecondSightChat = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (sources) {
   'use strict';
-  function createChat({ container, onReplay = () => {}, onImage = () => {}, onFollowUp = () => {}, onChange = () => {}, onRetry = () => {} }) {
+  function createChat({ container, onReplay = () => {}, onImage = () => {}, onFollowUp = () => {}, onChange = () => {}, onRetry = () => {}, onComplete = () => {}, expandTravelSources = () => true }) {
     const doc = container.ownerDocument, view = doc.defaultView;
     let rows = new Map(); let sequence = 0; let lastReply = null;
     container.setAttribute('aria-live', 'off');
@@ -68,9 +68,10 @@
       row.answer.append(actions);
       if (warnings.length || evidence.length) {
         const details = node('details', 'chat-evidence');
-        details.open = Boolean(travel_info || state?.domain === 'travel');
+        const travel = Boolean(travel_info || state?.domain === 'travel');
+        details.open = travel && expandTravelSources();
         details.append(node('summary', '', `依据与来源（${evidence.length}）`));
-        if (details.open) details.append(node('p', 'source-scope-note', '请按每条来源的适用范围核对。运营方规则不能直接用于其他公司；核验日期不代表生效日期。'));
+        if (travel) details.append(node('p', 'source-scope-note', '请按每条来源的适用范围核对。运营方规则不能直接用于其他公司；核验日期不代表生效日期。'));
         if (warnings.length) {
           const list = node('ul', 'chat-warnings');
           for (const warning of warnings) list.append(node('li', '', warning));
@@ -79,7 +80,7 @@
         for (const source of evidence) details.append(sources.createCard(doc, source, { className: 'chat-source' }));
         row.answer.append(details);
       }
-      followBottom(row, follow); return true;
+      followBottom(row, follow); onComplete(row.element, row.answerText); return true;
     }
     function update(id, text) {
       const row = rows.get(id);

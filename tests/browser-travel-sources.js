@@ -68,8 +68,10 @@ async (page, { outputDir } = {}) => {
     const response = page.waitForResponse(res => res.url().endsWith('/task/turn'));
     await byId('travel-topic-visual_assistance').click(); const data = await (await response).json();
     check(data.meta.llm_calls === 0 && data.evidence.length > 0, 'travel source check was not deterministic');
-    const answerSources = width === 1280 ? page.locator('#desktop-chat .chat-evidence').last() : byId('evidence-details');
-    await answerSources.waitFor({ state: 'visible' }); check(await answerSources.evaluate(el => el.open), 'answer sources were hidden behind a second step');
+    const answerSources = page.locator('#desktop-chat .chat-evidence').last();
+    await answerSources.waitFor({ state: 'visible' });
+    check(await answerSources.evaluate(el => el.open) === (width === 1280), 'narrow-screen sources should stay collapsed beside the answer');
+    if (width !== 1280) await answerSources.locator(':scope > summary').click();
     const answerCards = await checkCards(answerSources, width + ': answer');
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), width + ': answer overflow');
     if (!await byId('save-result').isVisible()) await byId('result-options').locator('summary').click();

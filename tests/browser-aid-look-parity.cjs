@@ -259,7 +259,7 @@ async function verifyScenario(browser, spec) {
       const pending = page.waitForResponse(res => new URL(res.url()).pathname === '/task/turn');
       await page.locator('#travel-topic-visual_assistance').click();
       assert.equal((await pending).status(), 200);
-      const display = page.locator(spec.mobile ? '#answer-text' : '#desktop-chat .chat-answer-text');
+      const display = page.locator('#desktop-chat .chat-answer-text');
       await display.filter({ hasText: '公交准备测试' }).waitFor({ state: 'visible' });
       result.checks.push('出行基本查询保持可用');
       await page.screenshot({ path: path.join(OUT, `${name}-travel.png`), fullPage: true });

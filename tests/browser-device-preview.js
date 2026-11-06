@@ -8,7 +8,7 @@ async (page, { outputDir } = {}) => {
   await app.locator('#scene-look').waitFor();
   if (await app.locator('body').getAttribute('data-scene') !== 'look') throw new Error('Preview forced another scene');
   await app.locator('#scene-travel').click();
-  await app.locator('#travel-ask-question').waitFor();
+  await app.locator('#travel-quick-rail').waitFor();
   if (await app.locator('#journey-tools, #travel-apply-window').count()) throw new Error('Retired controls in preview');
   if (!await app.locator('body').evaluate(() => matchMedia('(max-width:780px)').matches)) throw new Error('Phone frame did not activate mobile layout');
   if (outputDir) await page.screenshot({ path: `${outputDir}/preview-phone.png`, fullPage: true });

@@ -468,7 +468,6 @@ body:not([data-scene="look"]) :is(#quick-describe, #quick-read) { display: none;
 .travel-guide { grid-column: 1 / -1; min-width: 0; padding: 22px; margin-block: 12px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .travel-guide h2 { font-size: 1.25rem; line-height: 1.5; margin-bottom: 10px; overflow-wrap: anywhere; }
 .travel-guide .help-text { margin-block: 8px 14px; font-size: .9rem; }
-.travel-guide > #travel-ask-question { background: var(--orange-dark); border-color: var(--orange-dark); color: var(--surface); font-weight: 650; }
 .travel-shortcuts { margin-block: 12px; }
 .travel-browse > summary { min-height: 48px; padding-block: 12px; cursor: pointer; font-weight: 650; }
 .travel-browse[open] .travel-mode-groups { margin-top: 8px; }
@@ -482,6 +481,17 @@ body[data-scene="travel"] .shortcut-row { display: none; }
 .journey-extra { margin-block: 10px; }
 .journey-extra .journey-fields { margin-top: 12px; }
 body[data-scene="travel"] #answer-empty { display: none; }
+@media (max-width: 780px), (hover: none) and (pointer: coarse) and (max-width: 1024px) {
+  body[data-scene="travel"] :is(#answer, #question-echo, #history-panel, #task-panel) { display: none; }
+  body[data-scene="travel"] #desktop-chat:not(:empty) { display: block; }
+  body[data-scene="travel"] .chat-turn { padding-bottom: 18px; scroll-margin-block: 12px var(--dock-height, 150px); }
+  body[data-scene="travel"] .chat-question { width: fit-content; max-width: 92%; margin: 0 0 10px auto; padding: 8px 12px; background: var(--wash); border-radius: 12px 12px 3px 12px; }
+  body[data-scene="travel"] .chat-answer { padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+  body[data-scene="travel"] .chat-author { font-size: .8rem; color: var(--muted); }
+  body[data-scene="travel"] .chat-message-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1rem; line-height: 1.65; }
+  body[data-scene="travel"] :is(.chat-actions button, .chat-evidence > summary, .chat-retry) { min-height: 48px; align-content: center; }
+  body[data-scene="travel"] #desktop-query-actions:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; }
+}
 @media (max-width: 600px) { .travel-guide { padding: 16px; } .travel-choices { grid-template-columns: minmax(0, 1fr); } .travel-guide-actions .travel-choice { width: 100%; } }
 
 .travel-mode-groups { display: grid; gap: 22px; }

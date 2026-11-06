@@ -145,6 +145,43 @@ test('an old server draft response cannot bring back the removed itinerary form'
 });
 
 
+test('travel voice asks once through hold, keyboard toggle, or the desktop composer, without sending an existing draft', async () => {
+  for (const control of ['hold', 'keyboard', 'composer']) {
+    const calls = []; const ui = page({ mobile: control !== 'composer', api: {
+      transcribe: async () => '高铁进站需要协助',
+      turn: async body => { calls.push(body); return travelResponse(body); },
+    } });
+    ui.get('scene-travel').click(); ui.get('question').value = '另一个还没写完的问题';
+    if (control === 'hold') {
+      ui.get('mic').dispatch('pointerdown', { button: 0, pointerId: 19, isPrimary: true }); await tick();
+      ui.get('mic').dispatch('pointerup', { pointerId: 19 }); ui.get('mic').dispatch('click', { detail: 1 });
+    } else {
+      const mic = ui.get(control === 'composer' ? 'composer-mic' : 'mic');
+      mic.click(); await tick(); mic.click();
+    }
+    await tick();
+    assert.equal(calls.length, 1, control);
+    assert.equal(calls[0].text, '高铁进站需要协助'); assert.equal(calls[0].action, 'travel_info');
+    assert.equal(ui.get('question').value, '另一个还没写完的问题', control);
+    assert.equal(descendants(ui.get('desktop-chat')).filter(e => e.textContent === '高铁进站需要协助').length, 1);
+  }
+});
+
+test('travel hold-to-talk handles an airline clarification without requiring a text send', async () => {
+  const utterances = ['我带盲杖坐飞机，需要注意什么？', '实际承运是国航'];
+  const calls = []; const ui = page({ mobile: true, speech: {
+    supported: true, preparePlayback() {}, startRecording() { return { ready: Promise.resolve(), cancel() {}, finish: async () => utterances.shift() }; }
+  }, api: { turn: async body => {calls.push(body); return travelResponse(body);} } });
+  ui.get('scene-travel').click();
+  for (const pointerId of [10, 11]) {
+    ui.get('mic').dispatch('pointerdown', { button: 0, pointerId, isPrimary: true }); await tick();
+    ui.get('mic').dispatch('pointerup', { pointerId }); await tick();
+  }
+  assert.equal(calls.length, 1); assert.equal(calls[0].travel_info.operator, 'CA');
+  assert.ok(descendants(ui.get('desktop-chat')).some(e => e.textContent?.includes('请确认机票上的实际承运航空公司')));
+  assert.equal(ui.get('question').value, '');
+});
+
 test('spoken travel question uses ordinary advice and a late reply is dropped on new task', async () => {
   const calls = []; const wait = deferred();
   const ui = page({ api: { transcribe: async () => '明天乘飞机，需要导盲犬服务', turn: async body => { calls.push(body); return wait.promise; } } });

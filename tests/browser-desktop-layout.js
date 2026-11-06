@@ -89,7 +89,7 @@ async (page) => {
       check(await byId('send').isHidden(), `${scene}: empty input should show microphone instead of send`);
       check(await byId('question').getAttribute('placeholder') === '请输入消息…', `${scene}: inconsistent input placeholder`);
       if (scene === 'travel') {
-        await reachable('travel-ask-question');
+        await reachable('travel-quick-rail');
         await byId('travel-browse').click();
         for (const id of ['travel-mode-metro', 'travel-mode-bus', 'travel-mode-taxi', 'travel-mode-rail', 'travel-mode-air', 'travel-mode-coach', 'travel-mode-ferry', 'travel-mode-walk']) await reachable(id);
         check(await byId('journey-draft').count() === 0, 'travel landing must not require a ticket or confirmation form');
