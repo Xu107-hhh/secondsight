@@ -1,0 +1,24 @@
+{
+  "version": "3.3.0-rc.10",
+  "base_source": "8ed8fda8cd9bdd9a290911f7bd733ee92340be1a",
+  "node": {
+    "total": 310,
+    "passed": 310,
+    "new_auto_camera_cases": 13
+  },
+  "python": "Backend unchanged; rc9 local baseline359 (351 passed,8 POSIX-only skipped onWindows); new CI recorded in delivery manifest",
+  "browser": {
+    "camera_lifecycle": "5 scenarios passed",
+    "conversation": "320/390/430 and200%font passed",
+    "preview": "phone/desktop passed",
+    "travel_sources": "passed; source catalog and saved compatibility",
+    "hold": "center/icon/edge exactly one submission each; retest passed"
+  },
+  "first_failures": [
+    "First lifecycle browser attempt timed out on initial camera before app implementation was available; retained separately.",
+    "Pointer fixture native fake camera track ended; replaced only fixture video with canvas synthetic stream and retested successfully."
+  ],
+  "review": "Opaque light nav corrects dark-frame contrast; late permission rejection races covered; no remaining confirmed blocker",
+  "scope": "Synthetic media and mocked responses; no paid cloud/model calls in this UI round",
+  "pending": "Physical phone and screen reader acceptance; PR remains draft; no cloud deployment"
+}

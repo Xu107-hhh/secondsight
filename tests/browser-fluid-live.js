@@ -113,7 +113,6 @@ async page => {
   try {
     await page.reload();
     await page.waitForFunction(() => document.querySelector('#health-status')?.textContent.includes('服务连接正常'), null, { timeout: 20000 });
-    await page.locator('#open-camera').click();
     const consent = page.locator('#camera-confirm'); if (await consent.isVisible()) await consent.click();
     await page.waitForFunction(() => document.querySelector('#camera-video')?.videoWidth > 0, null, { timeout: 12000 });
     result.fixtures = await page.evaluate(async () => {

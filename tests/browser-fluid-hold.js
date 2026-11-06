@@ -5,6 +5,13 @@ async page => {
   await page.addInitScript(() => {
     localStorage.setItem('secondsight_v2_preferences', JSON.stringify({ autoSpeak: false }));
     window.holdEvents = [];
+    const media = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async constraints => {
+      if (!constraints.video) return media(constraints);
+      const canvas = document.createElement('canvas'); canvas.width = 720; canvas.height = 1280;
+      const pen = canvas.getContext('2d'); pen.fillStyle = '#c7b69d'; pen.fillRect(0, 0, 720, 1280);
+      return canvas.captureStream(2);
+    };
     for (const name of ['pointerdown', 'gotpointercapture', 'lostpointercapture', 'pointercancel', 'pointerup']) {
       document.addEventListener(name, e => window.holdEvents.push({ type: name, target: e.target.id || e.target.tagName, label: document.querySelector('#mic-label')?.textContent }), true);
     }
@@ -19,6 +26,7 @@ async page => {
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
+  await page.waitForFunction(() => document.getElementById('camera-video').videoWidth > 0);
   const touch = await page.context().newCDPSession(page);
   try {
     for (const position of ['center', 'icon', 'edge']) {

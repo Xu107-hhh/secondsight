@@ -30,7 +30,7 @@ async page => {
   const visible=id=>page.locator('#'+id).isVisible();
   const log=page.locator('#desktop-chat');
   for(const [width,height] of [[390,844],[320,568],[430,932]]){
-    await page.setViewportSize({width,height});await page.reload();await page.locator('#open-camera').click();await page.waitForFunction(()=>document.querySelector('#camera-video').videoWidth>0);
+    await page.setViewportSize({width,height});await page.reload();await page.waitForFunction(()=>document.querySelector('#camera-video').videoWidth>0);
     await page.waitForFunction(()=>document.querySelector('#status').textContent==='');
     await page.locator('#quick-read').click();await log.locator('.chat-answer-text').filter({hasText:'包装阅读原文'}).waitFor();
     check(await visible('desktop-chat'),'conversation visible');
