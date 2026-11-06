@@ -826,3 +826,37 @@ test('ending while shared camera selection is pending releases late camera witho
   pending.resolve(stream(selected)); await started;
   assert.equal(selected.readyState, 'ended'); assert.equal(microphoneCalls, 0);
 });
+
+test('shopping transcription-only session never generates or plays a remote answer', async () => {
+  const s = fixture({ onTranscript: () => false });
+  await s.realtime.start({ video: {}, withVideo: false, transcriptionOnly: true });
+  s.event({ type: 'session.created' }); s.event({ type: 'session.updated' }); await tick();
+  assert.equal(s.sent[0].session.turn_detection.create_response, false);
+  assert.equal(s.sent[0].session.turn_detection.silence_duration_ms, 1200);
+  assert.equal(s.peer.senders.length, 1);
+  s.event({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'u1', transcript: '我想买盲杖' });
+  s.event({ type: 'response.created', response: { id: 'unexpected' } });
+  s.event({ type: 'response.audio_transcript.delta', response_id: 'unexpected', delta: '未经核对' });
+  s.peer.ontrack({ streams: [stream(track('audio'))] }); await tick();
+  assert.equal(s.transcripts.filter(t => t[0] === 'user').length, 1);
+  assert.equal(s.transcripts.filter(t => t[0] === 'assistant').length, 0);
+  assert.equal(s.audio.plays, 0);
+  assert.ok(!s.sent.some(e => e.type === 'response.create'));
+  s.realtime.stop(); assert.equal(s.mic.readyState, 'ended');
+});
+
+test('shopping keeps a local preview without a remote video sender', async () => {
+  const preview = stream(track('video'));
+  const s = fixture({ acquireCamera: async () => preview });
+  await s.realtime.start({ video: {}, withVideo: true, transcriptionOnly: true });
+  s.event({ type: 'session.created' }); s.event({ type: 'session.updated' }); await tick();
+  assert.equal(s.peer.senders.length, 1); assert.equal(s.realtime.state, 'listening');
+  s.realtime.stop({ keepCamera: true }); assert.equal(preview.getVideoTracks()[0].readyState, 'live');
+});
+test('shopping can listen when camera permission is denied', async () => {
+  const s = fixture({ acquireCamera: async () => { throw Object.assign(new Error('denied'), { name: 'NotAllowedError' }); } });
+  await s.realtime.start({ withVideo: true, transcriptionOnly: true });
+  s.event({ type: 'session.created' }); s.event({ type: 'session.updated' }); await tick();
+  assert.equal(s.requests[0].video, false); assert.equal(s.realtime.state, 'listening');
+  s.realtime.stop();
+});

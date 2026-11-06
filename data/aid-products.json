@@ -1,0 +1,164 @@
+[
+  {
+    "id": "ambutech-pas",
+    "brand": "Ambutech",
+    "model": "PAS",
+    "version": "标准手柄款；官方页未标版本",
+    "aliases": [
+      "PAS",
+      "Ambutech PAS",
+      "Premium Aluminum Mobility Cane - Standard Handle (PAS)"
+    ],
+    "attributes": {
+      "foldable": {
+        "status": "supported",
+        "value": true,
+        "unit": "",
+        "source_id": "aid-ambutech-pas",
+        "quote": "PAS标准手柄款为折叠盲杖"
+      },
+      "telescopic": {
+        "status": "unknown",
+        "value": null,
+        "unit": "",
+        "source_id": "",
+        "quote": ""
+      },
+      "material": {
+        "status": "supported",
+        "value": "铝制杖身",
+        "unit": "",
+        "source_id": "aid-ambutech-pas",
+        "quote": "PAS标准手柄款为折叠盲杖；厂家标注铝制杖身，管径约13毫米，使用阳极氧化铝锥形连接处和不含乳胶的握柄。该页未给出精确净重、收纳长度、伸缩或智能功能的明确说明；不能据此判断不存在这些功能。"
+      },
+      "weight": {
+        "status": "unknown",
+        "value": null,
+        "unit": "",
+        "source_id": "",
+        "quote": ""
+      },
+      "folded_length": {
+        "status": "unknown",
+        "value": null,
+        "unit": "",
+        "source_id": "",
+        "quote": ""
+      },
+      "tip_connection": {
+        "status": "unknown",
+        "value": null,
+        "unit": "",
+        "source_id": "",
+        "quote": ""
+      },
+      "smart_features": {
+        "status": "unknown",
+        "value": null,
+        "unit": "",
+        "source_id": "",
+        "quote": ""
+      },
+      "joint_structure": {
+        "status": "supported",
+        "value": "阳极氧化铝锥形连接处",
+        "unit": "",
+        "source_id": "aid-ambutech-pas",
+        "quote": "阳极氧化铝锥形连接处"
+      },
+      "grip": {
+        "status": "supported",
+        "value": "不含乳胶的握柄",
+        "unit": "",
+        "source_id": "aid-ambutech-pas",
+        "quote": "不含乳胶的握柄"
+      }
+    },
+    "version_aliases": [
+      "Standard handle",
+      "标准手柄款",
+      "标准手柄"
+    ]
+  },
+  {
+    "id": "ambutech-pgs",
+    "brand": "Ambutech",
+    "model": "PGS",
+    "version": "标准手柄款；官方页未标版本",
+    "aliases": [
+      "PGS",
+      "Ambutech PGS",
+      "Premium Graphite Mobility Cane - Standard Handle (PGS)"
+    ],
+    "attributes": {
+      "foldable": {
+        "status": "supported",
+        "value": true,
+        "unit": "",
+        "source_id": "aid-ambutech-pgs",
+        "quote": "PGS标准手柄款为折叠盲杖"
+      },
+      "telescopic": {
+        "status": "unknown",
+        "value": null,
+        "unit": "",
+        "source_id": "",
+        "quote": ""
+      },
+      "material": {
+        "status": "supported",
+        "value": "复合结构",
+        "unit": "",
+        "source_id": "aid-ambutech-pgs",
+        "quote": "PGS标准手柄款为折叠盲杖；厂家标注复合结构，使用阳极氧化铝锥形连接处和不含乳胶的握柄。厂家使用轻量、强度等描述，但该页没有精确净重或标准化耐久测试结果；伸缩与智能功能也没有明确说明。"
+      },
+      "weight": {
+        "status": "unknown",
+        "value": null,
+        "unit": "",
+        "source_id": "",
+        "quote": ""
+      },
+      "folded_length": {
+        "status": "unknown",
+        "value": null,
+        "unit": "",
+        "source_id": "",
+        "quote": ""
+      },
+      "tip_connection": {
+        "status": "unknown",
+        "value": null,
+        "unit": "",
+        "source_id": "",
+        "quote": ""
+      },
+      "smart_features": {
+        "status": "unknown",
+        "value": null,
+        "unit": "",
+        "source_id": "",
+        "quote": ""
+      },
+      "joint_structure": {
+        "status": "supported",
+        "value": "阳极氧化铝锥形连接处",
+        "unit": "",
+        "source_id": "aid-ambutech-pgs",
+        "quote": "阳极氧化铝锥形连接处"
+      },
+      "grip": {
+        "status": "supported",
+        "value": "不含乳胶的握柄",
+        "unit": "",
+        "source_id": "aid-ambutech-pgs",
+        "quote": "不含乳胶的握柄"
+      }
+    },
+    "version_aliases": [
+      "Standard handle",
+      "标准手柄款",
+      "标准手柄"
+    ]
+  }
+]
