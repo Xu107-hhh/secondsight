@@ -40,7 +40,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import MutableHeaders, UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 from local_ocr import LocalOCRError, OCR_IMAGE_TYPES, recognize_image
-from task_service import StrictModel, TaskError, TaskImage, TaskService, TaskTurnRequest
+from task_service import StrictModel, TaskError, TaskImage, TaskService, TaskTurnRequest, UnverifiedAnswer
 from travel_rules import travel_source_catalogue
 import realtime_service as realtime
 import speech_service as speech
@@ -423,7 +423,8 @@ async def task_turn(payload: TaskTurnRequest, request: Request):
                     enhanced['meta'].get('web_search', {}).get('latency_ms', 0))
         return enhanced
     except TaskError as error:
-        raise HTTPException(error.status_code, error.detail) from None
+        headers = {'X-Task-Error': 'unverified_answer'} if isinstance(error, UnverifiedAnswer) and payload.scene == 'aid' else None
+        raise HTTPException(error.status_code, error.detail, headers=headers) from None
 
 
 @app.post("/task/visual")

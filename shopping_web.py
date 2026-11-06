@@ -16,7 +16,7 @@ def search_query(result, action, text, previous_state=None):
     meta = result.get('meta', {})
     if (action != 'turn' or state.get('domain') != 'aid' or not shopping.get('active')
             or shopping.get('entry_mode') == 'needs' or shopping.get('pending_question_key')
-            or meta.get('aid_image_read') or meta.get('input_kind') in ('help', 'unclear', 'off_topic', 'evidence')):
+            or meta.get('aid_image_read') or meta.get('input_kind') in ('help', 'unclear', 'off_topic', 'small_talk', 'evidence')):
         return None
     obj = next((o for o in shopping.get('objects', []) if o['id'] == shopping.get('current_object_id')), None)
     identity = (obj or {}).get('identity') or {}

@@ -60,6 +60,11 @@ class TaskError(Exception):
         self.detail = detail
 
 
+class UnverifiedAnswer(TaskError):
+    def __init__(self, detail: str):
+        super().__init__(502, detail)
+
+
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -1248,7 +1253,7 @@ class TaskService:
                 '请说明要替换第一件还是第二件商品。',
             ):
                 raise TaskError(422, str(error)) from None
-            raise TaskError(502, "这次信息还没核对完整，已保留之前的任务，请重试或更正刚才的描述。") from None
+            raise UnverifiedAnswer("这次信息还没核对完整，已保留之前的任务，请重试或更正刚才的描述。") from None
         return update, current, products
 
     @staticmethod
@@ -1611,15 +1616,8 @@ class TaskService:
         started = time.monotonic()
         try:
             return await self._process_turn(payload, started)
-        except TaskError as error:
+        except UnverifiedAnswer:
             # Never publish a rejected extraction or count it as SKU evidence.
-            extraction_errors = {
-                '模型返回格式无效，请重试或补充照片。',
-                '这次信息还没核对完整，已保留之前的任务，请重试或更正刚才的描述。',
-                '这次选购信息还未核对完整，已保留资料，请重试或补充当前候选。',
-            }
-            if error.status_code != 502 or error.detail not in extraction_errors:
-                raise
             req = TaskTurnRequest.model_validate(payload)
             if req.scene != 'aid' or req.action != 'turn' or len(req.images) != 1:
                 raise
@@ -1703,6 +1701,10 @@ class TaskService:
             return out
         if request.action == 'turn' and purchase_context:
             compact = re.sub(r'[，,。；;！!？?…\s]', '', text)
+            if (entry_scene == 'aid' and (not request.images or re.search(r'[你您]', compact)) and re.fullmatch(
+                    r'(?:(?:你好|您好|嗨|哈喽)[呀啊]?)?(?:你|您)?(?:今天|刚才)?'
+                    r'吃(?:过)?(?:[早午晚中]饭|[早午晚]餐|饭)?(?:了吗|了没(?:有)?|没(?:有)?)[呀啊]?', compact)):
+                return self._aid_guidance(state, 'small_talk', text, started)
             if re.fullmatch(r'(?:这个|那个|然后|就是|嗯|呃|啊){2,}', compact):
                 return self._aid_guidance(state, 'unclear', text, started)
             if re.fullmatch(r'(?:请问)?(?:(?:这|那)个功能|(?:这个)?(?:选辅具|选购|选辅具助手|选购助手|助手)(?:这个功能)?)(?:怎么|如何|怎样)(?:使用|用)[啊呢]?', compact):
@@ -1976,8 +1978,8 @@ class TaskService:
             instructions += shopping.extraction_schema()
         if shopping_turn:
             instructions += ('\n本轮输入可额外返回input_kind。正常选购填relevant，仍须返回完整shopping_update；'
-                             '仅当用户在问怎么使用助手、话语没听清或明显与选购无关时，分别只返回'
-                             '{"input_kind":"help|unclear|off_topic"}。问具体商品结论或其依据属于正常选购，'
+                             '问怎么使用助手只返回{"input_kind":"help"}；话语没听清只返回{"input_kind":"unclear"}；'
+                             '纯闲聊或明显与选购无关只返回{"input_kind":"off_topic"}。问具体商品结论或其依据属于正常选购，'
                              '不得按help处理。背景图片不改变用户这句话的意图。')
         for img in active_images:
             content.extend([{"type": "text", "text": f"当前图片ID：{img.id}"},
@@ -2001,7 +2003,7 @@ class TaskService:
                 parsed['shopping_update'] = shopping.normalize_extraction(parsed['shopping_update'], text, prompt_data['sources'])
             result = ModelReply.model_validate(parsed)
         except (ValueError, TypeError, ValidationError, RecursionError):
-            raise TaskError(502, "模型返回格式无效，请重试或补充照片。") from None
+            raise UnverifiedAnswer("模型返回格式无效，请重试或补充照片。") from None
         magnifier_update, magnifier_prepared = None, None
         if (shopping_candidate and result.shopping_update is not None
                 and result.shopping_update.category not in ('other', 'unknown')):
@@ -2009,7 +2011,7 @@ class TaskService:
             state['shopping']['dialogue_enabled'] = True
         if shopping_turn:
             if result.shopping_update is None:
-                raise TaskError(502, "这次选购信息还未核对完整，已保留资料，请重试或补充当前候选。")
+                raise UnverifiedAnswer("这次选购信息还未核对完整，已保留资料，请重试或补充当前候选。")
             if result.shopping_update.category not in ('other', 'magnifier'):
                 return self._shopping_response(state, old, request, result.shopping_update, changed_images, started)
             if result.shopping_update.category == 'magnifier':

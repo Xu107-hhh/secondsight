@@ -48,6 +48,9 @@
               }[res.status] || '语音识别暂时失败，请点击重新识别或输入文字。');
             throw Object.assign(new Error(message), { status: res.status, retryable: !invalid });
           }
+          if (url === '/task/turn' && res.status === 502 && res.headers?.get?.('X-Task-Error') === 'unverified_answer') {
+            throw new Error('这次回答没能核实。可以重试这条消息，或换个说法再问。');
+          }
           const messages = {
             400: '请求信息不完整，请检查文字或照片后再试。',
             413: '照片或录音太大，请减少照片或缩短录音后再试。',

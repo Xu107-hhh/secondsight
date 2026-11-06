@@ -73,6 +73,16 @@ class TaskIntegrationTests(unittest.TestCase):
         response = self.client.post('/task/turn', json={'text': ['wrong type']})
         self.assertEqual(response.status_code, 422)
 
+    def test_unverified_answer_is_distinct_from_an_upstream_failure(self):
+        data = dict(scene='aid', text='无名盲杖能折叠吗？')
+        with patch.object(server, 'API_KEY', 'test-only'), patch.object(server.task_service, 'complete',
+                AsyncMock(side_effect=['invalid', server.TaskError(502, 'upstream')])):
+            rejected = self.client.post('/task/turn', json=data)
+            upstream = self.client.post('/task/turn', json=data)
+        self.assertEqual((rejected.status_code, upstream.status_code), (502, 502))
+        self.assertEqual(rejected.headers.get('X-Task-Error'), 'unverified_answer')
+        self.assertNotIn('X-Task-Error', upstream.headers)
+
     def test_workspace_configuration_routes_http_and_sdk_to_the_same_space(self):
         import dashscope
         with patch.object(dashscope, 'set_region') as configure, patch.object(

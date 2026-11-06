@@ -12,6 +12,23 @@ def product(**changes):
 
 
 class DialogueGuidanceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_meal_greeting_does_not_depend_on_extraction_or_erase_the_aid(self):
+        complete = Complete()
+        svc = TaskService(complete)
+        known = await svc.process_turn(dict(scene='aid', text='卖家说是 PAS 标准手柄款，能折叠吗？'))
+        for question in ('你吃饭了吗？', '您好，您吃过晚饭了吗？', '吃饭了没？'):
+            result = await svc.process_turn(dict(scene='aid', state=known['state'], text=question))
+            self.assertEqual((result['meta']['llm_calls'], result['state'], result['evidence']), (0, known['state'], []))
+            self.assertIn('辅具', result['speech'])
+        frame = await svc.process_turn(dict(scene='aid', state=known['state'], text='你吃饭了吗？', images=[image()]))
+        self.assertEqual((frame['meta']['llm_calls'], frame['state']), (0, known['state']))
+        self.assertEqual(complete.messages, [])
+
+    async def test_greeting_with_a_product_question_still_answers_the_question(self):
+        result = await TaskService(Complete()).process_turn(dict(scene='aid',
+            text='你吃饭了吗？先给我推荐几个盲杖牌子。'))
+        self.assertIn('Ambutech', result['answer'])
+
     async def test_user_bag_dimension_is_not_a_cane_spec_and_source_remains_traceable(self):
         cases = Complete(product(question_attribute='extended_length', details=[dict(
             attribute='extended_length', origin='user_text', quote='二十五厘米长的包', value='二十五厘米')]))
