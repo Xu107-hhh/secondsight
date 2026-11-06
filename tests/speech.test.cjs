@@ -165,6 +165,17 @@ test('TTS explains quota and connection failures without reading provider error 
     assert.equal(s.nodes.length, 0);
   }
 });
+
+test('a prepared stream is reused without a duplicate synthesis request', async () => {
+  const audio = audioResponse(), s = fixture({ response: audio.response }), controller = new AbortController();
+  assert.equal(typeof s.speech.prepare, 'function');
+  const preparedResponse = s.speech.prepare('下一段', { signal: controller.signal });
+  const playing = s.speech.speak('下一段', { signal: controller.signal, preparedResponse }); await tick();
+  assert.equal(s.requests.length, 1);
+  assert.equal(s.requests[0][1].signal, controller.signal);
+  audio.chunk(new Uint8Array(960).fill(1)); await tick(); audio.end(); await tick();
+  s.nodes.forEach(node => node.end()); await playing;
+});
 test('TTS abort before a delayed response never schedules audio', async () => {
   const response = deferred(), audio = audioResponse(), s = fixture({ fetch: () => response.promise }), controller = new AbortController();
   const playing = s.speech.speak('你好', { signal: controller.signal }); controller.abort();

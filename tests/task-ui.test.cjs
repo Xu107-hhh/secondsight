@@ -1825,6 +1825,41 @@ test('streamed speech quota failure preserves the answer and explains why replay
   assert.ok(ui.turns.length);
 });
 
+test('streamed answers prepare only the next part while the current part plays', async () => {
+  const calls = [], pending = [], prepared = deferred();
+  const text = '请核对航班和实际承运人。'.repeat(30);
+  const ui = page({ autoSpeak: true, speech: {
+    preparePlayback() {},
+    prepare(part, options) { calls.push({ type: 'prepare', part, signal: options.signal }); return prepared.promise; },
+    speak(part, options) {
+      calls.push({ type: 'speak', part, prepared: options.preparedResponse });
+      const playing = deferred(); pending.push(playing); options.onStart(); return playing.promise;
+    },
+  }, api: { turn: async () => ({ ...result(), speech: text }) } });
+  ui.get('question').value = '核对乘机规定'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.deepEqual(calls.map(call => call.type), ['speak', 'prepare']);
+  assert.ok(calls[0].part.length <= 200 && calls[1].part.length <= 200);
+  pending[0].resolve(); await tick();
+  assert.equal(calls[2].type, 'speak'); assert.equal(calls[2].prepared, prepared.promise);
+  assert.equal(calls[2].part, calls[1].part);
+  ui.get('stop-speech').click();
+  assert.equal(calls[1].signal.aborted, true);
+  pending[1].resolve(); prepared.resolve({}); await tick();
+  assert.equal(calls.filter(call => call.type === 'speak').length, 2);
+});
+
+test('a failed streamed part cancels its queued request and does not play later parts', async () => {
+  const queued = [];
+  const ui = page({ autoSpeak: true, speech: {
+    preparePlayback() {},
+    prepare(part, options) { queued.push(options.signal); return Promise.resolve({}); },
+    async speak(part, options) { options.onStart(); throw new Error('语音连接中断，请重听。'); },
+  }, api: { turn: async () => ({ ...result(), speech: '请先核对航班。'.repeat(40) }) } });
+  ui.get('question').value = '查询规定'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(queued.length, 1); assert.equal(queued[0].aborted, true);
+  assert.match(ui.get('status').textContent, /语音连接中断/);
+});
+
 test('long speech begins with a short chunk and prepares only the next chunk while playing', async () => {
   const spoken = []; const text = '先联系车站确认接应地点。' + '请准备好购票证件。'.repeat(65);
   const ui = page({ autoSpeak: true, api: {

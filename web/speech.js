@@ -208,7 +208,13 @@
       return handle;
     }
 
-    function speak(text, { signal, rate = 1, onStart } = {}) {
+    function prepare(text, { signal } = {}) {
+      const response = request('/speech/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal });
+      // A queued request can fail before playback reaches the next part.
+      response.catch(() => {});
+      return response;
+    }
+    function speak(text, { signal, rate = 1, onStart, preparedResponse } = {}) {
       const result = pending(), controller = new AbortController(), sources = new Set(), timers = new Set();
       let context, reader, ended = false, receivedEnd = false, started = false, carry = null, nextTime = 0, wake, totalBytes = 0, idleTimer;
       const later = (fn, ms) => { const id = clock.setTimeout(() => { timers.delete(id); fn(); }, ms); timers.add(id); return id; };
@@ -252,7 +258,7 @@
         (async () => {
           try {
             waitForNetwork();
-            const response = await request('/speech/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal: controller.signal });
+            const response = await (preparedResponse || prepare(text, { signal: controller.signal }));
             if (ended) { if (response.body) await response.body.getReader().cancel(); return; }
             clearIdle();
             if (!response.ok) {
@@ -299,7 +305,7 @@
       } catch (_) { settle(new Error('此浏览器无法播放在线语音，请使用文字回答。')); }
       return result.promise;
     }
-    return { startRecording, speak, supported, preparePlayback, dispose };
+    return { startRecording, speak, prepare, supported, preparePlayback, dispose };
   }
   return { createSpeech, createPcmEncoder, createSpeechLeveler };
 });

@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-- 当前应用版本为 `3.3.0-rc.20`，包含三场景整合、出行语音松手发送、多人试用播报限流修复，以及「看一眼／读文字」的共同播报响度校准。变化见 [CHANGELOG](CHANGELOG.md)。
+- 当前源码候选为 `3.3.0-rc.21`，在 rc.20 共同播报响度校准的基础上，提前准备长回答的下一段语音，减少分段等待。三场景整合、出行语音松手发送和多人试用播报修复继续保留。变化见 [CHANGELOG](CHANGELOG.md)。
 - 打开[魔搭手机与电脑体验](https://www.modelscope.cn/studios/XuYi137/secondsight-v31-mobile?mode=full)。2026-11-06 已核对线上运行 `rc.20`，部署对应的源码为 `5fbd0b1`。当前状态、验证结果与待验收项见[发布记录](docs/v3.3-verification.md)。线上实际版本以应用的 `release.json` 为准，文档提交单独记录。
 - 辅具分支已整合到 `6ba4c05`。队友后续提交 `3c75ee8` 仍在 [PR #23](https://github.com/Xu107-hhh/secondsight/pull/23) 待整合，完整 PR 的能力与成绩按其分支记录查看。
 - 出行专项已随 [rc.18 整合 #24](https://github.com/Xu107-hhh/secondsight/pull/24) 并入主线，此前的[出行专项交接包](docs/travel-handoff/README.md)保留供追溯。
