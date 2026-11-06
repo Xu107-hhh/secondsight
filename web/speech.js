@@ -37,6 +37,47 @@
       flush() { const values = weight > 1e-9 ? [sum / weight] : []; sum = 0; weight = 0; return encode(values); },
     };
   }
+  function createSpeechLeveler(sampleRate) {
+    // Fixed 20ms frames make the result independent of HTTP packet boundaries.
+    const frame = new Float32Array(Math.round(sampleRate * 0.02));
+    const targetRms = 10 ** (-22 / 20), ceiling = 0.85;
+    let filled = 0, energy = 0, voicedSamples = 0, gain = null;
+    function level(samples) {
+      let power = 0, peak = 0;
+      for (const sample of samples) { power += sample * sample; peak = Math.max(peak, Math.abs(sample)); }
+      // Leave silence and background below -50dBFS unchanged.
+      if (!samples.length || power / samples.length < 0.00001) return samples;
+      energy += power; voicedSamples += samples.length;
+      const desired = Math.min(4, targetRms / Math.sqrt(energy / voicedSamples));
+      const safeGain = ceiling / peak;
+      const start = Math.min(gain ?? desired, safeGain);
+      const smoothing = 1 - Math.exp(-samples.length / (sampleRate * 0.1));
+      const end = Math.min(start + (desired - start) * smoothing, safeGain);
+      for (let i = 0; i < samples.length; i++) {
+        samples[i] *= start + (end - start) * (i + 1) / samples.length;
+      }
+      gain = end;
+      return samples;
+    }
+    return {
+      push(samples) {
+        const output = new Float32Array(Math.floor((filled + samples.length) / frame.length) * frame.length);
+        let offset = 0, written = 0;
+        while (offset < samples.length) {
+          const count = Math.min(frame.length - filled, samples.length - offset);
+          frame.set(samples.subarray(offset, offset + count), filled); filled += count; offset += count;
+          if (filled === frame.length) {
+            output.set(level(frame), written); written += frame.length; filled = 0;
+          }
+        }
+        return output;
+      },
+      flush() {
+        const tail = frame.slice(0, filled); filled = 0;
+        return level(tail);
+      },
+    };
+  }
   function createSpeech(options = {}) {
     const AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext;
     const audioContext = options.createAudioContext || (() => new AudioContextClass());
@@ -189,10 +230,10 @@
         if (context.state === 'running' && context.currentTime >= at) { started = true; onStart?.(); }
         else later(() => markStart(at), 20);
       }
-      function schedule(bytes, sampleRate) {
-        const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-        const buffer = context.createBuffer(1, bytes.byteLength / 2, sampleRate), samples = buffer.getChannelData(0);
-        for (let i = 0; i < samples.length; i++) samples[i] = data.getInt16(i * 2, true) / 32768;
+      function schedule(samples, sampleRate) {
+        if (!samples.length) return;
+        const buffer = context.createBuffer(1, samples.length, sampleRate);
+        buffer.getChannelData(0).set(samples);
         const source = context.createBufferSource(); source.buffer = buffer;
         source.playbackRate.value = Number.isFinite(rate) ? Math.min(2, Math.max(0.5, rate)) : 1;
         source.connect(context.destination); sources.add(source);
@@ -225,6 +266,7 @@
             if (!response.body) throw new Error('语音服务暂不可用，请稍后重播。');
             const sampleRate = Number(response.headers.get('X-Audio-Sample-Rate'));
             if (sampleRate !== 24000 || !/^application\/octet-stream\b/i.test(response.headers.get('Content-Type') || '')) throw new Error('语音格式不受支持，请稍后重播。');
+            const leveler = createSpeechLeveler(sampleRate);
             reader = response.body.getReader();
             while (!ended) {
               waitForNetwork();
@@ -237,11 +279,18 @@
               if (bytes.byteLength % 2) { carry = bytes[bytes.byteLength - 1]; bytes = bytes.subarray(0, -1); }
               for (let offset = 0; offset < bytes.byteLength && !ended; offset += 9600) {
                 while (!ended && nextTime - context.currentTime > 2) await new Promise(resolve => { wake = resolve; });
-                if (!ended) schedule(bytes.subarray(offset, offset + 9600), sampleRate);
+                if (!ended) {
+                  const part = bytes.subarray(offset, offset + 9600);
+                  const data = new DataView(part.buffer, part.byteOffset, part.byteLength);
+                  const samples = new Float32Array(part.byteLength / 2);
+                  for (let i = 0; i < samples.length; i++) samples[i] = data.getInt16(i * 2, true) / 32768;
+                  schedule(leveler.push(samples), sampleRate);
+                }
               }
             }
             if (ended) return;
             if (carry !== null || !totalBytes) throw new Error('语音内容不完整，请重播。');
+            schedule(leveler.flush(), sampleRate);
             receivedEnd = true; checkComplete();
           } catch (error) {
             if (!ended) settle(error instanceof TypeError ? new Error('语音连接中断，请检查网络后重听。') : error);
@@ -252,5 +301,5 @@
     }
     return { startRecording, speak, supported, preparePlayback, dispose };
   }
-  return { createSpeech, createPcmEncoder };
+  return { createSpeech, createPcmEncoder, createSpeechLeveler };
 });
