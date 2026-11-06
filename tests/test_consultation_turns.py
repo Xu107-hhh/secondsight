@@ -7,6 +7,17 @@ from test_task_service import image
 
 
 class ConsultationTurnTests(unittest.IsolatedAsyncioTestCase):
+    async def test_general_advice_does_not_publish_invented_chinese_prices_or_model_names(self):
+        question = '我想选个听书机，希望不用看屏幕就能换章节。'
+        for line in ('优先买星光牌，只要两百元，支持离线朗读。',
+                     '优先买星光三代，离线读字和语音目录都能用。'):
+            svc = TaskService(AsyncMock(return_value=json.dumps(dict(guidance=dict(
+                quote='不用看屏幕就能换章节', text=line)), ensure_ascii=False)))
+            result = await svc.process_turn(dict(scene='aid', text=question))
+            self.assertNotIn('星光', result['answer'])
+            self.assertNotIn('离线朗读', result['answer'])
+            self.assertEqual(result['evidence'], [])
+
     async def test_corrected_switch_book_question_keeps_the_original_listening_goal(self):
         svc = TaskService(AsyncMock(return_value=json.dumps(dict(
             topics=['audio_content'], needs=[dict(key='goal', quote='听评书')]))))
