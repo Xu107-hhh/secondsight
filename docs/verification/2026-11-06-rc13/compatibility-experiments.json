@@ -1,0 +1,121 @@
+{
+  "scope": "Actual ModelScope shared-entry in mobile-browser emulation; synthetic audio/video, not physical acoustics",
+  "source_before": "3830fa40438e6c415ca57f47a17344d45d0b639f",
+  "experiments": [
+    {
+      "name": "short",
+      "outbound_bytes": [
+        468
+      ],
+      "listening": true,
+      "events": [
+        "session.created",
+        "session.update",
+        "session.updated"
+      ]
+    },
+    {
+      "name": "original",
+      "outbound_bytes": [
+        1404
+      ],
+      "listening": false,
+      "events": [
+        "session.created",
+        "session.update"
+      ]
+    },
+    {
+      "name": "same-length-padding",
+      "outbound_bytes": [
+        1404
+      ],
+      "listening": false,
+      "events": [
+        "session.created",
+        "session.update"
+      ]
+    }
+  ],
+  "interpretation": "Consistent with message-size/path transport compatibility; not a universal protocol byte limit or proven MTU threshold.",
+  "actual_voice_ack": [
+    {
+      "type": "session.updated",
+      "acceptedVoice": "Serena"
+    }
+  ],
+  "compact_native_result": {
+    "pass": true,
+    "visual_rounds": 3,
+    "greeting": true,
+    "checks": [
+      {
+        "name": "realtime 0 keeps same connected peer",
+        "pass": true
+      },
+      {
+        "name": "realtime 0 uses one inline row",
+        "pass": true
+      },
+      {
+        "name": "realtime 0 answers its current frame",
+        "pass": true
+      },
+      {
+        "name": "realtime 1 keeps same connected peer",
+        "pass": true
+      },
+      {
+        "name": "realtime 1 uses one inline row",
+        "pass": true
+      },
+      {
+        "name": "realtime 1 answers its current frame",
+        "pass": true
+      },
+      {
+        "name": "realtime 2 keeps same connected peer",
+        "pass": true
+      },
+      {
+        "name": "realtime 2 uses one inline row",
+        "pass": true
+      },
+      {
+        "name": "realtime 2 answers its current frame",
+        "pass": true
+      },
+      {
+        "name": "four questions produce exactly four conversation rows including delayed updates",
+        "pass": true
+      },
+      {
+        "name": "nonvisual greeting uses native realtime audio",
+        "pass": true
+      },
+      {
+        "name": "one spoken greeting creates one conversation row",
+        "pass": true
+      },
+      {
+        "name": "native greeting completes the full question",
+        "pass": true
+      },
+      {
+        "name": "native greeting is still playing before interruption",
+        "pass": true
+      },
+      {
+        "name": "no new playback starts observed for 1.6 seconds after stop",
+        "pass": true
+      },
+      {
+        "name": "stopping during native audio pauses, mutes and detaches playback",
+        "pass": true
+      }
+    ]
+  },
+  "physical_user_feedback": "User confirmed published rc12 can answer and continue a second turn; then reported variable prosody.",
+  "external_platform_error": "ModelScope H5 watermark script setAttribute error kept separate from app errors; short and compact connections succeed despite it.",
+  "failures_preserved": "Full raw first/retest logs remain in deployment stage folder; initial direct-host and desktop-frame harness mistakes retained."
+}

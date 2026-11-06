@@ -1,0 +1,10 @@
+{
+  "version": "3.3.0-rc.13",
+  "node": {
+    "total": 349,
+    "passed": 349
+  },
+  "change": "compact fixed realtime instructions, explicit steady gentle voice style, remove inapplicable smooth_output field",
+  "boundaries": "No runtime truncation; no model/camera/profile/UI/voice-route change",
+  "remaining": "Publish exact source and verify cloud again; subjective voice consistency needs phone audition"
+}
