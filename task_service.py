@@ -1382,12 +1382,16 @@ class TaskService:
             reply = shopping.combine_replies([verified, reply], preferred_answer=preferred)
         if not advice or current['pending_question_key']:
             current, reply = shopping.guide_reply(current, reply, update, request.text.strip(), fields=fields)
+        category = (obj or {}).get('category', current.get('category', update.category))
+        return self._finish_shopping(state, old, request, current, category, reply, images, started, calls, verification)
+
+    def _finish_shopping(self, state, old, request, current, category, reply, images, started, calls, verification=None):
         evidence, warnings = self._evidence(reply['evidence'], list(self.sources.values()))
         warnings = list(dict.fromkeys([*reply.get('warnings', []), *warnings]))
         origins = {item["digest"]: item["domain"] for item in state.get("image_origins", [])}
         origins.update({item["digest"]: "aid" for item in images})
         state["image_origins"] = [{"digest": digest, "domain": domain} for digest, domain in origins.items()]
-        state.update(shopping=current, domain="aid", category=(obj or {}).get('category', current.get('category', update.category)), provider="", reuse_aid=False,
+        state.update(shopping=current, domain="aid", category=category, provider="", reuse_aid=False,
                      revision=old["revision"] + 1, images=images,
                      goal=verification.goal if verification else "视障辅具选购", answer=reply["answer"], missing=reply["missing"],
                      next_steps=reply["next_steps"], evidence=evidence, warnings=warnings, restrictions=[],
@@ -1766,6 +1770,14 @@ class TaskService:
         # conditions of this answer; only an explicit confirmation shows them.
         state["journey_visible"] = False
         old = copy.deepcopy(state)
+        if (purchase_context and request.scene == 'aid' and request.action == 'turn' and request.shopping_entry is None
+                and not request.images and not old['images']):
+            prior = next((h['text'] for h in reversed(old['history']) if h['role'] == 'user' and h['domain'] == 'aid'), '')
+            clarified = shopping.category_clarification(text, state['shopping'], old['revision'] + 1, prior)
+            if clarified:
+                current, answer = clarified
+                reply = dict(answer=answer, missing=[], next_steps=[], evidence=[])
+                return self._finish_shopping(state, old, request, current, current['category'], reply, [], started, 0)
         domain = 'aid' if purchase_context else _domain(text, state["domain"])
         if shopping.is_other_visual_request(text):
             domain = "general"

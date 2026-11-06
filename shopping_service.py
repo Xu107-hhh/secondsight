@@ -1126,8 +1126,11 @@ def guide_reply(current: dict, reply: dict, update: ShoppingUpdate, text: str, f
     if budget_clause(text):
         budget = next((n.value for n in update.needs if n.key == 'budget'), None)
         if budget and aid_dialogue.effective_needs(current).get('budget') == budget:
-            current['dialogue_pending'] = None
             answer = _budget_ack(budget, update.intent == 'correct')
+            if current.get('dialogue_pending') == 'category':
+                answer += _ASK_CATEGORY
+            else:
+                current['dialogue_pending'] = None
             return current, dict(answer=answer, missing=[], next_steps=[], evidence=[])
     if (not obj and current.get('category') == 'cane' and not re.search(r'哪一|哪个|哪种|吗|如何|[？?]', text)
             and re.search(r'(?:放进|装进|塞进|收到).{0,5}(?:背包|书包)', text)
@@ -1452,7 +1455,11 @@ def _seller_context(text, quote, object_id=None, price=False):
     return context
 
 
-_BUDGET_ONLY = re.compile(r'(?:我(?:的)?|那|把|更正[，, ]*)?(?:预算(?P<verb>改为|改成|是|为|在|最多)?|(?=最多花))\s*(?P<amount>(?:最多花)?[\d零〇一二两三四五六七八九十百千万]+(?:\.\d+)?\s*(?:块钱|元钱|块|元)?(?:左右|以内|以下|上下)?)[。，！! ]*')
+_AMOUNT = r'[\d零〇一二两三四五六七八九十百千万]+(?:\.\d+)?\s*(?:块钱|元钱|块|元)?(?:左右|以内|以下|上下)?'
+_BUDGET_ONLY = re.compile(rf'(?:我(?:的)?|那|把|更正[，, ]*)?(?:预算(?P<verb>改为|改成|是|为|在|最多)?|(?=最多花))\s*(?P<amount>(?:最多花)?{_AMOUNT})[。，！! ]*')
+_OPENING_BUDGET = re.compile(rf'(?:我(?:的)?预算(?:是|为|在)?|预算(?:是|为|在)?)\s*(?P<after>{_AMOUNT})|(?:我有|我只有|有)?(?P<before>{_AMOUNT})(?:的)?预算')
+_BUY_NAME = re.compile(r'(?:我)?(?:想要?|要|准备|打算)(?:买|选|找)(?:一?[个根台件支副])?(?P<name>[\u4e00-\u9fff]{0,16})')
+_ASK_CATEGORY = '想买的辅具叫什么？再说一下名字就行。'
 _MODEL_UNDECIDED = re.compile(r'(?:我)?(?:还|暂时)?(?:没有|没|未)(?:有)?(?:选好|选定|确定|看好|选)?(?:具体|合适的)?(?:型号|款式|候选商品)')
 _SELLER_MATERIAL_ONLY = re.compile(r'(?:只有|仅有|只拿到|手里是|手边是|只有一张|只有一份).{0,8}(?:卖家.{0,4}(?:图|说明)|商品(?:截图|页)|网页|截图)|(?:没拿到|手边没有|手上没有|还没收到|没有)实物|(?:没有|没)(?:其他|更多)(?:材料|图片|照片|资料)')
 _BAG_MEASURE = r'[\d零〇一二两三四五六七八九十百.]+\s*(?:厘米|公分|cm)'
@@ -1637,6 +1644,84 @@ def budget_update(text, current):
     return ShoppingUpdate(category=current['category'], entry_mode=current.get('entry_mode'),
                           intent='correct' if correction else 'feedback', candidate_present=bool(current['objects']),
                           needs=[Need(key='budget', value=match['amount'], quote=text)])
+
+
+def _purchase_opening(words):
+    budget = _OPENING_BUDGET.search(words)
+    if budget:
+        left, right = (v.strip(' ，,。；;！!') for v in (words[:budget.start()], words[budget.end():]))
+        if left and right:
+            return None, None
+        words = left or right
+    return _BUY_NAME.fullmatch(words.strip(' ，,。；;！!…')), budget
+
+
+def category_clarification(text, current, revision, previous_text=''):
+    """Resolve a category before asking about use or validating a particular product."""
+    if (current.get('objects') or current.get('pending_question_key') or
+            current.get('category') not in ('unknown', 'other_aid') or len(text) > 120):
+        return None
+    waiting = current.get('dialogue_pending') == 'category'
+    item, budget = _purchase_opening(text)
+    needs = []
+    if item:
+        name = item['name']
+        category = infer_category(name)
+        if category in _CATEGORY_PATTERNS:
+            if not budget or not re.fullmatch(r'(?:电子)?(?:' + _CATEGORY_PATTERNS[category].pattern + ')', name, re.I):
+                return None
+        elif (category != 'unknown' or any(p.search(name) for p in _CATEGORY_PATTERNS.values())
+              or _PRODUCT_CHECK.search(name) or re.search(r'的|但|能|比较|帮|怎样|怎么|是否|推荐|预算|不要|不想|没|或者|还是', name)):
+            return None
+        if budget:
+            value = budget['after'] or budget['before']
+            needs.append(Need(key='budget', value=value, quote=budget[0]))
+    else:
+        previous_item, previous_budget = _purchase_opening(previous_text)
+        correction = re.fullmatch(r'(?:我说的是|我指的是|是)?([\u4e00-\u9fff]{1,14})[。！!\s]*', text)
+        if not correction or not (waiting or current.get('active') and previous_item):
+            return None
+        name = correction[1]
+        category = infer_category(name)
+        if category in _CATEGORY_PATTERNS:
+            if not re.fullmatch(r'(?:电子)?(?:' + _CATEGORY_PATTERNS[category].pattern + ')', name, re.I):
+                return None
+        elif ((text.startswith(('是', '我说的是', '我指的是')) or waiting and name.endswith(('杖', '器', '机', '秤', '椅', '镜', '表', '笔')))
+              and len(name) >= 2 and name not in ('辅具', '这个', '那个', '是的')
+              and not re.search(r'不是|不知道|不确定|想|要|还是|或者|吗|呢|预算|型号|卖家|说的|指的', name)):
+            category = 'other_aid'
+            needs.append(Need(key='goal', value=name, quote=text))
+        else:
+            return None
+        if previous_budget and not aid_dialogue.effective_needs(current).get('budget'):
+            value = previous_budget['after'] or previous_budget['before']
+            needs.append(Need(key='budget', value=value, quote=previous_budget[0]))
+
+    update = ShoppingUpdate(category=category, entry_mode='needs', candidate_present=False, needs=needs)
+    result = apply_update(current, update, revision)
+    if result['pending_question_key']:
+        return None
+    if not item and previous_item:
+        # Older signed chats sometimes stored the unrecognized name as a goal.
+        stale = {previous_item[0], previous_item['name']}
+        result['needs'] = [n for n in result['needs'] if not
+                           (n['key'] == 'goal' and n['value'] in stale and n['quote'] in previous_text
+                            and n.get('turn_revision', 0) < revision)]
+        result['clarifications'] = [c for c in result['clarifications'] if not
+                                    (c['key'] == 'generic.task' and c['value'] in stale and c['quote'] in previous_text)]
+    result.update(category=category, entry_mode='needs', dialogue_enabled=True,
+                  dialogue_pending='category' if category == 'unknown' else None)
+    amount = aid_dialogue.effective_needs(result).get('budget')
+    if category == 'unknown':
+        answer = ('预算是' + amount + '。' if amount else '') + _ASK_CATEGORY
+    else:
+        answer = '明白，是' + name + '。' + ('这次按' + amount + '的预算来挑。' if amount else '')
+        if category == 'cane':
+            answer += '如果平时要收进包里，可以先看折叠款。'
+        else:
+            answer += '你主要想用它做什么？'
+            result['dialogue_pending'] = aid_dialogue.topic_keys(category)[0]
+    return result, answer
 
 
 def reading_goal_update(text, current):
