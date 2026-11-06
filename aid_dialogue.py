@@ -255,6 +255,28 @@ def basis_request(text):
         r'(?:是什么|在哪[里儿]?|是哪[里儿个]|从哪[里儿]来)?[啊呢吗么]*', words, re.I)
 
 
+def asks_for_brands(text):
+    """A request for options, as distinct from identifying the brand of an item."""
+    if re.search(r'(?:图[中里上]|照片上|包装上)|(?:这根|这款|这个).{0,5}(?:什么|啥|哪个)(?:品牌|牌子)', text):
+        return False
+    for clause in re.split(r'[，,。；;！？?!]', text):
+        if re.search(r'(?:不用|不要|不想|不需要|别|无需).{0,5}(?:推荐|介绍|列|说)|'
+                     r'(?:卖家|商家|客服|店员)(?:说|推荐)', clause):
+            continue
+        if re.search(r'(?:推荐|介绍|列举|列出|说说|说一下|先说|想知道).{0,24}(?:品牌|牌子)|'
+                     r'(?:哪些|几个|什么|啥|哪几[个家种]?).{0,8}(?:牌子|品牌).{0,6}(?:推荐|可选|可以选)|'
+                     r'(?:有哪些|有哪几[个家种]?|有啥|有别的|有其他).{0,12}(?:牌子|品牌)|(?:牌子|品牌)(?:有哪|推荐)|'
+                     r'(?:推荐|介绍)(?:一?下)?(?:几|两|三|2|3)[款根种家个]|有(?:什么|啥)?推荐吗', clause):
+            return True
+    return False
+
+
+def brand_ellipsis(text):
+    # Only inherit the last category if the user actually left out the product noun.
+    return re.fullmatch(r'(?:那|我说的是|我是说|我想要|我想|你|我|能不能|能|可以|请|帮|给|推荐|介绍|看看|先说|'
+                        r'想知道|有|还|再|其他|别的|不同的|哪|几|什么|哪些|啥|[两三个家款种]|品牌|牌子|选|吗|呢|[？?，,。\s])+', text)
+
+
 def dialogue_prompt(kind, text):
     if kind == 'help' and re.fullmatch(r'(?:这|那)个功能(?:怎么|如何|怎样)(?:使用|用)[啊呢。！？?! ]*', text):
         return '你想问这个选辅具助手怎么用，还是商品的某个功能怎么用？'

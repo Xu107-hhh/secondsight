@@ -31,7 +31,7 @@ REQUIRED_IDS = {
     "air-airchina-guide-dog-scope", "air-airchina-cabin-aids",
 } | GENERAL_IDS
 OFFICIAL_HOSTS = {
-    "zoomax.com", "ambutech.com", "kyfw.12306.cn", "global.ceair.com",
+    "zoomax.com", "ambutech.com", "www.svarovsky.cz", "kyfw.12306.cn", "global.ceair.com",
     "m.airchina.com.cn", "webresource.airchina.com.cn",
     "zc.gjzwfw.gov.cn", "www.mee.gov.cn",
 }

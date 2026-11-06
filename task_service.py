@@ -1423,6 +1423,62 @@ class TaskService:
         result['meta']['aid_image_read'] = True
         return result
 
+    def _brand_options(self, state, text, images, started):
+        """Browse manufacturer examples without turning them into the user's products."""
+        current = state['shopping']
+        following = state.get('brand_revision') == state['revision'] and bool(state['selected_source_ids'])
+        durability = re.fullmatch(r'(?:(?:那|所以)[，, ]*)?(?:(?:这|那)?(?:两|几|2)(?:个|家|款|根)(?:里面|当中|中)?)?'
+                                  r'(?:品牌|牌子)?(?:哪个|哪家|哪款|哪根)(?:更|最|比较)?(?:结实|耐用)[呢啊？?。 ]*', text)
+        if not (shopping.aid_dialogue.asks_for_brands(text) or following and durability):
+            return None
+        category = shopping.infer_category(text)
+        if category == 'unknown':
+            if (not current.get('active') or state['domain'] != 'aid' or
+                    not shopping.aid_dialogue.brand_ellipsis(text) and not (following and durability)):
+                return None
+            category = state['category']
+        examples = {
+            'cane': [('aid-ambutech-pas', 'PAS 是铝制折叠盲杖，采用锥形接头'),
+                     ('aid-svarovsky-or-f5-a', 'Or F5 A 是五节铝制折叠探路杖')],
+            'magnifier': [('aid-zoomax-snow12', 'Snow 12 有 12 英寸屏幕')],
+        }
+        refs, descriptions = [], []
+        for key, description in examples.get(category, ()):
+            if key in self.sources:
+                refs.append(source_evidence(self.sources[key]))
+                descriptions.append(self.sources[key]['provider'] + ' 的 ' + description)
+        needs = shopping.aid_dialogue.effective_needs(current) if category == current.get('category') else {}
+        criteria = ' '.join([*needs.values(), text])
+        criteria = re.sub(r'(?:不限于?|不要求|不需要|不用|无需|不要|不考虑|排除)(?:能|是)?'
+                          r'(?:国产|国内品牌|用来支撑|支撑身体|承重|结实|耐用)', '', criteria)
+        if re.search(r'国产|国内品牌', criteria):
+            answer, refs = '我手头的厂家资料还核实不了符合这个条件的国产品牌。', []
+        elif category == 'cane' and re.search(r'用来支撑|支撑身体|承重', criteria):
+            answer, refs = '你要找能支撑身体的手杖。我目前能核实的是探路杖，现有资料不足以推荐承重款。', []
+        elif following and category == state['category'] and re.search(r'还有|其他|别的|再推荐', text):
+            answer = '我手头核实过的品牌已经列完了，其他品牌暂时没有足够的资料推荐。'
+        elif following and durability and category == 'cane' and len(refs) > 1:
+            answer = '这两家没有可直接对比的耐用测试数据。要判断哪根更结实，可以问卖家：“接头松了能单换吗，保修多久？”'
+        elif descriptions:
+            answer = ('有两个品牌可以先比较。' if len(descriptions) == 2 else '目前只核实到一个品牌。') + '。'.join(descriptions) + '。'
+            if category == 'cane' and re.search(r'结实|耐用|牢固', criteria):
+                answer += '厂家资料没给可对比的耐用测试，建议先问接头能不能单换。'
+            if re.search(r'预算|价钱|价格|多少钱|便宜|元|块钱|国内能买', criteria):
+                answer += '国内到手价和供货还没核实。'
+        else:
+            answer = '我手头还没有核实过的这类品牌资料，暂时列不出可靠的候选。'
+        current = shopping.refresh_images(current, images)
+        current.update(active=True, dialogue_pending=None, product_guidance=None)
+        if not current['objects']:
+            current.update(category=category, entry_mode='needs')
+        state.update(shopping=current, domain='aid', category=category, provider='', goal='比较辅具品牌', brand_revision=state['revision'] + 1,
+                     revision=state['revision'] + 1, images=images, answer=answer, evidence=refs,
+                     selected_source_ids=[ref['source_id'] for ref in refs], missing=[], next_steps=[],
+                     warnings=[], comparisons=[], restrictions=[], reuse_aid=False)
+        state['history'] = (state['history'] + [dict(role='user', text=text, domain='aid'),
+                                               dict(role='assistant', text=answer, domain='aid')])[-24:]
+        return self._response(state, answer, [], started)
+
     def _aid_guidance(self, state, kind, text, started, calls=0):
         # Classification chooses a fixed prompt, never a product fact or change to signed state.
         answer = shopping.aid_dialogue.dialogue_prompt(kind, text)
@@ -1496,7 +1552,9 @@ class TaskService:
             current_images = {i.id: hashlib.sha256(base64.b64decode(i.data_url.split(',', 1)[1])).hexdigest() for i in request.images}
             same_material = current_images == {i['id']: i['digest'] for i in state['images']}
             prior_refs, _ = self._evidence(state['evidence'], [self.sources[k] for k in state['selected_source_ids'] if k in self.sources])
-            refs = prior_refs if same_material else []
+            brand_basis = (state.get('brand_revision') == state['revision']
+                           and not basis['model'] and not basis['field'])
+            refs = prior_refs if same_material or brand_basis else []
             wanted = basis['model']
             named = wanted not in (None, '它', '这款', '这根', '这个')
             if named:
@@ -1509,7 +1567,9 @@ class TaskService:
                         or _model_id(wanted) == _model_id(identity['model']))):
                     products = shopping.load_products(Path(__file__).parent / 'data/aid-products.json', self.sources)
                     refs = shopping.attribute_result(identity, 'foldable', products, self.sources, obj.get('category'))['evidence']
-            if refs:
+            if brand_basis and refs:
+                answer = '依据来自 ' + ' 和 '.join(ref['provider'] for ref in refs) + ' 的厂家产品资料。'
+            elif refs:
                 answer = '可核对的厂家资料是' + '；'.join(f"{ref['title']}：{ref['quote']}" for ref in refs)
             elif not same_material:
                 answer = '商品图片已经改变，需要按当前材料重新核对。'
@@ -1685,6 +1745,10 @@ class TaskService:
                            focus_image_id=request.focus_image_id if request.focus_image_id in image_ids else None,
                            images=[{"id": i.id, "label": i.label, "changed": i.id not in unchanged_ids} for i in active_images], sources=sources)
         shopping_turn = purchase_context
+        if shopping_turn and request.action == 'turn' and domain == 'aid':
+            options = self._brand_options(state, text, changed_images, started)
+            if options is not None:
+                return options
         if shopping_turn and request.scene == 'aid' and not request.images:
             known = (shopping.budget_update(text, state['shopping']) or shopping.reading_goal_update(text, state['shopping'])
                      or shopping.named_catalogue_question(text, state['shopping'], self.sources))

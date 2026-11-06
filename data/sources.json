@@ -682,5 +682,21 @@
     "text": "PGS标准手柄款为折叠盲杖；厂家标注复合结构，使用阳极氧化铝锥形连接处和不含乳胶的握柄。厂家使用轻量、强度等描述，但该页没有精确净重或标准化耐久测试结果；伸缩与智能功能也没有明确说明。",
     "service_type": "product_information",
     "route_scope": "global_product"
+  },
+  {
+    "id": "aid-svarovsky-or-f5-a",
+    "title": "White canes – Svarovsky",
+    "url": "https://www.svarovsky.cz/en/",
+    "domain": "aid",
+    "category": "cane",
+    "provider": "Svarovsky",
+    "region": "全球（厂家产品资料）",
+    "model": "Or F5 A",
+    "location": "厂家 Orientation canes 表，型号 Or F5 A 行；未标版本，英文中文转述",
+    "verified_on": "2026-11-07",
+    "effective_on": "",
+    "text": "Or F5 A 是五节铝制折叠探路杖。",
+    "service_type": "product_information",
+    "route_scope": "global_product"
   }
 ]
