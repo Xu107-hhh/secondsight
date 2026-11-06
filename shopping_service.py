@@ -91,7 +91,7 @@ Attribute = Literal['foldable', 'telescopic', 'material', 'weight', 'folded_leng
                     'tip_connection', 'smart_features', 'color', 'joint_structure', 'grip',
                     'total_price', 'maintenance', 'warranty', 'operation', 'screen_size',
                     'magnification', 'battery_life', 'reading', 'language', 'compatibility',
-                    'connectivity', 'sale_configuration', 'reading_activation']
+                    'connectivity', 'sale_configuration', 'reading_activation', 'load_bearing', 'offline_reading']
 
 
 class SellerClaim(Strict):
@@ -606,7 +606,61 @@ _LABELS = dict(foldable='折叠', telescopic='伸缩', material='标注材质', 
                joint_structure='接头结构', grip='握柄说明', total_price='到手总价', maintenance='接头维护与更换',
                warranty='保修条件', operation='收纳操作', screen_size='屏幕尺寸', magnification='放大倍率',
                battery_life='续航', reading='文字识别与朗读', language='语言支持', compatibility='兼容性',
-               connectivity='连接方式', sale_configuration='所选配置', reading_activation='朗读开通状态')
+               connectivity='连接方式', sale_configuration='所选配置', reading_activation='朗读开通状态',
+               load_bearing='起身时的支撑用途和额定承重', offline_reading='离线读字')
+
+_LOAD_QUESTION = re.compile(r'承重|支撑杖|[撑扶靠].{0,16}(?:身体|身子|体重|起身|站起)|体重.{0,6}压')
+_OFFLINE = re.compile(r'离线|断了?网|没(?:有)?网|不联网|不连网|不接网')
+_CAPABILITY_CLAIMS = {
+    'load_bearing': re.compile(r'承重(?:上限|为|是|约|不超过)?\s*[\d一二两三四五六七八九十百]+\s*(?:公斤|千克|斤|kg)|'
+                               r'(?:不能|不支持|不可|禁止)(?:用于)?承重|(?:可以|不能|不可|用于|支持).{0,5}(?:支撑身体|撑住身体)', re.I),
+    'offline_reading': re.compile(r'(?:离线|断网|没网|(?:必须|需要|无需|不必|不用|不需要)联网)[^，,；;。]{0,18}(?:读|念|识字|识别文字)|'
+                                 r'(?:读字|朗读|识别文字)[^，,；;。]{0,18}(?:离线|断网|必须联网|需要联网|无需联网)|'
+                                 r'(?:完全无法|完全不能)离线使用'),
+}
+
+
+def premise_question(text, current):
+    """A single explicitly attributed label cannot establish a different capability."""
+    if (current.get('objects') or current.get('pending_question_key') or current.get('dialogue_pending')
+            or len(text) > 220 or not re.search(r'吗|么|能否|能不能|[?？]', text)
+            or len(re.findall(r'[?？]', text)) > 1):
+        return None
+    match = re.fullmatch(r'(?P<intro>[^。！？?；;]{0,60}?)(?P<value>支持中文(?:识别|朗读)?|铝合金)'
+                         r'(?P<close>[”’」"]?)[。；;，,\s]+(?P<question>.+)', text)
+    if not match:
+        return None
+    value, question = match['value'], match['question']
+    if value == '铝合金':
+        category, premise, target = 'cane', 'material', 'load_bearing'
+        device, action = r'探路杖|导盲杖|盲杖', r'压着杖|从椅子上|起身|站起来|体重|身体|撑住|撑着|支撑杖|承重|支撑|当|靠|用'
+        if not _LOAD_QUESTION.search(question):
+            return None
+    else:
+        category, premise, target = 'audio_player', 'language', 'offline_reading'
+        device, action = r'(?:拍照)?读字机|阅读机|朗读机', r'不需要联网|不联网|离线|断了?网|没(?:有)?网|中文|文字|字|朗读|读|念|出来'
+        if not (_OFFLINE.search(question) and re.search(r'[读念]', question)):
+            return None
+    # Accept the stated source and one question, never a SKU, another assertion,
+    # a hypothetical quotation, or a second question hidden behind a comma.
+    intro = re.sub(r'(?:这[根台款个]?)?(?:' + device + r')[，, ]*', '', match['intro'])
+    if not re.fullmatch(r'(?:(卖家|商家|客服|店员)(?:只|仅)?(?:说|写|标注|标)|(?:只|仅)(?:标注|标|写))'
+                        r'(?:了|着)?(?:是|为)?[：“「‘"\s]*', intro):
+        return None
+    remainder = re.sub(action, '', question)
+    remainder = re.sub(r'只凭这句话|仅凭这点|是不是|代表|说明|据此|确定|能不能|能否|可以|有时|的时候|'
+                       r'即使|如果|请问|还是|这样|[我它那这就也还得要能让把时吗么呢了用在，,。？?\s]', '', remainder)
+    if remainder:
+        return None
+    quote = text[:match.end('close')]
+    record = dict(attribute=premise, value=value, quote=quote)
+    update = ShoppingUpdate(category=category, candidate_present=True, entry_mode='product',
+                            intent='attribute', question_attribute=target)
+    if re.search(r'卖家|商家|客服|店员', intro):
+        update.seller_claims.append(SellerClaim(**record, origin='seller_text'))
+    else:
+        update.details.append(ProductDetail(**record, origin='user_text'))
+    return update
 
 _CATEGORY_NAMES = dict(cane='盲杖', magnifier='助视器', audio_player='听书设备',
     braille_display='点显器', wearable='穿戴设备', injection_aid='注射辅助用品', other_aid='辅具', unknown='辅具')
@@ -956,8 +1010,9 @@ def render_reply(shopping: dict, action: dict, attribute: dict | None) -> dict:
                 answer = prefix + '厂家' + ('资料说明可以' + label if attribute['value'] else '资料明确不支持' + label) + '。'
                 if attribute['evidence'] and '标准手柄款' in attribute['evidence'][0]['quote']:
                     answer += '这条说明适用于标准手柄款。'
-            elif field == 'smart_features' and isinstance(attribute['value'], bool):
-                answer = prefix + ('资料说明支持智能功能。' if attribute['value'] else '资料明确不支持智能功能。')
+            elif field in ('smart_features', 'load_bearing', 'offline_reading') and isinstance(attribute['value'], bool):
+                function = '起身承重' if field == 'load_bearing' else label
+                answer = prefix + ('资料说明支持' if attribute['value'] else '资料明确不支持') + function + '。'
             else:
                 answer = prefix + label + '为' + str(attribute['value']) + attribute.get('unit', '') + '。'
             evidence = attribute['evidence']
@@ -971,8 +1026,16 @@ def render_reply(shopping: dict, action: dict, attribute: dict | None) -> dict:
         seller = _seller_description(obj, field)
         claim_values = _seller_values(obj, field)
         details = [d for d in obj.get('details', []) if d['attribute'] in (field, label, _LABELS[field])]
-        if details:
+        if field in _CAPABILITY_CLAIMS:
+            # Older signed records may call this connectivity or a free-text detail.
+            # The attributed content, rather than an extractor's field guess, must support the target.
+            records = [*obj.get('details', []), *obj.get('seller_claims', [])]
+            details = [r for r in records if _CAPABILITY_CLAIMS[field].search(r['value'])
+                       and not re.search(r'不确定|没说|没注明|未确认|待核实|能否|是否|[?？]', r['value'])]
+            seller, claim_values = '', []
+        elif details:
             details += [c for c in obj.get('seller_claims', []) if c['attribute'] == field]
+        if details:
             origins = {'seller_text': '你转述的卖家说明', 'seller_image': '卖家截图', 'user_text': '你提供的文字', 'user_image': '你提供的图片'}
             seller = '；'.join(origins[d['origin']] + '原话是“' + d['quote'] + '”' for d in details) + '。这些材料尚非独立验证。'
             claim_values = list(dict.fromkeys([*claim_values, *(d['value'] for d in details)]))
@@ -987,6 +1050,19 @@ def render_reply(shopping: dict, action: dict, attribute: dict | None) -> dict:
                     answer += '卖家表述与厂家资料需核对适用配置，暂不将两者合并为同一结论。'
                     missing = [label + '的来源差异待核对']
                     next_steps = ['请确认卖家说明与厂家资料是否对应同一配置。']
+        if field in _CAPABILITY_CLAIMS and (not attribute or attribute['status'] == 'unknown'):
+            if field == 'load_bearing':
+                if not seller:
+                    answer = '目前不能确认这根杖能承重起身，杖身材质不能证明它可以支撑体重。'
+                step = '先核对厂家标注的支撑用途和额定承重，未确认前不要用它撑着起身。'
+            elif not seller:
+                answer = '目前不能确认断网时还能读字；支持某种语言不能证明支持离线识别和朗读。'
+                step = '可以请卖家断开网络，用一段新文字演示识别和朗读。'
+            else:
+                step = ''
+            if step:
+                answer += step
+                next_steps = [step]
     return dict(answer=answer, missing=missing, next_steps=next_steps,
                 evidence=list({e['source_id']: e for e in evidence}.values()))
 
@@ -1079,6 +1155,7 @@ def _need_for_attributes(needs: dict, fields) -> str | None:
 def guide_product_reply(shopping: dict, reply: dict, fields=(), text='') -> dict:
     """Put one accessible next step in the spoken answer, after evidence is combined."""
     if (not shopping['active'] or shopping.get('pending_question_key')
+            or any(_LABELS[key] + '的明确说明' in reply['missing'] for key in _CAPABILITY_CLAIMS if key in fields)
             or reply['answer'].endswith(('？', '?', '？”'))):
         return reply
     disclaimer = '这是卖家声明，尚非独立验证。'
@@ -1207,7 +1284,7 @@ def _named_candidates(text):
     return names
 
 
-_SELLER = re.compile(r'(?:卖家|商家|客服|店员)(?:也|又|刚才)?(?:说|回复|表示|告知|确认)')
+_SELLER = re.compile(r'(?:卖家|商家|客服|店员)(?:也|又|刚才|只)?(?:说|回复|表示|告知|确认)')
 _SELF = re.compile(r'我(?:还是|仍然|也|自己|实际|亲自)?(?:觉得|感觉|认为|试|握|用|拿)')
 _SOURCE_BREAK = re.compile(
     r'[，,；;]\s*(?:第[一二][根件台款]|前一[根件台款]|(?:商品|产品|辅具|候选(?:商品)?)\s*[AB]'
@@ -1299,6 +1376,11 @@ def _seller_context(text, quote, object_id=None, price=False):
     boundary = _SOURCE_BREAK.search(text[quote_end:stop])
     if boundary:
         stop = quote_end + boundary.start()
+    # Do not enlarge a supplied assertion by appending the buyer's ensuing question.
+    if not price:
+        question = re.search(r'[，,；;](?=[^，,；;。！？?]*(?:[吗呢么]|能否|能不能|是否|是不是))', text[quote_end:stop])
+        if question and (text[stop:stop + 1] in ('？', '?') or text[quote_end:stop].endswith(('吗', '呢', '么'))):
+            stop = quote_end + question.start()
     if price:
         while stop < len(text) and text[stop] in '。；;':
             tail = text[stop + 1:]
@@ -1333,16 +1415,15 @@ _BAG_SIZE = re.compile(
 
 
 CONSULTATION_ADVICE = {
-    'cane_durability': '挑结实的盲杖，如果看折叠款，可以先问清接头松了能不能单换、保修多久。',
-    'cane_pack': '选方便收起来的盲杖，先问折好后连握柄和杖尖的收纳长度。如果要放进包里，再和包的内长比较。',
-    'cane_adjustment': '想调节杖长，可以问清最短和最长的使用长度、调好后怎样锁紧。如果是为了放进包里，还要另看收起后的长度。',
+    'cane_durability': '如果担心折叠接头用久了会松，可以先看一体式直杖。需要收进包里时，再比较折叠杖的接头结构；仅凭材质还排不出哪款更耐用。',
+    'cane_pack': '经常要放进背包，可以先看折叠式探路杖。比较折好后连握柄和杖尖的收纳长度，再跟包里放得下的长度对照。',
+    'cane_adjustment': '想调节使用时的杖长，可以先看伸缩杖，比较调节范围和锁紧方式。如果主要为了放进包里，折好后的总长更要紧。',
     'cane_support': '如果要撑住身体，先看说明里是否明确支持身体支撑、额定承重是否合适。想用同一根杖探路，还得核实它也适合探路。只写“结实”不够。',
-    'magnifier_print': '可以带一本平时看的纸书试用，读完一段、换到下一行，看看放大后还能不能顺畅跟行。',
+    'magnifier_print': '坐着看纸书，可以先看带桌面支架的电子助视器，阅读时不用一直举着。带自己的书试读一段，看看移到下一行是否顺手。',
     'magnifier_read_aloud': '想看累了再听，可以请卖家用一页纸书演示，确认你选的版本能把纸上的字读出声。',
     'small_print': '想自己看清药盒小字，可以先试手持放大镜或电子助视器。如果想听，可以拿自己的药盒试读字功能，听一整行能否读全。',
-    'audio_controls': '试听书机时，摸着按键完成一次播放、暂停和换章，看看能不能分清按键、听到操作反馈。',
-    'audio_content': '可以带上平时听的一本书，试一下从导入、找书到续播，确认自己常用的书能顺利打开。',
-    'general_trial': '挑选时可以带上日常要用的材料，把最常做的一件事从头试到尾，再决定哪些功能值得保留。',
+    'audio_controls': '优先看能用实体键浏览书目、逐本报书名的听书机。摸着按键选中另一本书并播放，听到新书的正文，就验证了自己能换书。',
+    'audio_content': '主要听自己存的书，可以先筛支持本地文件播放的听书机，再用平时听的文件确认格式和导入方式。',
 }
 
 # A direct reply needs one identifiable personal criterion. Unfamiliar descriptions
@@ -1373,10 +1454,21 @@ def _small_print_shopping(text):
             and not re.search(r'剂量|用量|怎么吃|请读|帮我读', text))
 
 
-def consultation_category(text, current):
+_ADVICE_REQUEST = re.compile(
+    r'怎么.{0,6}(?:试|验证|确认)|怎样.{0,6}(?:试|验证)|如何.{0,6}(?:试|验证)|当场试|'
+    r'先看什么|先考虑|先选|先试哪|怎么选|哪种.{0,12}(?:方便|适合)|还(?:有必要|需要).{0,5}买|有没有必要|'
+    r'(?:我没问|不是(?:在)?问).{1,40}(?:我想|我问|我是想)')
+
+
+def consultation_category(text, current, *, followup=False):
     """Admit general shopping questions, leaving concrete and ambiguous items intact."""
-    if (_PRODUCT_CHECK.search(text) or _TRAVEL_REQUEST.search(text) or aid_dialogue.asks_for_brands(text)
-            or is_other_visual_request(text)):
+    if _TRAVEL_REQUEST.search(text) or aid_dialogue.asks_for_brands(text) or is_other_visual_request(text):
+        return None
+    # "How can I test this?" is a different request from "is this model compatible?".
+    # Keep named items and seller materials in verification even when the turn is mixed.
+    advice_request = _ADVICE_REQUEST.search(text)
+    if _PRODUCT_CHECK.search(text) and (not advice_request or re.search(
+            r'这[台根款件]|那[台根款件]|卖家|商家|客服|型号|套餐|标注|参数|报价|售价|到手|开通|激活|剂量|用量|怎么吃', text)):
         return None
     # A file format or a length unit is not a model name. Any remaining Latin
     # identifier can refer to a product or SKU which must retain the evidence path.
@@ -1386,10 +1478,16 @@ def consultation_category(text, current):
     if _small_print_shopping(text):
         return 'magnifier' if category == 'magnifier' else 'other_aid'
     elif category == 'unknown':
+        if advice_request and not current.get('active'):
+            return 'other_aid'  # Users can compare types or ask how to try an aid outside the catalogue.
         if (not current.get('active') or _BUY_INTENT.search(text)
                 or any(pattern.search(text) for pattern in _CATEGORY_PATTERNS.values())):
             return None
         category = current.get('category')
+    if advice_request and category in ('cane', 'magnifier', 'audio_player', 'braille_display', 'wearable'):
+        return category
+    if followup and category == current.get('category') and re.search(r'为什么|为啥|什么意思|怎么分辨|怎么判断|有啥区别|有什么区别|具体.{0,3}说', text):
+        return category
     if category not in ('cane', 'magnifier', 'audio_player'):
         return None
     if any(cat == category and re.search(pattern, text) for cat, _, pattern in _ADVICE_CRITERIA.values()):
@@ -1600,7 +1698,14 @@ def normalize_update(update: ShoppingUpdate, text: str, previous: dict, image_re
             ('maintenance', r'怎么(?:维修|维护|更换)'), ('warranty', r'保修'), ('operation', r'怎么收纳|单手|双手'),
             ('screen_size', r'屏幕'), ('magnification', r'放大倍率|放大倍数'), ('battery_life', r'续航'),
             ('language', r'支持什么语言|语言支持'), ('compatibility', r'兼容'), ('connectivity', r'连接方式')) if re.search(pattern, question_text)]
-        fields = list(dict.fromkeys([*fields, *found]))[:4]
+        # Answer the requested consequence before describing the premise. Preserve other questions.
+        target = []
+        if (_LOAD_QUESTION.search(question_text) and
+                ('cane' in (category, update.category, previous.get('category')) or '探路杖' in text)):
+            target.append('load_bearing')
+        if _OFFLINE.search(question_text) and re.search(r'读|念|识字|识别文字', text):
+            target.append('offline_reading')
+        fields = list(dict.fromkeys([*target, *fields, *found]))[:4]
     # A requirement followed by "does this fit?" still asks about the named
     # specification. Keep the literal requirement as a need, never as a fact.
     cane_context = category == 'cane' or previous.get('category') == 'cane' or update.category == 'cane'
