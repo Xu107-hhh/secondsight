@@ -7,6 +7,21 @@ const impl = fs.existsSync(clientPath) ? require(clientPath) : {};
 const deferred = () => { let resolve; let reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
 const response = (revision = 1) => ({ state: { id: 'task-a', revision, domain: 'aid', status: 'active', facts: { private: true } }, answer: '回答', speech: '只读这句', evidence: [], missing: [], next_steps: [], changes: [], warnings: [] });
 
+test('continuous camera semantics survive transport and retry while snapshots remain the default', async () => {
+  const bodies = []; let fail = true;
+  const client = impl.createTaskClient({ turn: async body => {
+    bodies.push(structuredClone(body));
+    if (fail) { fail = false; throw new Error('网络连接失败'); }
+    return response();
+  } });
+  await client.submit({ scene: 'aid', text: '我转过来了', image_mode: 'continuous', images: [] });
+  await client.retry();
+  assert.equal(bodies[0].image_mode, 'continuous');
+  assert.deepEqual(bodies[1], bodies[0]);
+  await client.submit({ scene: 'aid', text: '撤回照片', images: [] });
+  assert.ok(!bodies[2].image_mode || bodies[2].image_mode === 'snapshot');
+});
+
 test('cancel suppresses a late response even when the transport ignores abort', async () => {
   assert.equal(typeof impl.createTaskClient, 'function', 'task client must exist');
   const wait = deferred(); let signal;

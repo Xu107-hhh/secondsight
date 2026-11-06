@@ -182,7 +182,8 @@
     const chatTurn = desktopChat.begin({ text, images });
     activeChatTurn = chatTurn; retryChatTurn = null; draftChanged = false;
     aidVoiceStatus('正在帮你核对。');
-    const result = await client.submit({ scene: 'aid', action: 'turn', text, images, focus_image_id: frame?.id });
+    const result = await client.submit({ scene: 'aid', action: 'turn', text, images, focus_image_id: frame?.id,
+      image_mode: frame || !photos.length ? 'continuous' : 'snapshot' });
     if (turn !== aidVoiceTurn || scene !== 'aid' || !realtime.active) return;
     finishChatTurn(chatTurn, result);
     if (!result) {

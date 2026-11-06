@@ -2096,9 +2096,11 @@ test('trusted aid entry starts transcription-only continuous conversation and su
   rt.onSpeechStart({ itemId: 'u1' });
   assert.equal(rt.onTranscript('user', '我想买盲杖，预算20元', true, { itemId: 'u1' }), false);
   await tick(); assert.equal(requests.length, 1); assert.equal(requests[0].scene, 'aid');
+  assert.equal(requests[0].image_mode, 'continuous');
   assert.equal(ui.get('question').value, ''); assert.equal(ui.realtime.active, true);
   rt.onSpeechStart({ itemId: 'u2' }); rt.onTranscript('user', '我不知道型号', true, { itemId: 'u2' }); await tick();
   assert.equal(requests.length, 2); assert.equal(requests[1].state.revision, 1);
+  assert.equal(requests[1].image_mode, 'continuous');
   assert.equal(requests[1].text, '我不知道型号');
   assert.equal(ui.get('question').value, ''); assert.equal(ui.realtime.active, true);
   ui.hide(); assert.equal(ui.realtime.active, false);

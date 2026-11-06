@@ -137,11 +137,83 @@ class WebEndpointTests(unittest.TestCase):
         from tests.test_shopping_tasks import Complete,response
         async def lookup(query):return provider()
         extraction=response(dict(intent='attribute',question_attribute='extended_length',
-            identity=dict(model='Test-42',quote='Test-42',origin='user')))
-        with patch.object(server,'API_KEY','test-only'),patch.object(server,'rate_ok',return_value=True),patch.object(server.task_service,'complete',Complete(extraction)),patch.object(server,'shopping_web',ShoppingWeb(lookup)):
+            identity=dict(model='Test-42',quote='Test-42',origin='user')),answer='这款的展开长度还不能确认，需要对应的商品说明。')
+        synthesis=json.dumps(dict(answer='检索资料列出展开长度120厘米，但当前销售版本未确认，还不能直接认定是这件的长度。'),ensure_ascii=False)
+        with patch.object(server,'API_KEY','test-only'),patch.object(server,'rate_ok',return_value=True),patch.object(server.task_service,'complete',Complete(extraction,synthesis)),patch.object(server,'shopping_web',ShoppingWeb(lookup,compose=server.task_service.compose_web_reply)):
             r=TestClient(server.app).post('/task/turn',json=dict(scene='aid',text='Test-42这根盲杖展开长度多少？'))
         self.assertEqual(r.status_code,200,r.text)
         data=r.json()
         self.assertEqual(data['meta']['web_search']['status'],'found')
         self.assertTrue(server.task_service._state(data['state']))
         self.assertEqual(data['state']['history'][-1]['text'],data['answer'])
+
+class ModelAuthoredWebTests(unittest.IsolatedAsyncioTestCase):
+    async def test_without_composer_search_cannot_replace_accepted_personal_advice(self):
+        async def lookup(query):return provider()
+        value=result();value['meta']['model_authored']=True
+        out=await ShoppingWeb(lookup).enhance(value,'turn','展开长度多少')
+        self.assertEqual(out['answer'],value['answer'])
+        self.assertEqual(out['speech'],out['answer'])
+
+    async def test_search_synthesis_preserves_requirements_and_actual_followup_state(self):
+        from task_service import TaskService
+        from tests.test_shopping_tasks import Complete
+        answer='你需要超过130厘米；检索资料写120厘米，但当前版本未确认，暂不能认定符合要求。方便发商品说明让我核对吗？'
+        service=TaskService(Complete(json.dumps(dict(answer=answer,followup_topic='product'),ensure_ascii=False)),model_authored=True)
+        async def lookup(query):return provider()
+        async def compose(*args):return await service.compose_web_reply(*args)
+        web=ShoppingWeb(lookup);web.compose=compose
+        value=result();value['meta']['model_authored']=True
+        value['state']['shopping'].update(category='cane',needs=[dict(key='usage',value='超过130厘米',quote='我需要超过130厘米')],
+            dialogue_pending='cane.handling',dialogue_asked=['cane.handling'])
+        out=await web.enhance(value,'turn','我需要超过130厘米，这根长度符合要求吗？')
+        self.assertEqual(out['answer'],answer)
+        self.assertEqual(out['speech'],answer)
+        self.assertIsNone(out['state']['shopping']['dialogue_pending'])
+        self.assertEqual(out['state']['shopping']['dialogue_asked'],[])
+        self.assertEqual(out['meta']['llm_calls'],3)
+        self.assertEqual(out['state']['history'][-1]['text'],answer)
+        self.assertEqual(value['answer'],'还需要这款的说明。')
+
+    async def test_rejected_synthesis_preserves_answer_and_question_bookkeeping(self):
+        from task_service import TaskService
+        from tests.test_shopping_tasks import Complete
+        service=TaskService(Complete(json.dumps(dict(answer='保证适合，放心买。'),ensure_ascii=False)),model_authored=True)
+        async def lookup(query):return provider()
+        async def compose(*args):return await service.compose_web_reply(*args)
+        web=ShoppingWeb(lookup);web.compose=compose
+        value=result();value['meta']['model_authored']=True
+        value['state']['shopping'].update(category='cane',dialogue_pending='cane.handling',dialogue_asked=['cane.handling'])
+        out=await web.enhance(value,'turn','展开长度多少')
+        self.assertEqual(out['answer'],value['answer'])
+        self.assertEqual(out['state']['shopping'],value['state']['shopping'])
+        self.assertEqual(out['meta']['web_search']['status'],'synthesis_failed')
+
+    async def test_expired_request_budget_skips_search(self):
+        import time
+        calls=[]
+        async def lookup(query):calls.append(query);return provider()
+        value=result();value['meta']['model_authored']=True
+        out=await ShoppingWeb(lookup).enhance(value,'turn','展开长度多少',deadline=time.monotonic()-1)
+        self.assertEqual(out['answer'],value['answer'])
+        self.assertEqual(calls,[])
+        self.assertEqual(out['meta']['web_search']['status'],'budget_exhausted')
+
+    async def test_search_sources_cannot_authorize_manufacturer_confirmation(self):
+        from task_service import TaskService
+        from tests.test_shopping_tasks import Complete
+        service=TaskService(Complete(json.dumps(dict(answer='厂家确认这款展开长度120厘米，检索资料的当前版本未确认。'),ensure_ascii=False)),model_authored=True)
+        async def lookup(query):return provider()
+        web=ShoppingWeb(lookup,compose=service.compose_web_reply)
+        value=result();value['meta']['model_authored']=True
+        value['state']['shopping']['category']='cane'
+        out=await web.enhance(value,'turn','长度多少')
+        self.assertEqual(out['answer'],value['answer'])
+        self.assertEqual(out['meta']['web_search']['status'],'synthesis_failed')
+
+    async def test_failed_lookup_keeps_existing_model_prose(self):
+        async def lookup(query):raise RuntimeError('synthetic connection failure')
+        value=result();value['meta']['model_authored']=True
+        out=await ShoppingWeb(lookup).enhance(value,'turn','展开长度多少')
+        self.assertEqual(out['answer'],value['answer'])
+        self.assertEqual(out['meta']['web_search']['status'],'unavailable')
