@@ -10,6 +10,17 @@ from test_task_service import image
 
 
 class ShoppingPhotoTests(unittest.IsolatedAsyncioTestCase):
+    async def test_translated_dimension_is_spoken_once_when_parenthesis_repeats_it(self):
+        read = AsyncMock(side_effect=['屏幕是12-inch touch screen（12英寸触摸屏）。',
+                                      '屏幕是12-inch touch screen（可旋转）。'])
+        svc = TaskService(AsyncMock(), read_aid_labels=read)
+        req = dict(scene='aid', text='请读图上的屏幕尺寸。', images=[image()])
+        for ending in ('', '（可旋转）'):
+            result = await svc.process_turn(req)
+            self.assertEqual(result['speech'].count('12英寸'), 1)
+            if ending:
+                self.assertIn(ending, result['speech'])
+
     def test_only_supported_single_photo_questions_are_eligible(self):
         for text in ('请帮我读一下照片上的型号和屏幕尺寸', '请默读一下这张商品说明上的型号和屏幕尺寸。', '屏幕几英寸？', '这个多少钱？'):
             self.assertTrue(_aid_label_fields(text), text)

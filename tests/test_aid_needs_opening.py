@@ -21,7 +21,7 @@ class AidNeedsOpeningTests(unittest.IsolatedAsyncioTestCase):
                                                      answer='这款已开通朗读，保证可以读。')))
                 result = await svc.process_turn(dict(scene='aid', text=text))
                 self.assertIn('把纸上的字读出声', result['speech'])
-                self.assertEqual(result['meta']['llm_calls'], int(text.startswith('我一直')))
+                self.assertEqual(result['meta']['llm_calls'], 0)
                 if '看累' in text:
                     self.assertIn('累了再听', result['speech'])
                 self.assertIn(quote,[n['value'] for n in result['state']['shopping']['needs']])

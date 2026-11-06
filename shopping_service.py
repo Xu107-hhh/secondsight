@@ -175,6 +175,8 @@ def _explicit_aid_purchase(text: str) -> bool:
 
 
 def is_other_visual_request(text: str) -> bool:
+    if _small_print_shopping(text):
+        return False
     if _explicit_aid_purchase(text) and not re.search(r'(?:先|现在|改为|改成)看看', text):
         return False
     return bool(re.search(r'杯子|遥控器|药盒|食品|衣服|读出原文|读一下文字|朗读这', text))
@@ -1326,7 +1328,116 @@ _BAG_MEASURE = r'[\d零〇一二两三四五六七八九十百.]+\s*(?:厘米|�
 _BAG_SIZE = re.compile(
     rf'(?:放得?进|装得?进|塞得?进|放入|装入|塞入)\s*(?:我的?|我这个|这个|那个|一个)?\s*'
     rf'(?P<size>{_BAG_MEASURE})\s*长?的?(?:背包|书包|包)|'
-    rf'(?:背包|书包|包)的?(?:内长|内部长度|长|只有|是|为)\s*(?P<inner>{_BAG_MEASURE})', re.I)
+    rf'(?:背包|书包|包)(?:的?(?:内长|内部长度|长|只有|是|为)|里(?:最多|只能|可以)?放下)'
+    rf'\s*(?P<inner>{_BAG_MEASURE})(?:长的(?:东西|物品))?', re.I)
+
+
+CONSULTATION_ADVICE = {
+    'cane_durability': '挑结实的盲杖，如果看折叠款，可以先问清接头松了能不能单换、保修多久。',
+    'cane_pack': '选方便收起来的盲杖，先问折好后连握柄和杖尖的收纳长度。如果要放进包里，再和包的内长比较。',
+    'cane_adjustment': '想调节杖长，可以问清最短和最长的使用长度、调好后怎样锁紧。如果是为了放进包里，还要另看收起后的长度。',
+    'cane_support': '如果要撑住身体，先看说明里是否明确支持身体支撑、额定承重是否合适。想用同一根杖探路，还得核实它也适合探路。只写“结实”不够。',
+    'magnifier_print': '可以带一本平时看的纸书试用，读完一段、换到下一行，看看放大后还能不能顺畅跟行。',
+    'magnifier_read_aloud': '想看累了再听，可以请卖家用一页纸书演示，确认你选的版本能把纸上的字读出声。',
+    'small_print': '想自己看清药盒小字，可以先试手持放大镜或电子助视器。如果想听，可以拿自己的药盒试读字功能，听一整行能否读全。',
+    'audio_controls': '试听书机时，摸着按键完成一次播放、暂停和换章，看看能不能分清按键、听到操作反馈。',
+    'audio_content': '可以带上平时听的一本书，试一下从导入、找书到续播，确认自己常用的书能顺利打开。',
+    'general_trial': '挑选时可以带上日常要用的材料，把最常做的一件事从头试到尾，再决定哪些功能值得保留。',
+}
+
+# A direct reply needs one identifiable personal criterion. Unfamiliar descriptions
+# can use the short consultation model; a product claim belongs to verification.
+_ADVICE_CRITERIA = {
+    'cane_durability': ('cane', 'priority', r'结实|耐用|牢固'),
+    'cane_pack': ('cane', 'usage', r'(?:折叠|折好|收纳|收起来|(?:放|装|塞)(?:得?进|在|入)?(?:背|书|小)?包里?)'),
+    'cane_adjustment': ('cane', 'priority', r'伸缩|调节(?:杖长|长度)'),
+    'cane_support': ('cane', 'goal', r'撑住(?:身体|身子)|(?:支撑|承托)(?:身体|体重)|承重'),
+    'magnifier_print': ('magnifier', 'usage', r'(?:在家|桌边|在桌上)?(?:看|读)(?:纸质书|纸书|报纸)'),
+    'magnifier_read_aloud': ('magnifier', 'goal', r'听它(?:朗读|读|念)|听读纸书|读累了想听|看累了想听'),
+    'small_print': ('other_aid', 'goal', r'(?:药盒|药品包装)(?:上)?(?:的)?小字'),
+    'audio_controls': ('audio_player', 'priority', r'实体(?:按键|键|按钮)|物理按键'),
+    'audio_content': ('audio_player', 'usage', r'导入(?:自己|我的)?(?:的)?书|听本地文件'),
+}
+_PRODUCT_CHECK = re.compile(
+    r'这[个件根台款]|那[件根台款]|手上|手里|到手|实物|卖家|商家|客服|店员|说明书|说明写|'
+    r'型号|版本|套餐|开通|激活|报价|售价|价格|价钱|最低价|到手价|多少钱|买得到|买到|买得起|买得了|厂家(?:说|写|标)|'
+    r'品牌|牌子|[照截]片|截图|图[里中上]|适配|兼容|真假|符合|标注|参数|这两|比较两|'
+    r'看中|看上|下单|链接|某款|系列|旗舰版|[一二三四五六七八九十\d]+[号代]|'
+    r'多重|多长|重量是多少|支持吗|剂量|用量|怎么吃|'
+    r'(?:能不能|能否|是否|(?:能|可|可以)?(?:折叠|伸缩|朗读|联网|调长|调短)[吗么])')
+
+
+def _small_print_shopping(text):
+    return (re.search(r'药盒|药品包装', text)
+            and re.search(r'(?:选|挑|用|买)(?:什么|哪种|哪类|哪款)(?:辅具|助视器|放大镜)|(?:想买|想选|想找).{0,12}(?:辅具|助视器|放大镜)', text)
+            and not re.search(r'剂量|用量|怎么吃|请读|帮我读', text))
+
+
+def consultation_category(text, current):
+    """Admit general shopping questions, leaving concrete and ambiguous items intact."""
+    if (_PRODUCT_CHECK.search(text) or _TRAVEL_REQUEST.search(text) or aid_dialogue.asks_for_brands(text)
+            or is_other_visual_request(text)):
+        return None
+    # A file format or a length unit is not a model name. Any remaining Latin
+    # identifier can refer to a product or SKU which must retain the evidence path.
+    if re.search(r'[A-Za-z]', re.sub(r'MP3|DAISY|EPUB|USB|(?<=\d)\s*cm', '', text, flags=re.I)):
+        return None
+    category = infer_category(text)
+    if _small_print_shopping(text):
+        return 'magnifier' if category == 'magnifier' else 'other_aid'
+    elif category == 'unknown':
+        if (not current.get('active') or _BUY_INTENT.search(text)
+                or any(pattern.search(text) for pattern in _CATEGORY_PATTERNS.values())):
+            return None
+        category = current.get('category')
+    if category not in ('cane', 'magnifier', 'audio_player'):
+        return None
+    if any(cat == category and re.search(pattern, text) for cat, _, pattern in _ADVICE_CRITERIA.values()):
+        return category
+    if category == 'cane' and _BAG_SIZE.search(text):
+        return category
+    if re.search(r'(?:希望|为了|平时|主要想|最在意|更看重|习惯|看不清|看不见|看不懂).{1,}|'
+                 r'怎么选|怎么挑|先看什么|注意什么|(?:想|先|请)(?:听|了解|知道|说).{0,8}(?:厂商|厂家)', text):
+        return category
+    # For a named category, a stated personal purpose may use words unseen by
+    # our direct answers. A bare purchase opening is kept with the guided entry.
+    target = _CATEGORY_PATTERNS.get(category)
+    if target and target.search(text) and (re.search(r'我(?:想|希望|需要|打算)|想[买选挑找]', text) or _BUY_INTENT.search(text)):
+        rest = target.sub('', text)
+        bare = re.fullmatch(r'(?:我|想|希望|需要|打算|要|选购|选|买|找|挑|一|根|台|件|个|电子|[。！!，,\s])*', rest)
+        if not bare:
+            return category
+    return None
+
+
+def direct_consultation(text, category):
+    """Keep only a single quoted criterion when all remaining words are conversational filler."""
+    if _PRODUCT_CHECK.search(text) or len(text) > 200:
+        return None
+    bag = _BAG_SIZE.search(text) if category == 'cane' else None
+    if bag:
+        value = bag['inner'] or bag['size']
+        candidates = [(bag, 'bag_length', value,
+            '按你说的' + value + '作为收纳上限。问清盲杖折好后从握柄到杖尖的实际长度，再看能不能放下。')]
+    else:
+        candidates = [(m, key, m[0], CONSULTATION_ADVICE[topic])
+                      for topic, (cat, key, pattern) in _ADVICE_CRITERIA.items()
+                      if (cat == category or topic == 'small_print' and category == 'magnifier')
+                      and (m := re.search(pattern, text))]
+    if len(candidates) != 1:
+        return None
+    match, key, value, advice = candidates[0]
+    remainder = text[:match.start()] + text[match.end():]
+    if category in _CATEGORY_PATTERNS:
+        remainder = _CATEGORY_PATTERNS[category].sub('', remainder)
+    includes_both_uses = category == 'cane' and advice == CONSULTATION_ADVICE['cane_support'] and '探路' in text
+    if includes_both_uses:
+        remainder = remainder.replace('探路', '')
+    if not re.fullmatch(r'(?:我|平时|想|要|选|买|挑|根|一|件|台|个|的|也|还|且|既|用|它|能|有|'
+                        r'可以|在家|看不清|看|什么|辅具|电子|一点儿|一点|里|[,，.。！!？?、\s])*', remainder):
+        return None
+    need = Need(key=key, value=text if includes_both_uses else value, quote=text if includes_both_uses else match[0])
+    return ShoppingUpdate(category=category, entry_mode='needs', candidate_present=False, needs=[need]), advice
 
 
 def budget_clause(text):
@@ -1356,8 +1467,8 @@ def reading_goal_update(text, current):
     if current.get('active') or current.get('objects') or len(text) > 200:
         return None
     match = re.fullmatch(
-        r'我(?:想|打算|准备)(?:选|买|挑|找)(?:一[台个款]?|个)?(?:电子)?助视器[，,。；;\s]+'
-        r'(?:我(?:平时)?|平时)?(?P<use>.+?)[。！!\s]*', text)
+        r'我(?:一直|最近)?(?:想|打算|准备)(?:选|买|挑|找)(?:一[台个款]?|个)?(?:电子)?助视器[，,。；;\s]+'
+        r'(?:我)?(?:平时|这阵子|最近)?(?P<use>.+?)[。！!\s]*', text)
     if not match:
         return None
     use = match['use']
