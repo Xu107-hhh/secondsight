@@ -24,6 +24,13 @@ def prompt_context(complete):
 
 
 class AidPromptScopeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unnamed_product_does_not_receive_model_manuals(self):
+        text = '卖家只说这台助视器很省电，开着补光用多久有依据吗？'
+        complete = Complete(extracted('magnifier', candidate_present=True, intent='attribute',
+            question_attribute='battery_life'))
+        await TaskService(complete).process_turn(dict(scene='aid', text=text))
+        self.assertFalse(any(s['model'] for s in prompt_context(complete)['sources']))
+
     async def test_cane_extraction_omits_source_text_but_keeps_input_and_rebuilds_catalogue_evidence(self):
         text = '这根是Ambutech PAS，材料是什么？我希望握柄不含乳胶。'
         image = photo()

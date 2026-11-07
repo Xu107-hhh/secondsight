@@ -1150,7 +1150,7 @@ class TaskService:
                 or not re.search(r'吗|么|能否|是否|能不能|能确认|了没|[?？]', text)
                 or re.search(r'另[一外]|换|更正|撤回|不是|不想|不买|假如|如果|比较|对比|预算|价格|多少钱|身高|尺寸|屏幕|重量|续航|多重|多大|多久|多少|航班|飞机|高铁|导盲犬', text)):
             return None
-        seller = re.match(r'^(?:卖家|商家|客服)(?:说|称|表示|标的)[，,：:\s]*(?:这[款台件个]|型号|产品)?(?:的?型号)?(?:叫|是|为)'
+        seller = re.match(r'^(?:卖家|商家|客服)(?:说|称|表示|标的|告诉我)[，,：:\s]*(?:这[款台件个]|型号|产品)?(?:的?型号)?(?:叫|是|为)'
                           r'\s*(?P<model>[A-Za-z0-9][A-Za-z0-9 十二一二三四五六七八九零〇+_-]{0,39}?)(?=[，,。；;！!？?]|我选|我买|买来|到手)', text, re.I)
         question = text[seller.end():] if seller else text
         # The bounded shortcut answers a purchase/activation question only.
@@ -1561,6 +1561,8 @@ class TaskService:
             '问两类怎么选，直接说针对当前目标优先哪类及原因；问要不要另买，先判断现有工具能否满足已说的用途。'
             '问怎么验证，就写清初始状态、用户自己要做的动作，以及哪个能听到或摸到的结果才算成功。'
             '验证要完成目标的最后一步，不能只验证中间状态。一次测试失败只说明尚未验证成功，不能直接断言设备不兼容。'
+            '用可核对的内容作参照：能摸到或听到变化只说明设备有反应，还要与用户要核对的内容或位置相符。'
+            '问点显器是否跟上当前内容或听书机能否记住进度时，优先选择对应试法的topic。不要臆测专用按键或要求自动开播。'
             '问能否独立完成某事，没有型号时说需要哪些操作条件，以及如何确认已经办成；不能仅凭“有语音”或“有按键”就回答能。'
             '某个按钮、接口或商品标签的存在，不能证明整个操作可以完成。'
             '没有具体型号时，不替商品声称“通常都能”，改答应当筛什么条件或如何实测。用户否定的需求不要再提。'
@@ -1603,7 +1605,7 @@ class TaskService:
         update = shopping.ShoppingUpdate(category=category, entry_mode='needs', candidate_present=False, needs=needs)
         advice = ''.join(choices[key] for key in selected)
         draft = data.get('guidance')
-        if isinstance(draft, dict) and 'cane_support' not in selected:
+        if isinstance(draft, dict) and not {'cane_support', 'braille_display_sync', 'audio_resume'}.intersection(selected):
             quote, line = draft.get('quote'), draft.get('text')
             if (isinstance(quote, str) and 2 <= len(quote.strip()) <= 200 and quote.strip() in text
                     and isinstance(line, str) and 6 <= len(line.strip()) <= 180):
@@ -1872,6 +1874,11 @@ class TaskService:
             history = []
         context = text + " " + " ".join(str(f["value"]) for f in visible_facts)
         sources = self._select_sources(domain, category, provider, context)
+        if purchase_context and domain == 'aid' and not active_images:
+            # Only a product identity can attach a model's manual to a text-only enquiry.
+            models = named_models or {_model_id(str(f["value"])) for f in visible_facts
+                                      if f["key"] == "product_model" and not product_change}
+            sources = [s for s in sources if not s["model"] or _model_id(s["model"]) in models]
         if (domain == "travel" and category == "rail" and provider == "中国铁路12306"
             and not _NON_MAINLAND_RAIL.search(context)
             and (re.search(r"国内|中国大陆|中国铁路|12306", text)
@@ -1916,6 +1923,7 @@ class TaskService:
                            focus_image_id=request.focus_image_id if request.focus_image_id in image_ids else None,
                            images=[{"id": i.id, "label": i.label, "changed": i.id not in unchanged_ids} for i in active_images], sources=sources)
         shopping_turn = purchase_context
+        runtime_material = None
         if shopping_turn and request.action == 'turn' and domain == 'aid':
             options = self._brand_options(state, text, changed_images, started)
             if options is not None:
@@ -1928,9 +1936,13 @@ class TaskService:
             if known:
                 return self._shopping_response(state, old, request, known, changed_images, started, calls=0)
             current = state['shopping']
+            if (not old['images'] and not current['objects'] and not current.get('pending_question_key')
+                    and not current.get('dialogue_pending') and not named_models and request.shopping_entry is None):
+                runtime_material = shopping.runtime_material(text)
             if (request.shopping_entry is None and not current['objects']
+                    and not runtime_material
                     and not current.get('pending_question_key')
-                    and (not current.get('dialogue_pending') or shopping._ADVICE_REQUEST.search(text))
+                    and (not current.get('dialogue_pending') or shopping.asks_for_advice(text))
                     and (consult := shopping.consultation_category(text, current,
                          followup=old.get('consultation_revision') == old['revision']))):
                 current['dialogue_pending'] = None
@@ -2026,6 +2038,10 @@ class TaskService:
                              '问怎么使用助手只返回{"input_kind":"help"}；话语没听清只返回{"input_kind":"unclear"}；'
                              '纯闲聊或明显与选购无关只返回{"input_kind":"off_topic"}。问具体商品结论或其依据属于正常选购，'
                              '不得按help处理。背景图片不改变用户这句话的意图。' + shopping.aid_dialogue.SOCIAL_INSTRUCTION)
+        if runtime_material:
+            instructions += ('\n如果本轮只问一个未指定型号的续航宣传能否证明另一使用条件，而原文未给该工况的数据，'
+                             '优先只返回 {"input_kind":"runtime_gap","claim":"从材料逐字摘录续航说法","use":"从用户原话逐字摘录目标使用工况"}。'
+                             '两个摘录分别来自材料和用户自身。已有同工况测试、询问具体型号或还问了别的事情，照常核验。')
         for img in active_images:
             content.extend([{"type": "text", "text": f"当前图片ID：{img.id}"},
                             {"type": "image_url", "image_url": {"url": img.data_url}}])
@@ -2040,6 +2056,19 @@ class TaskService:
             if shopping_turn and isinstance(parsed, dict):
                 kind = parsed.pop('input_kind', 'relevant')
                 social = parsed.pop('social_act', None)
+                if kind == 'runtime_gap' and runtime_material:
+                    claim, use = parsed.get('claim'), parsed.get('use')
+                    if (not isinstance(claim, str) or not 2 <= len(claim) <= 200 or claim not in runtime_material
+                            or not isinstance(use, str) or not 2 <= len(use) <= 200
+                            or use not in text.replace(runtime_material, '', 1) or use in runtime_material):
+                        raise ValueError('runtime comparison lacks independent quotations')
+                    update = shopping.ShoppingUpdate(category=shopping.infer_category(text), candidate_present=True,
+                        entry_mode='product', intent='attribute', question_attribute='battery_life',
+                        details=[shopping.ProductDetail(attribute='battery_life', value=claim,
+                                                        quote=runtime_material, origin='user_text')],
+                        needs=[shopping.Need(key='usage', value=use, quote=use)])
+                    answer, _ = shopping.runtime_answer(runtime_material, use)
+                    return self._shopping_response(state, old, request, update, changed_images, started, calls=1, advice=answer)
                 if kind in ('help', 'unclear', 'off_topic'):
                     return self._aid_guidance(self._state(request.state), kind, text, started, calls=1,
                                               social=social, introduce=request.state is None)
