@@ -69,13 +69,14 @@ class UnifiedDialogueTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["answer"], "先比较折叠后的长度和实际重量。")
         self.assertEqual(result["state"]["dialogue"]["facts"], [])
 
-    async def test_correction_requires_current_quote_and_known_reference(self):
+    async def test_current_correction_can_bind_unique_key_despite_mistyped_reference(self):
         self.setup_engine(plan(deltas=[dict(key="usage", value="走路", quote="走路", kind="condition")]),
                           plan(act="correct", deltas=[dict(key="usage", value="支撑", quote="支撑", ref_id="invented", kind="condition")], answer="已经更新。"))
         first = await self.turn("走路", scene="aid")
         second = await self.turn("改成支撑", first["state"], scene="aid")
-        self.assertIn("确认", second["answer"])
-        self.assertEqual(second["state"]["dialogue"]["facts"], first["state"]["dialogue"]["facts"])
+        self.assertEqual(second["answer"], "已经更新。")
+        self.assertEqual([fact["value"] for fact in second["state"]["dialogue"]["facts"]], ["支撑"])
+        self.assertEqual(second["state"]["dialogue"]["facts"][0]["source_statement_id"], "u2")
 
     async def test_valid_correction_replaces_one_fact(self):
         self.setup_engine(plan(deltas=[dict(key="usage", value="走路", quote="走路", kind="condition")]))
@@ -322,7 +323,7 @@ class UnifiedDialogueTests(unittest.IsolatedAsyncioTestCase):
         result = await self.turn("我的预算最多500，不是卖家标价899", scene="aid")
         self.assertEqual([f["value"] for f in result["state"]["dialogue"]["facts"]], ["500"])
 
-    async def test_invalid_replacement_rolls_back_whole_transaction(self):
+    async def test_invalid_replacement_deactivates_old_fact_and_retains_current_statement(self):
         self.setup_engine(plan(deltas=[dict(key="budget", value="300", quote="300", kind="condition")]))
         first = await self.turn("预算300", scene="aid")
         fact_id = first["state"]["dialogue"]["facts"][0]["id"]
@@ -330,7 +331,9 @@ class UnifiedDialogueTests(unittest.IsolatedAsyncioTestCase):
             dict(op="remove", key="budget", value=None, quote="改成500", ref_id=fact_id, kind="condition"),
             dict(key="budget", value="900", quote="改成900", kind="condition")]))
         result = await self.turn("改成500", first["state"], scene="aid")
-        self.assertEqual(result["state"]["dialogue"]["facts"], first["state"]["dialogue"]["facts"])
+        self.assertEqual(result["state"]["dialogue"]["facts"], [])
+        self.assertEqual(result["state"]["dialogue"]["statements"][-1]["text"], "改成500")
+        self.assertNotIn("dialogue_issue", result["meta"])
 
     async def test_null_optional_fields_keep_a_safe_core_answer(self):
         self.setup_engine(plan(goal=None, question=None, topic=dict(label=None, changed=False, quote=None), deltas=None,
@@ -482,7 +485,9 @@ class UnifiedDialogueTests(unittest.IsolatedAsyncioTestCase):
     async def test_missing_quote_does_not_make_unknown_removal_reference_valid(self):
         self.setup_engine(plan(act="correct", deltas=[dict(op="remove", key="budget", ref_id="invented")]))
         result = await self.turn("预算取消", scene="aid")
-        self.assertEqual(result["meta"]["dialogue_issue"], "fact_patch")
+        self.assertEqual(result["state"]["dialogue"]["facts"], [])
+        self.assertEqual(result["meta"]["dialogue_memory_issues"][0]["code"], "unbound_remove")
+        self.assertNotIn("dialogue_issue", result["meta"])
 
     async def test_view_steps_cannot_override_a_material_confirmation(self):
         self.setup_engine(plan(lane="travel", query=dict(mode="rail", service="guide_dog", operator="CR", scope="mainland_domestic", quote="导盲犬高铁")),
@@ -545,3 +550,67 @@ class UnifiedDialogueTests(unittest.IsolatedAsyncioTestCase):
         self.setup_engine(plan(deltas=[dict(key="budget", value="899元", quote="899元", kind="condition")]))
         result = await self.turn("卖家标价899元，我先想知道按键好不好找", scene="aid")
         self.assertEqual(result["state"]["dialogue"]["facts"], [])
+
+    async def test_raw_statement_ledger_survives_optional_patch_failure(self):
+        self.setup_engine(plan(deltas=[dict(key="budget", value="300", quote="300", kind="condition")]),
+                          plan(act="correct", deltas=[dict(op="set", ref_id="broken-id", key="budget", value=None)],
+                               answer="先按你这次的想法讨论，暂时不使用旧预算。"))
+        first = await self.turn("预算300", scene="aid")
+        second = await self.turn("预算先不设上限了", first["state"], scene="aid")
+        statements = second["state"]["dialogue"]["statements"]
+        self.assertEqual([item["id"] for item in statements], ["u1", "u2"])
+        self.assertEqual([item["text"] for item in statements], ["预算300", "预算先不设上限了"])
+        self.assertEqual(second["state"]["dialogue"]["facts"], [])
+        self.assertNotIn("dialogue_issue", second["meta"])
+        self.assertIn("这次的想法", second["answer"])
+        self.assertEqual(self.context()["current_statement_id"], "u2")
+
+    async def test_historical_statement_cannot_override_newer_budget(self):
+        self.setup_engine(plan(deltas=[dict(key="budget", value="300", quote="预算300", kind="condition")]))
+        first = await self.turn("预算300", scene="aid")
+        fact_id = first["state"]["dialogue"]["facts"][0]["id"]
+        self.model.answers.extend([plan(act="correct", deltas=[dict(key="budget", value="500", quote="预算500", ref_id=fact_id, kind="condition")]),
+                                   plan(deltas=[dict(key="budget", value="300", quote="预算300", source_statement_id="u1", kind="condition")])])
+        second = await self.turn("改成预算500", first["state"], scene="aid")
+        third = await self.turn("接着说说选择方法", second["state"], scene="aid")
+        self.assertEqual(third["state"]["dialogue"]["facts"][0]["value"], "500")
+        self.assertEqual(third["state"]["dialogue"]["facts"][0]["source_statement_id"], "u2")
+
+    async def test_missing_completion_with_mistyped_reference_keeps_current_statement(self):
+        source = "rail-12306-guide-dog-boarding"
+        self.setup_engine(plan(lane="travel", query=dict(mode="rail", service="guide_dog", operator="CR", scope="mainland_domestic", quote="导盲犬高铁")),
+                          json.dumps(dict(step_ids=[source + ":0"], question="materials")),
+                          plan(act="reply", lane="travel", deltas=[dict(key="documents", value="ready", quote="准备好了", kind="completion")]),
+                          json.dumps(dict(acknowledgement="ready", step_ids=[], question="none")),
+                          plan(act="correct", lane="travel", deltas=[dict(key="dog_docs", value="missing", quote="免疫证明还没拿到", target_quote="免疫证明", ref_id="wrong-copy", kind="completion")]),
+                          json.dumps(dict(acknowledgement="corrected", step_ids=[], question="materials")))
+        first = await self.turn("导盲犬高铁", scene="travel")
+        second = await self.turn("准备好了", first["state"], scene="travel")
+        third = await self.turn("等一下，免疫证明还没拿到", second["state"], scene="travel")
+        fact = third["state"]["dialogue"]["facts"][0]
+        self.assertEqual((fact["key"], fact["value"], fact["source_statement_id"]), ("materials_status", "missing", "u3"))
+        self.assertNotIn("是否已经备齐", third["answer"])
+        self.assertNotIn("dialogue_issue", third["meta"])
+
+    async def test_unknown_reference_does_not_remove_a_fact_from_another_topic(self):
+        self.setup_engine(plan(deltas=[dict(key="budget", value="300", quote="预算300", kind="condition")]))
+        first = await self.turn("预算300", scene="aid")
+        first["state"]["dialogue"]["facts"][0]["topic_id"] = "different-topic"
+        first["state"] = self.service._sign(first["state"])
+        self.model.answers.append(plan(act="correct", deltas=[dict(op="remove", ref_id="unknown", key="budget")], answer="可以先讨论当前选择。"))
+        second = await self.turn("刚才那项撤回", first["state"], scene="aid")
+        self.assertEqual(len(second["state"]["dialogue"]["facts"]), 1)
+        self.assertNotIn("dialogue_issue", second["meta"])
+
+    async def test_trial_advice_is_not_attributed_to_the_seller(self):
+        self.setup_engine(plan(answer="建议先试找播放和音量键，再正常操作一次。", answer_basis="general",
+                               object_ref=dict(model="Audio-R", quote="卖家说Audio-R有凸起按键", attribution="seller")))
+        result = await self.turn("卖家说Audio-R有凸起按键，我怎么试", scene="aid")
+        self.assertEqual(result["answer"], "建议先试找播放和音量键，再正常操作一次。")
+
+    async def test_reported_capability_uses_a_separate_source_limit(self):
+        self.setup_engine(plan(answer="如果只能联网下载，需要先判断你能否接受这一点；试用时可正常操作播放键。", answer_basis="reported_object",
+                               object_ref=dict(model="Audio-R", quote="卖家说Audio-R只能联网下载", attribution="seller")))
+        result = await self.turn("卖家说Audio-R只能联网下载，怎么考虑和试用", scene="aid")
+        self.assertFalse(result["answer"].startswith("按你转述的卖家说明"))
+        self.assertIn("仍待核实", result["answer"])

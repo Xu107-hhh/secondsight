@@ -1306,9 +1306,12 @@ class TaskService:
         context = dict(current_text=request.text, category=category, current_question=semantic.get('question'),
                        goal=semantic.get('goal'), confirmed_personal_conditions=semantic.get('facts', []),
                        dialogue_history=semantic.get('history', []), shopping_context=state['shopping'],
+                       user_statements=semantic.get('statements', []), current_statement_id=semantic.get('current_statement_id'),
                        requested=query, reported_object=reported, images=images, focus_image_id=request.focus_image_id)
         content = [dict(type='text', text=json.dumps(context, ensure_ascii=False))]
-        content.extend(dict(type='image_url', image_url=dict(url=i.data_url)) for i in request.images)
+        for image in request.images:
+            content.extend([dict(type='text', text='图片ID：' + image.id + ('（本轮所选）' if image.id == request.focus_image_id else '')),
+                            dict(type='image_url', image_url=dict(url=image.data_url))])
         prompt = ('你是商品材料提取工具。当前意图已经由对话层确定，只提取本轮商品标注或原话，不重新做需求问卷。'
                   '只返回JSON对象{"shopping_update":对象}；只给有依据的字段，未知可选字段省略。'
                   'needs/clarifications/constraints留空，已确认个人条件来自程序，不重发历史个人信息。'

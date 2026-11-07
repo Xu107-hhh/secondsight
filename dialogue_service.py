@@ -47,23 +47,6 @@ class Pending(ProtocolModel):
     kind: Literal["clarification", "materials", "scope"] = "clarification"
 
 
-class Delta(ProtocolModel):
-    op: Literal["set", "remove"] = "set"
-    key: str = Field(min_length=1, max_length=48)
-    value: str = Field(default="", max_length=300)
-    quote: str = Field(min_length=1, max_length=600)
-    ref_id: str | None = Field(default=None, max_length=80)
-    target_quote: str | None = Field(default=None, max_length=300)
-    kind: Literal["preference", "condition", "completion"] = "preference"
-
-    @model_validator(mode="before")
-    @classmethod
-    def empty_removal_value(cls, value):
-        if isinstance(value, dict) and value.get("value") is None:
-            return dict(value, value="")
-        return value
-
-
 class Query(ProtocolModel):
     mode: Literal["rail", "air", "metro", "bus", "taxi", "coach", "ferry", "walk"]
     service: Literal["visual_assistance", "guide_dog", "cabin_aids", "transfer", "unsupported"]
@@ -80,7 +63,7 @@ class Plan(ProtocolModel):
     question: str = Field(default="", max_length=300)
     topic: Topic | None = None
     # Validate optional patches independently: one bad preference is not a failed turn.
-    deltas: list[Any] | None = Field(default=None, max_length=24)
+    deltas: Any = None
     pending: Any = None
     answer: str = Field(default="", max_length=6000)
     query: Any = None
@@ -112,14 +95,14 @@ class TravelReply(ProtocolModel):
     acknowledgement: Literal["none", "noted", "ready", "corrected", "scope_changed"] = "none"
     step_ids: list[str] = Field(default_factory=list, max_length=16)
     next_action: Literal["none", "contact_operator", "check_materials"] = "none"
-    question: Literal["none", "materials", "operator", "scope"] = "none"
+    question: Literal["none", "materials", "missing_item", "operator", "scope"] = "none"
     missing_info: Literal["none", "local_contact", "uncovered_question"] = "none"
 
 
 TURN_PROMPT = """你是帮助视障用户的连续对话助手。只输出JSON，不输出markdown围栏。
 字段：act=ask/reply/update/correct/switch/details/end；lane=advice/product/travel/look；
 goal=当前未解决目标；question=本轮真正要解决的问题；topic={label,changed,quote,new_goal:false}；
-deltas=[{op:set/remove,key,value,quote,ref_id:null,kind:preference/condition/completion}]；
+deltas=[{op:set/remove,key,value,quote,source_statement_id,ref_id:null,kind:preference/condition/completion}]；
 pending=null或{text:answer中实际已问的问题原文,kind:clarification/materials/scope}；answer=面向用户的简洁正文；
 query=null或{mode:rail/air/metro/bus/taxi/coach/ferry/walk,
 service:visual_assistance/guide_dog/cabin_aids/transfer/unsupported,
@@ -151,15 +134,18 @@ advice可说明一般差异和核实方法，不能声称某个具体产品的�
 新主题/对象/运营方变化时topic.changed=true，quote必须是本轮表明变化的原文。
 同一目标比较另一候选时new_goal=false，保留个人条件；明确放弃原任务改做新事时
 act=switch且new_goal=true，新任务不自动沿用上一个任务的预算与偏好。
-history仅用于承接指代，不是用户事实或政策证据，assistant文字尤其不得当用户陈述。
-facts是唯一已有个人记录；只能提交本轮新增变化，quote须逐字取自current_text，value
-须在quote中（completion仅ready/missing例外）。旧记录不重发；更正要提供对应ref_id。
+statements是唯一用户原话台账，短ID如u1/u2；current_statement_id指本轮，助手文字不在台账。
+history仅用于承接，assistant不是用户事实或政策证据。facts是附有source_statement_id的派生视图；
+优先根据本轮原话理解问题，更正后的旧派生记录不得继续生效。提交新增变化时quote逐字来自
+对应statement，value保留原词（completion仅ready/missing例外）。引用历史可给source_statement_id，
+旧原话不可覆盖同key较新原话。更正可引用短fact ID或当前topic唯一key，不要因不知道ID而反复问用户。
 撤回已记录条件用op=remove及对应ref_id，quote为本轮撤回原话，value可省略。
 一次更正可remove旧记录再set替代记录，也可直接set并ref_id旧记录；新个人事实没有旧记录时
 无需凭空提供ref_id。卖家标价不是用户预算。优先沿用既有key，预算用budget、偏好用priority。
 用户准备好了只能回应同topic的pending，kind=completion value=ready，是用户自述，
 不是证件有效性、已经预约或受理确认。缺材料用completion missing。无pending先澄清。
 明确自述还缺某材料可记missing而不要求pending；更正已准备记录以ref_id绑定，不能同时保留ready。
+所有材料准备状态的派生key固定materials_status；明确缺哪项时target_quote逐字复制该项材料名称。
 未被问就主动说明已有某些材料时记condition，value保留原话，不标整份清单ready。
 若仍给completion ready，应另给target_quote逐字指出本轮明确提到的材料对象；没有pending时
 程序只保留为自述condition。笼统‘好了’没有明确对象，不能据此推进材料完成。
@@ -179,13 +165,15 @@ focus_image_id指定的照片是本轮目标，clear必须以该照片为依据�
 
 TRAVEL_PROMPT = """只输出JSON：{acknowledgement:none/noted/ready/corrected/scope_changed,
 step_ids:[登记资料段落ID],next_action:none/contact_operator/check_materials,
-question:none/materials/operator/scope,missing_info:none/local_contact/uncovered_question}。
+question:none/materials/missing_item/operator/scope,missing_info:none/local_contact/uncovered_question}。
 按current_text、goal、pending、成对history理解本轮问题，选择最相关的登记资料段落。
 这些ID对应的原文由程序输出，你不能另写政策、时限、材料或受理结论。
 一般只选回答本轮问题必要的1至3段；用户明确要全部详情时可选全部。
 用户回答材料准备好了时，ready仅在current_completion=ready时使用，通常不重复材料
 清单、不再问materials，选择contact_operator推进。没有完成记录不得假设已备齐。
 缺材料时针对当前缺口选段，不重复整份清单。已更正/切换范围不能沿用旧完成状态。
+current_completion无论ready还是missing，都不能再问materials。missing明确说了缺口只给下一步；
+只有用户笼统说还缺材料、没有说缺哪项，才用missing_item，不追问已经明确的材料名称。
 只有当前问题确需补充才选question；不强制每轮问材料，不要求先填完整行程。
 步骤须保持整体，不能截掉时限例外、条件与适用范围。资料不覆盖时step_ids=[]。
 shown_step_ids是已经展示的段落，材料确认或补缺时不要重复它们，仅选择新下一步。
@@ -234,6 +222,15 @@ class UnifiedDialogue:
                                   facts=[], pending=None, history=[], query=None, object_ref=None))
         memory.setdefault("object_ref", None)
         memory.setdefault("shown_step_ids", [])
+        memory.setdefault("statements", [])
+        memory.setdefault("fact_versions", {})
+        memory["memory_issues"] = []
+        memory["current_statement_id"] = None
+        if request.text.strip():
+            statement = dict(id=f"u{state['revision'] + 1}", topic_id=None,
+                             text=request.text, revision=state["revision"] + 1)
+            memory["statements"] = (memory["statements"] + [statement])[-12:]
+            memory["current_statement_id"] = statement["id"]
         memory["history"] = _pairs(memory["history"] + list(getattr(request, "conversation_context", []) or []))
         turn_id = getattr(request, "turn_id", None) or _id("turn")
         images = [dict(id=i.id, digest=hashlib.sha256(base64.b64decode(i.data_url.split(",", 1)[1])).hexdigest())
@@ -246,11 +243,14 @@ class UnifiedDialogue:
                        images_changed={i["id"]: i["digest"] for i in images} !=
                                       {i["id"]: i["digest"] for i in state.get("images", [])},
                        focus_image_id=request.focus_image_id, object_ref=memory["object_ref"],
+                       statements=memory["statements"], current_statement_id=memory["current_statement_id"],
                        verified_sources=[dict(source_id=entry["source_id"], title=source["title"],
                             scope=source.get("region", ""), model=source.get("model", ""))
                             for entry in state["evidence"] if (source := self.service.sources.get(entry["source_id"]))])
         content = [dict(type="text", text=json.dumps(context, ensure_ascii=False))]
-        content.extend(dict(type="image_url", image_url=dict(url=i.data_url)) for i in request.images)
+        for image in request.images:
+            content.extend([dict(type="text", text="图片ID：" + image.id + ("（本轮所选）" if image.id == request.focus_image_id else "")),
+                            dict(type="image_url", image_url=dict(url=image.data_url))])
         raw = await self.service._complete_turn([dict(role="system", content=TURN_PROMPT), dict(role="user", content=content)])
         try:
             plan = Plan.model_validate_json(raw)
@@ -285,6 +285,7 @@ class UnifiedDialogue:
                           pending=None, facts=carried, query=query, shown_step_ids=[])
             if not aid_continuation:
                 memory["object_ref"] = None
+                memory["fact_versions"] = {}
         else:
             memory["query"] = query
             memory["topic"]["lane"] = plan.lane
@@ -294,6 +295,8 @@ class UnifiedDialogue:
                 memory["shown_step_ids"] = []
         if not memory["goal"] or changed and not aid_continuation:
             memory["goal"] = plan.goal or plan.question or request.text[:200]
+        if memory["current_statement_id"]:
+            memory["statements"][-1]["topic_id"] = memory["topic"]["id"]
         if plan.object_ref is not None and plan.lane in ("advice", "product"):
             try:
                 reference = ObjectReference.model_validate(plan.object_ref)
@@ -306,10 +309,7 @@ class UnifiedDialogue:
                                                 topic_id=memory["topic"]["id"])
             except (ValidationError, TypeError):
                 pass
-        hard_failure, completion = self._patch(memory, plan, request.text, turn_id)
-        if hard_failure:
-            return self._finish(state, original, request, turn_id, images,
-                                "需要确认你这次更正或确认的是哪一项；原有记录暂时保留。", started, 1, reason="fact_patch")
+        completion = self._patch(memory, plan, turn_id)
         has_view_data = bool(state["evidence"] if plan.view == "evidence" else state["next_steps"])
         if (plan.view != "answer" and plan.act == "details" and not plan.deltas and has_view_data
                 and not changed and not enriched and not context["images_changed"]
@@ -333,7 +333,8 @@ class UnifiedDialogue:
                 verifier = getattr(self.service, "_verify_dialogue_product", None)
                 semantic = dict(question=plan.question or request.text, goal=memory["goal"], pending=memory["pending"],
                                 facts=memory["facts"], history=memory["history"], product_query=plan.product_query,
-                                object_ref=memory["object_ref"])
+                                object_ref=memory["object_ref"], statements=memory["statements"],
+                                current_statement_id=memory["current_statement_id"])
                 result = (await verifier(legacy_request, tool_state, semantic, started) if verifier
                           else await self.service._process_turn(legacy_request, started))
             except UnverifiedAnswer:
@@ -362,8 +363,10 @@ class UnifiedDialogue:
             elif plan.lane == "advice":
                 answer, plan.pending, calls = await self._advice(plan, request, memory)
                 reference = memory["object_ref"]
-                if reference and (plan.answer_basis == "reported_object" or reference["model"].casefold() in answer.casefold()):
-                    answer = ("按你转述的卖家说明，" if reference["attribution"] == "seller" else "按你提供的商品说明，") + answer
+                if reference and plan.answer_basis == "reported_object":
+                    answer += ("\n商品能力来自你转述的卖家说明，仍待核实；这里的试用方法是建议。"
+                               if reference["attribution"] == "seller" else
+                               "\n商品能力目前来自你的转述，仍待核实；这里的试用方法是建议。")
             if not answer.strip():
                 answer = "请说明这次最想了解哪一点。"
             memory["pending"] = self._pending(plan.pending, memory)
@@ -407,76 +410,99 @@ class UnifiedDialogue:
                     or mode in GENERAL_MODES and operator not in (None, "OTHER"))
 
     @staticmethod
-    def _patch(memory, plan, text, turn_id):
-        existing = memory["facts"]
-        by_id = {f["id"]: f for f in existing}
-        operations = []
-        for raw in plan.deltas or []:
-            if (isinstance(raw, dict) and raw.get("op") == "remove" and not raw.get("quote")
-                    and raw.get("ref_id") in by_id):
-                previous = by_id[raw["ref_id"]]
-                replacements = [entry["quote"] for entry in plan.deltas or [] if isinstance(entry, dict)
-                    and entry.get("op", "set") == "set" and entry.get("key") == previous["key"]
-                    and isinstance(entry.get("quote"), str) and entry["quote"].strip() and entry["quote"] in text]
-                anchor = replacements[0] if replacements else text[:600] if plan.act == "correct" else ""
-                if anchor:
-                    raw = dict(raw, quote=anchor)
-            try:
-                delta = Delta.model_validate(raw)
-            except (ValidationError, TypeError):
-                if plan.act == "correct" or isinstance(raw, dict) and (raw.get("ref_id") or raw.get("op") == "remove" or raw.get("kind") == "completion"):
-                    return True, None
+    def _patch(memory, plan, turn_id):
+        """Derive optional views from the ledger; a failed view never rejects a turn."""
+        statements = {entry["id"]: entry for entry in memory["statements"]}
+        current = statements.get(memory["current_statement_id"])
+        topic_id = memory["topic"]["id"]
+        facts = copy.deepcopy(memory["facts"])
+        for fact in facts:
+            if fact["kind"] == "completion":
+                fact["key"] = "materials_status"
+        known = {fact["id"]: fact for fact in facts}
+        versions = memory["fact_versions"]
+        for fact in facts:
+            source = statements.get(fact.get("source_statement_id"), {})
+            versions[fact["key"]] = max(versions.get(fact["key"], 0), source.get("revision", fact.get("source_revision", 0)))
+        issues, completion = [], None
+        patches = plan.deltas if isinstance(plan.deltas, list) else []
+        if plan.deltas is not None and not isinstance(plan.deltas, list):
+            issues.append(dict(code="patch_shape"))
+        for index, raw in enumerate(patches[:24]):
+            if not isinstance(raw, dict):
+                issues.append(dict(index=index, code="patch_shape"))
                 continue
-            if delta.op == "set" and not delta.ref_id and any(
-                    f["value"] == delta.value and f["quote"] == delta.quote and f["kind"] == delta.kind for f in existing):
+            referenced = known.get(raw.get("ref_id")) if isinstance(raw.get("ref_id"), str) else None
+            kind = raw.get("kind") or (referenced or {}).get("kind", "condition")
+            key = "materials_status" if kind == "completion" else raw.get("key") or (referenced or {}).get("key")
+            if not isinstance(key, str) or not key or len(key) > 48:
+                issues.append(dict(index=index, code="patch_key"))
                 continue
-            if delta.ref_id and (delta.ref_id not in by_id or by_id[delta.ref_id]["key"] != delta.key):
-                return True, None
-            if delta.quote not in text:
-                if delta.ref_id or delta.kind == "completion" or plan.act == "correct":
-                    return True, None
+            if referenced and referenced["key"] == key:
+                target = referenced
+            else:
+                matches = [fact for fact in facts if fact["topic_id"] == topic_id and fact["key"] == key]
+                target = matches[0] if len(matches) == 1 else None
+            operation = raw.get("op") or "set"
+            quote = raw.get("quote") if isinstance(raw.get("quote"), str) else ""
+            if not quote.strip() and current and (operation == "remove" or kind == "completion"):
+                quote = current["text"]
+            candidates = [entry for entry in statements.values() if quote.strip() and quote in entry["text"]
+                          and (entry["topic_id"] == topic_id or target and target.get("source_statement_id") == entry["id"])]
+            source = next((entry for entry in candidates if current and entry["id"] == current["id"]), None)
+            if source is None:
+                source = next((entry for entry in candidates if entry["id"] == raw.get("source_statement_id")), None)
+            if source is None and candidates:
+                source = max(candidates, key=lambda entry: entry["revision"])
+            if source and source["revision"] < versions.get(key, 0):
+                issues.append(dict(index=index, code="older_source"))
                 continue
-            if delta.op == "remove" and not delta.ref_id:
-                return True, None
-            operations.append(delta)
-        removed = {delta.key: by_id[delta.ref_id] for delta in operations if delta.op == "remove"}
-        removed_ids = {fact["id"] for fact in removed.values()}
-        facts = [copy.deepcopy(fact) for fact in existing if fact["id"] not in removed_ids]
-        completion, written = None, set()
-        for delta in operations:
-            if delta.op == "remove":
+            value = raw.get("value")
+            if any(fact["key"] == key and fact["quote"] == quote and fact["value"] == value for fact in facts):
                 continue
-            prior = by_id.get(delta.ref_id) or removed.get(delta.key)
-            if delta.key in written or (plan.act == "correct" and not prior
-                                       and any(fact["key"] == delta.key for fact in existing)):
-                return True, None
-            if not is_personal_quote(delta.quote, text):
-                if prior:
-                    return True, None
+            current_change = current and (source is None or source["id"] == current["id"])
+            if target and current_change and (plan.act == "correct" or operation == "remove"):
+                facts = [fact for fact in facts if fact["id"] != target["id"]]
+                versions[key] = current["revision"]
+            if operation == "remove":
+                if not target or not current_change:
+                    issues.append(dict(index=index, code="unbound_remove"))
                 continue
-            if delta.kind != "completion" and (not delta.value or delta.value not in delta.quote):
-                # Keep the user's actual statement, not a model's unsupported interpretation.
-                delta = delta.model_copy(update=dict(value=delta.quote))
-            if delta.kind == "completion":
+            if operation != "set" or kind not in ("preference", "condition", "completion") or not source:
+                issues.append(dict(index=index, code="unbound_patch"))
+                continue
+            if not is_personal_quote(quote, source["text"]):
+                issues.append(dict(index=index, code="nonpersonal_source"))
+                continue
+            detail = raw.get("target_quote")
+            detail = detail if isinstance(detail, str) and detail.strip() and detail in quote else None
+            if kind == "completion":
+                if value not in ("ready", "missing"):
+                    issues.append(dict(index=index, code="completion_value"))
+                    continue
                 pending = memory["pending"]
-                correcting = prior and prior.get("kind") == "completion" and prior.get("topic_id") == memory["topic"]["id"]
-                if delta.value not in ("ready", "missing"):
-                    return True, None
-                has_pending = pending and pending["topic_id"] == memory["topic"]["id"] and pending["kind"] == "materials"
-                if delta.value == "ready" and not correcting and not has_pending:
-                    if delta.target_quote and delta.target_quote in delta.quote:
-                        delta = delta.model_copy(update=dict(kind="condition", value=delta.quote))
-                    else:
+                bound = pending and pending["topic_id"] == topic_id and pending["kind"] == "materials"
+                correcting = target and target["kind"] == "completion" and target["topic_id"] == topic_id
+                if value == "ready" and not bound and not correcting:
+                    if not detail:
+                        issues.append(dict(index=index, code="unbound_confirmation"))
                         continue
-                else:
-                    completion = delta.value
-            written.add(delta.key)
-            # One current record per key and topic; the history retains the original words.
-            facts = [f for f in facts if f["key"] != delta.key]
-            facts.append(dict(id=_id("fact"), key=delta.key, value=delta.value, quote=delta.quote,
-                              kind=delta.kind, topic_id=memory["topic"]["id"], turn_id=turn_id))
+                    kind, value = "condition", quote
+                elif current and source["id"] == current["id"]:
+                    completion = value
+            elif not isinstance(value, str) or not value or value not in quote:
+                value = quote
+            facts = [fact for fact in facts if fact["key"] != key or fact["topic_id"] not in (topic_id, (target or {}).get("topic_id"))]
+            facts.append(dict(id=f"f{current['revision'] if current else source['revision']}_{index + 1}", key=key,
+                              value=value, quote=quote, kind=kind, topic_id=topic_id, turn_id=turn_id,
+                              source_statement_id=source["id"], source_revision=source["revision"], target_quote=detail))
+            versions[key] = source["revision"]
         memory["facts"] = facts[-24:]
-        return False, completion
+        memory["memory_issues"] = issues[:24]
+        oldest = min((entry["revision"] for entry in statements.values()), default=0)
+        memory["fact_versions"] = {key: revision for key, revision in versions.items()
+                                   if revision >= oldest or any(fact["key"] == key for fact in memory["facts"])}
+        return completion
 
     @staticmethod
     def _unsupported_quantities(answer, text, facts):
@@ -575,7 +601,8 @@ class UnifiedDialogue:
                 steps[f"{entry['source_id']}:{index}"] = dict(text=text, source_id=entry["source_id"], scope=source.get("region", ""))
         context.update(goal=memory["goal"], topic=memory["topic"], query=memory["query"],
                        facts=memory["facts"], registered_steps=steps, current_completion=completion,
-                       topic_changed=changed, act=plan.act, shown_step_ids=memory["shown_step_ids"])
+                       topic_changed=changed, act=plan.act, shown_step_ids=memory["shown_step_ids"],
+                       statements=memory["statements"], current_statement_id=memory["current_statement_id"])
         raw = await self.service._complete_turn([dict(role="system", content=TRAVEL_PROMPT),
                     dict(role="user", content=[dict(type="text", text=json.dumps(context, ensure_ascii=False))])])
         try:
@@ -624,10 +651,13 @@ class UnifiedDialogue:
             parts.append("下一步联系实际运营方，确认办理渠道、现场核验和接应安排。")
         elif reply.next_action == "check_materials":
             parts.append("下一步对照已列材料逐项核对尚缺的部分。")
-        questions = dict(materials="上面这些材料你是否已经备齐？", operator="这次实际承运或运营方是哪一家？",
+        questions = dict(materials="上面这些材料你是否已经备齐？", missing_item="目前还缺哪一项材料？", operator="这次实际承运或运营方是哪一家？",
                          scope="这次行程在中国大陆境内吗？")
         question = questions.get(reply.question)
-        if completion == "ready" and reply.question == "materials":
+        if completion in ("ready", "missing") and reply.question == "materials":
+            question = None
+        if reply.question == "missing_item" and (completion != "missing" or any(
+                fact["key"] == "materials_status" and fact.get("target_quote") for fact in memory["facts"])):
             question = None
         memory["pending"] = self._pending(dict(text=question, kind="materials" if reply.question == "materials" else "scope"), memory) if question else None
         if question:
@@ -695,6 +725,8 @@ class UnifiedDialogue:
                                                        dict(role="assistant", text=answer)])
         memory["last_turn_id"] = turn_id
         memory["message_id"] = message_id
+        if not reason and memory.get("current_statement_id") and memory["statements"][-1]["topic_id"] is None:
+            memory["statements"][-1]["topic_id"] = (memory.get("topic") or {}).get("id")
         state.update(dialogue=memory, answer=answer, revision=state["revision"] + 1,
                      domain=domain, goal=memory["goal"], history=[dict(**entry, domain=domain) for entry in memory["history"]])
         if not preserve:
@@ -706,4 +738,6 @@ class UnifiedDialogue:
             response["meta"]["dialogue_issue"] = reason
         if issue_fields is not None:
             response["meta"]["dialogue_issue_fields"] = issue_fields
+        if memory.get("memory_issues"):
+            response["meta"]["dialogue_memory_issues"] = memory["memory_issues"]
         return response
