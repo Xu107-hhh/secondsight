@@ -7,6 +7,50 @@ const impl = fs.existsSync(clientPath) ? require(clientPath) : {};
 const deferred = () => { let resolve; let reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
 const response = (revision = 1) => ({ state: { id: 'task-a', revision, domain: 'aid', status: 'active', facts: { private: true } }, answer: '回答', speech: '只读这句', evidence: [], missing: [], next_steps: [], changes: [], warnings: [] });
 
+test('new dialogue turns use unique IDs and retry preserves the complete original request', async () => {
+  const sent = []; let fail = true;
+  const client = impl.createTaskClient({ turn: async body => { sent.push(body); if (fail) { fail = false; throw new Error('断线'); } return response(); } });
+  await client.submit({ text: '哪种材质更符合我的需求', scene: 'aid' });
+  await client.retry(); await client.submit({ action: 'next', scene: 'aid' });
+  assert.equal(sent[0].dialogue_version, 1); assert.ok(sent[0].turn_id);
+  assert.deepEqual(sent[1], sent[0]); assert.notEqual(sent[2].turn_id, sent[0].turn_id);
+  assert.equal(sent[2].dialogue_version, 1);
+});
+
+test('local visual pairs retain frame identity, are bounded, and restore only with their scene', async () => {
+  const sent = []; const client = impl.createTaskClient({ turn: async body => { sent.push(body); return response(); } });
+  for (let i = 0; i < 4; i++) client.rememberExchange({ question: '看这张图' + i, answer: '字'.repeat(1200), image: { id: 'frame-' + i }, id: 'quick-' + i });
+  const look = client.saveSession(); client.restoreSession(null);
+  await client.submit({ scene: 'aid', text: '选盲杖' }); assert.deepEqual(sent[0].conversation_context, []);
+  client.restoreSession(look);
+  await client.submit({ scene: 'look', text: '左边那个呢', images: [{ id: 'frame-3', data_url: 'data:image/jpeg;base64,AA==' }], focus_image_id: 'frame-3' });
+  const context = sent[1].conversation_context;
+  assert.equal(context.length, 6); assert.deepEqual(context.map(item => item.role), ['user', 'assistant', 'user', 'assistant', 'user', 'assistant']);
+  assert.ok(context.every(item => item.text.length <= 1000));
+  assert.match(context[0].text, /frame-1/); assert.match(context[4].text, /frame-3/);
+  assert.match(context[4].text, /历史画面/); assert.equal(sent[1].focus_image_id, 'frame-3');
+});
+
+test('committed dialogue message is one frozen answer for display and all speech', async () => {
+  const server = { ...response(), message: { id: 'm1', text: '可见正文。必要提醒。' } };
+  const client = impl.createTaskClient({ turn: async () => server });
+  const committed = await client.submit({ text: '问问题' }); server.message.text = '后来变化';
+  assert.equal(committed.answer, '可见正文。必要提醒。'); assert.equal(committed.speech, committed.answer);
+  assert.equal(committed.message.id, 'm1');
+});
+
+test('local context survives failure and is consumed only after canonical dialogue accepts it', async () => {
+  const sent = []; let fail = true;
+  const client = impl.createTaskClient({ turn: async body => {
+    sent.push(body); if (fail) { fail = false; throw new Error('断线'); }
+    return { ...response(), state: { ...response().state, dialogue: { history: body.conversation_context } } };
+  } });
+  client.rememberExchange({ question: '看一眼', answer: '左边有两个盒子', image: { id: 'frame-a' } });
+  await client.submit({ text: '左边那个' }); await client.retry(); await client.submit({ text: '然后呢' });
+  assert.equal(sent[0].conversation_context.length, 2); assert.deepEqual(sent[1], sent[0]);
+  assert.equal(sent[2].conversation_context.length, 0); assert.equal(sent[2].state.dialogue.history[1].text, '左边有两个盒子');
+});
+
 test('cancel suppresses a late response even when the transport ignores abort', async () => {
   assert.equal(typeof impl.createTaskClient, 'function', 'task client must exist');
   const wait = deferred(); let signal;
@@ -103,7 +147,9 @@ test('travel extraction preserves the last confirmed result and never adds a dra
   await client.submit({ text: '旧问题' });
   await client.submit({ action: 'travel_draft', text: '明天高铁' });
   assert.deepEqual(client.snapshot().travelDraft, draft);
-  assert.deepEqual(client.snapshot().result, confirmed);
+  assert.equal(client.snapshot().result.answer, confirmed.answer);
+  assert.equal(client.snapshot().result.speech, confirmed.answer);
+  assert.deepEqual(client.snapshot().result.state, confirmed.state);
   assert.equal(client.snapshot().history.length, 1);
   await client.confirmTravelDraft({ upserts: [{ id: 'l1', mode: 'air', operator: 'MU' }], remove_ids: [] });
   assert.equal(sent[2].text, '', 'structured confirmation must not mix a natural-language turn');

@@ -413,7 +413,9 @@ async def task_turn(payload: TaskTurnRequest, request: Request):
     try:
         result = await task_service.process_turn(payload)
         base_ms = result.get('meta', {}).get('latency_ms', 0)
-        enhanced = await shopping_web.enhance(result, payload.action, payload.text, payload.state)
+        # Unified turns already committed one grounded message and its memory.
+        # The legacy implicit lookup must not append a second, untracked answer.
+        enhanced = result if payload.dialogue_version == 1 else await shopping_web.enhance(result, payload.action, payload.text, payload.state)
         if enhanced is not result:
             enhanced['state'] = task_service._sign(enhanced['state'])
             enhanced['meta']['latency_ms'] += enhanced['meta']['web_search']['latency_ms']

@@ -22,6 +22,7 @@ import secrets
 import time
 import unicodedata
 import uuid
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 from datetime import datetime, timedelta
@@ -146,6 +147,11 @@ class TravelInfoRequest(StrictModel):
     operator: Literal["CR", "MU", "FM", "CA", "OTHER"] | None = None
 
 
+class ConversationEntry(StrictModel):
+    role: Literal['user', 'assistant']
+    text: str = Field(min_length=1, max_length=1000)
+
+
 class TaskTurnRequest(StrictModel):
     state: dict[str, Any] | None = None
     text: str = Field(default="", max_length=6000)
@@ -157,6 +163,9 @@ class TaskTurnRequest(StrictModel):
     shopping_entry: Literal['needs', 'product'] | None = None
     travel_update: TravelUpdate | None = None
     travel_info: TravelInfoRequest | None = None
+    dialogue_version: Literal[1] | None = None
+    turn_id: str | None = Field(default=None, min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_-]+$")
+    conversation_context: list[ConversationEntry] = Field(default_factory=list, max_length=6)
 
 
 class Fact(StrictModel):
@@ -547,6 +556,7 @@ class TaskService:
         self.read_aid_labels = read_aid_labels
         self.signing_key = signing_key or _KEY
         self.enable_sku_recheck = enable_sku_recheck
+        self._dialogue_replies = OrderedDict()
         self.now = now or (lambda: datetime.now(CHINA_TZ))
         path = Path(sources_path) if sources_path else Path(__file__).parent / "data" / "sources.json"
         try:
@@ -1652,6 +1662,39 @@ class TaskService:
 
     async def process_turn(self, payload: TaskTurnRequest | dict) -> dict:
         started = time.monotonic()
+        # The version is a client protocol, never a phrase-based intent gate.
+        unified = payload.dialogue_version == 1 if isinstance(payload, TaskTurnRequest) else isinstance(payload, dict) and payload.get('dialogue_version') == 1
+        if unified:
+            try:
+                request = TaskTurnRequest.model_validate(payload.model_dump() if isinstance(payload, TaskTurnRequest) else payload)
+            except (ValidationError, TypeError, ValueError):
+                raise TaskError(422, '本轮对话格式无效，请检查文字或图片。') from None
+            state = self._state(request.state)
+            if len({image.id for image in request.images}) != len(request.images):
+                raise TaskError(422, '图片标识不能重复。')
+            if sum(len(image.data_url) for image in request.images) > 11_200_000:
+                raise TaskError(413, '图片总量过大，请减少图片或压缩后重试。')
+            if state['status'] == 'ended' and request.action != 'end':
+                raise TaskError(422, '本次任务已结束，请开始新任务。')
+            if request.travel_update is not None or request.action == 'travel_draft':
+                return await self._process_turn(request, started)
+            key = (request.turn_id, (request.state or {}).get('id'), (request.state or {}).get('revision'), request.scene)
+            digest = hashlib.sha256(request.model_dump_json().encode()).hexdigest()
+            for old_key, entry in list(self._dialogue_replies.items()):
+                if started - entry[0] > 300:
+                    self._dialogue_replies.pop(old_key)
+            if request.turn_id and key in self._dialogue_replies:
+                _, prior_digest, response = self._dialogue_replies[key]
+                if digest != prior_digest:
+                    raise TaskError(409, '同一轮问题已变化，请重新发送。')
+                return copy.deepcopy(response)
+            from dialogue_service import UnifiedDialogue
+            response = await UnifiedDialogue(self).turn(request, state, started)
+            if request.turn_id:
+                self._dialogue_replies[key] = (time.monotonic(), digest, copy.deepcopy(response))
+                while len(self._dialogue_replies) > 64:
+                    self._dialogue_replies.popitem(last=False)
+            return response
         try:
             return await self._process_turn(payload, started)
         except UnverifiedAnswer:
