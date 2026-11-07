@@ -82,4 +82,3 @@ class AidPromptScopeTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(any(source['text'] for source in sources))
         self.assertTrue(all(source['model'] == 'Luna 6' for source in sources))
         self.assertIn('aid-zoomax-luna6', [item['source_id'] for item in result['evidence']])
-

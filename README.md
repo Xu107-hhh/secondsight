@@ -6,14 +6,15 @@
 
 ## 当前状态
 
-- 当前应用版本为 `3.3.0-rc.22`。选辅具的无图连续问答、品类纠正、商品图标注与配置核对已整合，变化见 [CHANGELOG](CHANGELOG.md)。rc.20 的播报响度校准与 rc.21 的长回答衔接也包含在此版本中。
-- 打开[魔搭手机与电脑体验](https://www.modelscope.cn/studios/XuYi137/secondsight-v31-mobile?mode=full)。发布记录、验证结果与待验收项见[发布记录](docs/v3.3-verification.md)，线上实际版本和源码提交以应用的 `release.json` 为准。
+- 当前仓库版本为 `3.3.0-rc.24`，基于已完成本地手机试用的统一对话候选。各版本变化见 [CHANGELOG](CHANGELOG.md)。
+- 打开魔搭体验空间试用手机与电脑版本。线上版本和源码提交以空间内的 `release.json` 为准。[魔搭体验](https://www.modelscope.cn/studios/XuYi137/secondsight-v31-mobile?mode=full) · [发布验证记录](docs/v3.3-verification.md)
 - 辅具分支已整合到 `6ba4c05`。队友后续提交 `3c75ee8` 仍在 [PR #23](https://github.com/Xu107-hhh/secondsight/pull/23) 待整合，完整 PR 的能力与成绩按其分支记录查看。
 - 出行专项已随 [rc.18 整合 #24](https://github.com/Xu107-hhh/secondsight/pull/24) 并入主线，此前的[出行专项交接包](docs/travel-handoff/README.md)保留供追溯。
 - 队友可用 `git fetch origin` 获取最新 `origin/master`，从该提交新建自己的功能分支。[四人总入口#8](https://github.com/Xu107-hhh/secondsight/issues/8)、[V3.3计划](docs/v3.3-plan.md)和[协作指南](docs/团队协作指南.md)记录任务与验收。指定 Intel 电脑的安装步骤见 [V3 赛前交接](docs/v3-prep.md)。
 
 ## V3.3 功能要点
 
+- **统一对话（rc.24）**。三个场景的普通问答各自承接近期上下文和用户已补充的条件。重试沿用原来一轮，界面文字、自动播报与重听使用同一份回答正文。辅具切换商品时按当前候选核对资料，来源链接在手机上使用与出行相同的颜色。查出行可接着用户说明的材料状态给出下一步，按相关依据说明适用条件。
 - **三场景整合（rc.18）**：切换场景时分别保留对话、材料和草稿，辅具选购支持两件候选比较。手机查出行用底部麦克风或文字提问，可在消息流中回答航司追问、查看之前的回答与官方依据，见 [PR #24](https://github.com/Xu107-hhh/secondsight/pull/24)。
 - **取景与实时认物（rc.15–rc.17）**：手机进入「帮我看」自动开启后置取景，优先选择可识别的常规主摄并按能力申请高清，OPPO 系统浏览器、OPPO 夸克和华为 Edge 已完成 USB 取景验收（[镜头选择与真机记录](docs/v3.3-camera-field.md)），桌面保留手动开启；权限失败、后台恢复与上传照片的行为见[相机与米白界面记录](docs/v3.3-look-camera.md)。实时连接未收到设置确认时在同一条连接限次重发；问“眼前这是什么东西”时按当前画面直接认物（[实时认物验收记录](docs/v3.3-realtime-object.md)）。
 - **语音与播报**：录音时边录边转写。普通在线回答使用百炼 `qwen3-tts-flash-realtime` 和 `Serena` 流式播报，共同 PCM 播放层校准有声响度、平滑调整增益并保护峰值。手机中央语音键可打断，桌面保留停止入口。失败时显示限流、连接验证或超时原因，回答和重听入口保留。原生实时通话及本机 OCR 系统朗读的音量校准另行验收。
@@ -80,7 +81,7 @@ $secondSightKey.Dispose()
 
 临时手机分享使用 `scripts/run_phone_share.py`，只监听本机 7898，由单独启动的 Cloudflared 提供公网 HTTPS；必须先征得用户同意，并指定当次精确公开域名。Safari 打开私有连接文件中的配对链接，先点“连接这台手机”，成功后再点“打开应用”。GET 打开或链接预览不消耗口令，同源按钮提交才配对；链接一小时内一次有效，会话最多十二小时，有效 cookie 再次打开可继续。电脑需保持开机联网，测试结束分别停止分享入口和隧道。详细命令及可选证书方案见 [手机入口说明](docs/v3.3-phone-test.md)。
 
-较早的公网手机入口测试记录在[手机入口说明](docs/v3.3-phone-test.md)，包含合成语音自动化和用户实体 iPhone 反馈。当前 `rc.20` 的魔搭播报与响度复测见[发布记录](docs/v3.3-verification.md)。本机 `outputs/` 留档由队长保管，仓库提供可共享的验证摘要；VoiceOver、TalkBack、物理外放听感及长时间使用分别验收。
+较早的公网手机入口测试记录在[手机入口说明](docs/v3.3-phone-test.md)，包含合成语音自动化和用户实体 iPhone 反馈。rc.24 本地手机试用及历次魔搭播报复测见[发布记录](docs/v3.3-verification.md)。本机 `outputs/` 留档由队长保管，仓库提供可共享的验证摘要；VoiceOver、TalkBack、物理外放听感及长时间使用分别验收。
 
 ## 测试与评测
 
