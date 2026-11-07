@@ -13,7 +13,6 @@
 | [V3.3 验证与阶段发布记录](v3.3-verification.md) | 源码、真实模型、浏览器模拟、真机分开记录 |
 | [需求证据与产品边界](research-evidence.md) | 调研依据与引用边界（2026-11-05 核对） |
 | [主产品边界](product-scope.md) | 辅具信息解读与出行查询的范围（V2 起沿用） |
-| [决赛物料内容草稿](finals-materials.md) | 介绍、演示、技术与答辩文案草稿 |
 | [V3 赛前交接](v3-prep.md) | 指定 Intel 电脑的安装与本机读字验收步骤 |
 | [v1 隔离、检查与回退](v1-rollback.md) | worktree 隔离与回退方法 |
 
@@ -47,6 +46,7 @@
 
 ## 历史版本（仅供追溯）
 
+- **V3.3 rc.3**：[决赛物料历史草稿](finals-materials.md)（2026-11-05 编写，记录当时的介绍、演示、技术与答辩文案）。
 - **V3.2**：[决赛交接](v3.2-finals.md)、[rc.3 验证与发布记录](v3.2-verification.md)、[电脑端连续对话改造](v3.2-desktop-chat-plan.md)、[输入栏与电脑端改进](v3.2-input-desktop-plan.md)、[决赛任务看板（历史草案）](决赛任务看板.md)；原始证据在 [verification/2026-11-04-v32/](verification/2026-11-04-v32/)。
 - **V3.1 / V3**：[V3.1 手机候选版交接](v3.1-mobile.md)、[V3.1 本地轻版](v3.1-local-lite.md)、[V3 Mobile 决赛交接](v3-mobile.md)。
 - **V2**：[执行方案](v2-plan.md)、[实施约定](v2-implementation-contract.md)、[简化修复计划](v2-repair-plan.md)、[官方证据目录](v2-sources.md)、[团队任务与验收](v2-team-board.md)、[修复验证记录](v2-verification.md)、[修复审查记录](verification/2026-11-02/review.md)。
