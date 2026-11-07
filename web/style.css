@@ -593,7 +593,7 @@ body.large-text .source-grid { grid-template-columns: minmax(0, 1fr); }
   body:is([data-scene="look"], [data-scene="aid"]) .chat-separator { margin: 4px auto 12px; width: fit-content; padding: 3px 10px; border-radius: 12px; background: #211c18f2; color: #f3ddbc; font-size: calc(13px * var(--font-scale)); }
   body:is([data-scene="look"], [data-scene="aid"]) .chat-retry { min-height: 48px; border: 1px solid #d3b58c; border-radius: 10px; background: transparent; color: #fff9ef; padding: 5px 12px; font-size: .85rem; }
   body:is([data-scene="look"], [data-scene="aid"]) .chat-evidence { font-size: .85rem; color: #fff1da; margin-top: 8px; }
-  body:is([data-scene="look"], [data-scene="aid"]) .chat-evidence a { color: #fff9ef; }
+  body:is([data-scene="look"], [data-scene="aid"]) .chat-evidence a:not(.source-link) { color: #fff9ef; }
   body:is([data-scene="look"], [data-scene="aid"]) .chat-evidence p, body:is([data-scene="look"], [data-scene="aid"]) .chat-evidence blockquote { white-space: pre-wrap; overflow-wrap: anywhere; }
   body:is([data-scene="look"], [data-scene="aid"]) .realtime-panel { padding: 0; margin: 0; background: transparent; }
   body:is([data-scene="look"], [data-scene="aid"]) .realtime-actions { justify-content: center; }
