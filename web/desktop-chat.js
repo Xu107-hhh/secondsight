@@ -56,15 +56,17 @@
       rows.set(id, row); container.append(element); onChange(rows.size); followBottom(row, follow);
       return id;
     }
-    function complete(id, { answer = '', speech, evidence = [], warnings = [], local = false, travel_info, state } = {}) {
+    function complete(id, { answer = '', message, evidence = [], warnings = [], local = false, travel_info, state } = {}) {
       const row = rows.get(id);
       if (!row || row.status !== 'pending') return false;
-      if (!String(answer).trim()) return fail(id, '没有收到可用回答，请重试。');
+      answer = String(message?.text ?? answer);
+      if (!answer.trim()) return fail(id, '没有收到可用回答，请重试。');
       const follow = nearBottom(); update(id, answer); row.status = 'complete'; row.state.hidden = true;
-      lastReply = { text: speech || answer, localOnly: local };
+      row.message = Object.freeze({ id: message?.id || `chat-${id}`, text: answer, localOnly: local });
+      lastReply = { text: row.message.text, localOnly: local };
       const actions = node('div', 'chat-actions');
-      actions.append(button('重听', control => onReplay(speech || answer, control, { localOnly: local })));
-      if (row.images.length === 1) actions.append(button('问这张图', () => onFollowUp({ text: row.text, images: copies(row.images) })));
+      actions.append(button('重听', control => onReplay(row.message.text, control, { localOnly: row.message.localOnly })));
+      if (row.images.length === 1) actions.append(button('问这张图', () => onFollowUp({ text: row.text, answer: row.message.text, messageId: row.message.id, images: copies(row.images) })));
       row.answer.append(actions);
       if (warnings.length || evidence.length) {
         const details = node('details', 'chat-evidence');

@@ -49,6 +49,52 @@ def source_preparation_steps(item, label="准备事项"):
     return [label + "：" + item["text"].replace("\n", "；")]
 
 
+def _focused_information(result, query, question):
+    """Choose whole, registered steps for this turn; keep the complete checklist."""
+    result["speech"] = result["answer"]
+    if not result["evidence"] or not result["next_steps"]:
+        return result
+    patterns = (
+        ("materials", r"材料|证件|证明|带什么|准备什么|需要带", r"材料|证件|证明|车票|车次|申请书|工作证|免疫|原件|检疫|型号|尺寸|容量"),
+        ("timing", r"多久|几小时|何时|什么时候|提前|时限|截止|最晚|来不来得及", r"小时|分钟|时限|提前|截止|到场|登记"),
+        ("channel", r"(?:怎么|怎样|如何|哪里|在哪)(?:申请|预约)|找谁|联系谁|哪个入口|渠道", r"通过|致电|热线|售票|入口|联系|渠道"),
+        ("help", r"(?:什么|哪些)(?:帮助|协助)|提供什么|帮什么|能做什么", r"引导|乘降|帮扶|接应|服务需求"),
+    )
+    focus = [steps for _, intent, steps in patterns if re.search(intent, question)]
+    groups = [(entry, entry.get("preparation_steps") or [entry["quote"]])
+              for entry in result["evidence"]]
+    if re.search(r"完整|全部|详细|所有步骤|全流程", question):
+        return result
+    if focus:
+        selected = [step for _, steps in groups for step in steps if any(re.search(pattern, step) for pattern in focus)]
+    else:
+        selected = list(groups[0][1][:2])
+        # These are alternative application paths, not independent optional facts.
+        if groups[0][0]["source_id"] == "rail-12306-appointment-time":
+            selected = list(groups[0][1])
+        elif query["service"] == "guide_dog" and query["mode"] == "air":
+            dog = next((steps for entry, steps in groups if entry["source_id"] in
+                        ("air-airchina-guide-dog", "air-ceair-domestic-guide-dog")), [])
+            selected = [step for step in dog if re.search(r"小时|申请书|证明", step)]
+    if not selected:
+        selected = result["missing"][:1] or ["当前已核验资料没有单列这项信息，请向实际运营方核对。"]
+    mode = query["mode"]
+    if mode == "rail":
+        scope = "以下适用于国铁集团中国大陆境内铁路。"
+        limit = "具体接应地点和保障安排请向实际乘车站确认。"
+    elif mode == "air":
+        scope = "以下按已核验范围核对：" + groups[0][0]["region"] + "。"
+        limit = "具体航班能否受理仍需航空公司确认。"
+    else:
+        scope = "以下依据中国大陆全国性无障碍原则整理。"
+        limit = "当地具体安排仍需向实际运营方确认。"
+        if mode == "walk":
+            selected.extend(step for _, steps in groups for step in steps if "不提供实时过街" in step)
+    result["answer"] = scope + "".join(dict.fromkeys([*selected, *result["missing"]])) + limit
+    result["speech"] = result["answer"]
+    return result
+
+
 def _general_transport_information(query, registry):
     """Local arrangements remain questions, not inferred nationwide guarantees."""
     mode, service = query["mode"], query["service"]
@@ -86,7 +132,7 @@ def _general_transport_information(query, registry):
     return result
 
 
-def travel_information(query, registry):
+def travel_information(query, registry, question=""):
     """Ticket-free general preparation, derived from the registered text itself.
 
     No personal itinerary or remaining time is inferred. A source edit changes
@@ -94,7 +140,7 @@ def travel_information(query, registry):
     """
     mode, service, operator = query["mode"], query["service"], query.get("operator")
     if mode in GENERAL_MODES:
-        return _general_transport_information(query, registry)
+        return _focused_information(_general_transport_information(query, registry), query, question)
     result = dict(title="出行准备", answer="", evidence=[], missing=[], next_steps=[], warnings=[
         "这是中国大陆境内出行的通用准备信息，尚未核对你的具体行程，也未提交或预约任何服务。"
     ])
@@ -106,12 +152,12 @@ def travel_information(query, registry):
         result["missing"] = ["选择东航／上航、国航，或向其他实际承运航司核实。"]
         result["next_steps"] = ["在机票或行程单上找“实际承运”一栏；购票平台和航班号前缀不一定代表实际承运方。",
                                 "还不确定时，向售票渠道或航空公司确认实际承运方，再核对协助、导盲犬或辅具要求。"]
-        return result
+        return _focused_information(result, query, question)
     if mode == "rail" and operator != "CR":
         result["title"] = "铁路：确认运营方"
         result["answer"] = "当前铁路资料只覆盖中国大陆国铁集团铁路，请向实际运营方核实其他线路的协助要求。"
         result["next_steps"] = ["联系实际运营方，说明需要的引导、乘降协助或携犬服务。"]
-        return result
+        return _focused_information(result, query, question)
 
     topics = {
         ("rail", "visual_assistance"): ("高铁／火车：进站与乘降协助", [
@@ -146,7 +192,7 @@ def travel_information(query, registry):
     if not sections:
         result["answer"] = title + "。不能把另一家航司或另一种交通方式的要求直接套用。"
         result["next_steps"] = ["向实际运营方说明具体辅具或中转需求，核对携带、存放和协助安排。"]
-        return result
+        return _focused_information(result, query, question)
     for label, source_id, source_service in sections:
         item = _registered_source(registry, source_id, mode, operator, source_service)
         if item is None:
@@ -164,7 +210,7 @@ def travel_information(query, registry):
         result["answer"] += "\n" + "\n".join(f"{index}．{step}" for index, step in enumerate(result["next_steps"], 1))
     if result["missing"]:
         result["answer"] += "\n" + "\n".join(result["missing"])
-    return result
+    return _focused_information(result, query, question)
 
 
 def travel_source_catalogue(registry):

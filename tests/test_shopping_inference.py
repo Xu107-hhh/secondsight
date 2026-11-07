@@ -1,11 +1,65 @@
+import json
 import unittest
 
-from task_service import TaskService
+from task_service import TaskError, TaskService
 from test_shopping_tasks import Complete, response
 import shopping_service as shopping
 
 
 class ProductInferenceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unfamiliar_runtime_comparison_only_needs_two_grounded_spans(self):
+        text = '想问助视器续航。宣传材料说“典型值九小时”，我开着增强对比读报，可以拿这个数字估时间吗？'
+        complete = Complete(json.dumps(dict(input_kind='runtime_gap', claim='典型值九小时', use='开着增强对比读报')))
+        result = await TaskService(complete).process_turn(dict(scene='aid', text=text))
+        self.assertIn('开着增强对比读报', result['speech'])
+        self.assertIn('实测', result['speech'])
+        self.assertEqual(result['meta']['llm_calls'], 1)
+        self.assertFalse(result['evidence'] or result['state']['shopping']['objects'][0]['identity'])
+        self.assertIn('runtime_gap', complete.messages[0][0]['content'])
+
+    async def test_runtime_gap_cannot_use_an_invented_or_seller_derived_condition(self):
+        text = '宣传页标称续航九小时。我全程要开语音提醒，能按九小时估计吗？'
+        for use in ('打开飞行模式', '标称续航九小时'):
+            complete = Complete(json.dumps(dict(input_kind='runtime_gap', claim='续航九小时', use=use)))
+            with self.assertRaises(TaskError) as error:
+                await TaskService(complete).process_turn(dict(scene='aid', text=text))
+            self.assertEqual(error.exception.status_code, 502)
+        for text in ('这台是 Luna 6，广告说能用九小时。高亮够吗？',
+                     '卖家说最高亮度下连续实测六小时。够看四小时吗？'):
+            self.assertIsNone(shopping.runtime_material(text))
+
+    async def test_page_claim_and_different_operating_mode_are_kept_separate(self):
+        text = '宣传页写阅读器最长用八小时，可我得一直开着补光。我能照那八小时来安排吗？'
+        result = await TaskService(Complete()).process_turn(dict(scene='aid', text=text))
+        self.assertIn('补光', result['answer'])
+        self.assertIn('实测', result['answer'])
+        obj = result['state']['shopping']['objects'][0]
+        self.assertFalse(obj['identity'] or obj['seller_claims'] or result['evidence'])
+        self.assertIn('最长用八小时', obj['details'][0]['value'])
+        self.assertIn(obj['details'][0]['quote'], text)
+
+    async def test_compare_claim_and_operating_conditions_in_either_order(self):
+        claim = '商家说这台电子助视器满电可用一天'
+        need = '我得把屏幕调到高亮连读两小时'
+        for text in (f'{need}。{claim}。凭这个可以判断吗？',
+                     f'{claim}。{need}，单凭这句话够我判断吗？'):
+            out = await TaskService(Complete()).process_turn(dict(scene='aid', text=text))
+            self.assertIn('两小时', out['answer'])
+            self.assertIn('实测', out['answer'])
+            self.assertEqual(out['meta']['llm_calls'], 0)
+            obj = out['state']['shopping']['objects'][0]
+            self.assertIsNone(obj['identity'])
+            self.assertEqual(obj['seller_claims'][0]['quote'], claim)
+
+    def test_unused_nullable_model_fields_do_not_require_an_object_or_correction(self):
+        fields = dict(category='magnifier', object_action='keep', object_quote=None, correction_quote=None)
+        update = shopping.ShoppingUpdate.model_validate(shopping.normalize_extraction(fields, '商家说能用一天'))
+        shopping.validate_update(update, '商家说能用一天', [], 1)
+        for change in (dict(object_action='replace', object_id='A'), dict(intent='correct', remove_ids=['r1'])):
+            with self.assertRaises(ValueError):
+                bad = shopping.ShoppingUpdate.model_validate(shopping.normalize_extraction(dict(fields, **change), '不清楚'))
+                shopping.validate_update(bad, '不清楚', [], 1)
+
     async def test_advertised_runtime_does_not_guarantee_continuous_use_at_high_brightness(self):
         for text, duration in [
             ('卖家说这个电子放大镜充一次能用一整天。我需要开高亮连续看四小时，只凭这句话能确定够用吗？', '四小时'),

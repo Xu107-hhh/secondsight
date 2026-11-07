@@ -44,10 +44,11 @@ test('appends successive turns, preserving old expanded evidence and image snaps
   buttons.find(el => el.attributes['aria-label']?.includes('放大')).click();
   assert.equal(ui.opened[0].label, '正面');
   buttons.find(el => el.textContent === '重听').click();
-  assert.equal(ui.replayed[0][0], '说明书');
+  assert.equal(ui.replayed[0][0], '这是说明书。');
   buttons.find(el => el.textContent === '问这张图').click();
   assert.equal(ui.followed[0].images[0].label, '正面');
   assert.equal(ui.followed[0].text, '这是什么？');
+  assert.equal(ui.followed[0].answer, '这是说明书。');
 });
 
 test('failed request retries in place and cancelled or cleared turns reject late replies', () => {
@@ -132,7 +133,7 @@ test('streaming answers update one complete-text paragraph and commit replay onl
   assert.equal(ui.chat.lastReply,null);
   ui.chat.complete(id,{answer:'第一段\n第二段\n第三段',speech:'完整播报',local:true});
   assert.equal(ui.byClass('chat-answer-text').length,1);
-  assert.deepEqual(ui.chat.lastReply,{text:'完整播报',localOnly:true});
+  assert.deepEqual(ui.chat.lastReply,{text:'第一段\n第二段\n第三段',localOnly:true});
   assert.equal(ui.chat.update(id,'迟到内容'),false);
   ui.chat.separate('已切换新图片');assert.equal(ui.chat.lastReply,null);
   assert.equal(ui.byClass('chat-separator')[0].textContent,'已切换新图片');

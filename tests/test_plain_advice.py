@@ -4,6 +4,16 @@ import shopping_service as shopping
 
 
 class PlainAdviceTests(unittest.TestCase):
+    def test_platform_names_and_sensory_trial_questions_are_not_model_identifiers(self):
+        for platform in ('安卓', 'Android', 'iOS', 'VoiceOver'):
+            question = f'我带{platform}去试盲文点显器，怎么当场确认翻页后摸到的是新消息？'
+            self.assertEqual(shopping.consultation_category(question, {}), 'braille_display', question)
+        self.assertEqual(shopping.consultation_category(
+            '我在店里试听书机，重开之后要听到什么才说明它记住刚才的位置？', {}), 'audio_player')
+        for text in ('这款点显器型号是 Android-X2，怎么试兼容性？',
+                     '我用安卓，想知道 BP-40 点显器是否支持我的手机。'):
+            self.assertIsNone(shopping.consultation_category(text, {}), text)
+
     def test_trial_instructions_are_not_claims_about_a_particular_device(self):
         for text in ('卖家说这台听书机可以不看屏幕自己换一本书，能确认吗？',
                      '这款语音秤标注能去皮，它报的就是净重吗？'):

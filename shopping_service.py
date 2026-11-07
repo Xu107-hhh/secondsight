@@ -224,6 +224,11 @@ def normalize_extraction(value, text, sources=()):
     if not isinstance(value, dict):
         return value
     value = copy.deepcopy(value)
+    # Providers may serialize unused patch fields as null. Active mutations
+    # still require a nonempty source quote in validate_update.
+    for key in ('object_quote', 'correction_quote'):
+        if value.get(key) is None:
+            value.pop(key, None)
     # An exact catalogue echo is neither seller testimony nor a new user claim.
     # Only remove verbatim text from sources actually included in this turn.
     for key in ('seller_claims', 'details'):
@@ -629,29 +634,62 @@ _CAPABILITY_CLAIMS = {
 }
 
 
-_HOURS = r'[\d零〇一二两三四五六七八九十百]+(?:个)?(?:小时|钟头)'
-_READER = r'(?:这[台款个])?(?:电子放大镜|电子放大器|(?:电子|手持式?)?助视器)'
-_SELLER_RUNTIME = r'(?:卖家|商家|客服|店员)(?:只|仅)?(?:说|称|标称|宣传|写着|标注)'
-_BATTERY_COMPARISON = re.compile(
-    rf'(?P<quote>(?:{_SELLER_RUNTIME}\s*{_READER}|{_READER}[，,\s]*{_SELLER_RUNTIME})'
-    rf'[：“"\s]*(?P<advertised>(?:充(?:一次|1次)(?:电)?|满电|充满电)?(?:可以用|能用|可用|能撑|续航(?:长达|可达)?)?'
-    rf'(?:一整天|一天|全天|整天|{_HOURS})(?:续航)?)[”"]?)'
-    rf'[。；;，,\s]+(?P<lead>[^。！？?]{{0,20}}?)(?P<use>'
-    rf'(?:(?:把|将)?(?:屏幕)?亮度(?:调|开|设)(?:到|至|成)(?:最大|最高)|'
-    rf'(?:开|用|在|调到)?(?:最高亮度|最大亮度|高亮度?)(?:档|模式)?)'
-    rf'[，,\s]*(?:连续|持续|一直|不间断)(?:地)?(?:阅读|看书|读书|使用|看|读|用)?\s*{_HOURS})(?P<ask>[^。！？?]*[？?]?)')
+_HOURS = r'[\d零〇一二两三四五六七八九十百]+(?:个)?(?:半)?(?:小时|钟头)'
+_READER = r'(?:这[台款个])?(?:(?:电子)?放大[镜器]|(?:电子|手持式?)?助视器|阅读器|读字机|听书机)'
+_SELLER_RUNTIME = r'(?:卖家|商家|客服|店员)(?:只|仅)?(?:说|称|标称|宣传|写着|标注|回(?:复)?(?:我)?(?:一句)?)'
+_PAGE_RUNTIME = r'(?:宣传页|详情页|商品页|说明页|广告|包装)(?:上)?(?:写着?|标注|标称|宣传)'
+_RUNTIME_CLAIM = re.compile(
+    rf'(?:(?:{_SELLER_RUNTIME}|{_PAGE_RUNTIME})\s*(?:{_READER})?|{_READER}[，,\s]*(?:{_SELLER_RUNTIME}|{_PAGE_RUNTIME}))'
+    rf'[：“‘"\s]*(?P<advertised>(?:充(?:一次|1次)(?:电)?|满电|充满电)?(?:最长|标称)?'
+    rf'(?:可以用|能用|可用|能撑|用|续航(?:长达|可达)?)?(?:一整天|一天|全天|整天|从早到晚|{_HOURS})(?:续航)?)[”’"]?')
+_OPERATING_USE = re.compile(
+    rf'(?:(?:把|将)?(?:屏幕亮度|屏幕|亮度)(?:调|开|设|拉)(?:到|至|成)(?:最大|最高|高亮|顶)|'
+    rf'(?:开|用|在|调到)?(?:最高亮度|最大亮度|高亮度?)(?:档|模式)?|'
+    rf'(?:一直|持续|全程|同时)?(?:开启|开着|打开|使用)(?:补光灯?|照明|蓝牙|无线网络|语音朗读))'
+    rf'(?:[，,\s]*(?:我(?:想|要|得|打算))?(?:连续|持续|一直|不间断|连着?)'
+    rf'(?:地)?(?:阅读|看书|读书|使用|看|读|用)?\s*{_HOURS})?')
 
 
 def _battery_comparison(text):
-    """Match an unqualified runtime claim and the user's single, specific use case."""
-    match = _BATTERY_COMPARISON.fullmatch(text)
-    if not match:
+    """Extract two independent quoted spans, in either order, without assuming a SKU."""
+    if not re.search(_READER, text):
         return None
-    # Extra conditions, a negated requirement or another question need the full evidence path.
-    framing = match['lead'] + match['ask']
-    rest = re.sub(r'只凭这句话|仅凭这句话|光凭这个|凭这个|据此|能不能|能否|是否|够不够|能撑这么久|'
-                  r'够用|足够|确定|确认|需要|打算|计划|希望|如果|请问|这样|[我想要它就也能吗么呢行够，,？?\s]', '', framing)
-    return match if not rest else None
+    claim, use = _RUNTIME_CLAIM.search(text), _OPERATING_USE.search(text)
+    if not claim or not use:
+        return None
+    # Never use a partial claim (e.g. a quoted runtime with actual test conditions),
+    # or discard a second question, model identifier, negation or correction.
+    rest = text.replace(claim[0], '', 1).replace(use[0], '', 1)
+    framing = re.fullmatch(
+        rf'(?:(?:只|仅|单|光)?凭|这句话|这个|据此|能不能|能否|是否|够不够|能撑这么久|'
+        rf'够用|足够|确定|确认|判断|决定|可以|需要|打算|计划|希望|请问|这样|安排|'
+        rf'买(?:{_READER})|照那{_HOURS}|[可我想要得它就也能吗么呢行够来，,。；;？?\s])+', rest)
+    if framing:
+        return dict(quote=claim[0], advertised=claim['advertised'], use=use[0],
+                    seller=bool(re.search(_SELLER_RUNTIME, claim[0])))
+
+
+def runtime_material(text):
+    """An isolated, attributed endurance statement, without a SKU or measured operating mode."""
+    if (len(text) > 300 or len(re.findall(r'[?？]', text)) > 1
+            or re.search(r'[A-Za-z]|型号|系列|售价|价格|多少钱|同时问|另外|顺便|还想问|如果|假如|'
+                         r'实测|承重|充电时间|第[一二三四五六七八九十\d]+代', text)):
+        return None
+    clauses = re.split(r'[。？！?!；;，,]', text)
+    materials = [c.strip() for c in clauses if re.search(r'卖家|客服|商家|店员|宣传|广告|包装|参数|商品页|详情页|标称', c)]
+    if len(materials) != 1:
+        return None
+    claim = materials[0]
+    if (re.search(r'续航|满电|充电|小时|钟头|一天|一整天|从早到晚|半天|耐用', claim)
+            and not re.search(r'亮度|高亮|最亮|开着|开启|模式|补光|背光|蓝牙|联网|关机|待机', claim)):
+        return claim
+
+
+def runtime_answer(advertised, use):
+    check = '可以向卖家要相同使用条件下的实测续航。'
+    answer = (f'仅凭“{advertised}”不能确认在“{use}”的条件下够用。'
+              '这条说法没有交代测试时的亮度、功能开关等设置。' + check)
+    return answer, check
 
 
 def premise_question(text, current):
@@ -662,10 +700,15 @@ def premise_question(text, current):
         return None
     battery = _battery_comparison(text)
     if battery:
-        return ShoppingUpdate(category='magnifier', entry_mode='product', candidate_present=True, intent='attribute',
-            question_attribute='battery_life', needs=[Need(key='usage', value=battery['use'], quote=battery['use'])],
-            seller_claims=[SellerClaim(attribute='battery_life', value=battery['advertised'],
-                                       quote=battery['quote'], origin='seller_text')])
+        update = ShoppingUpdate(category=infer_category(text), entry_mode='product', candidate_present=True,
+            intent='attribute', question_attribute='battery_life',
+            needs=[Need(key='usage', value=battery['use'], quote=battery['use'])])
+        record = dict(attribute='battery_life', value=battery['advertised'], quote=battery['quote'])
+        if battery['seller']:
+            update.seller_claims.append(SellerClaim(**record, origin='seller_text'))
+        else:
+            update.details.append(ProductDetail(**record, origin='user_text'))
+        return update
     match = re.fullmatch(r'(?P<intro>[^。！？?；;]{0,60}?)(?P<value>支持中文(?:识别|朗读)?|铝合金)'
                          r'(?P<close>[”’」"]?)[。；;，,\s]+(?P<question>.+)', text)
     if not match:
@@ -1127,10 +1170,8 @@ def guide_reply(current: dict, reply: dict, update: ShoppingUpdate, text: str, f
         records = [*obj.get('seller_claims', []), *obj.get('details', [])]
         if records and all(r['quote'] == battery['quote'] and r['value'] == battery['advertised'] for r in records):
             current.update(dialogue_pending=None, product_guidance=None)
-            check = '可以向卖家要相同屏幕亮度下连续阅读的实测续航。'
-            answer = ('仅凭“' + battery['advertised'] + '”不能确定能否' + battery['use']
-                      + '。卖家没有说明测试亮度，也没说是否一直开着屏幕。' + check)
-            return current, dict(answer=answer, next_steps=[check], missing=['相同亮度下连续阅读的实测续航'], evidence=[])
+            answer, check = runtime_answer(battery['advertised'], battery['use'])
+            return current, dict(answer=answer, next_steps=[check], missing=['相同使用条件下的实测续航'], evidence=[])
     # A budget-only turn acknowledges the signed requirement without repeating product specifications.
     if budget_clause(text):
         budget = next((n.value for n in update.needs if n.key == 'budget'), None)
@@ -1480,6 +1521,8 @@ _BAG_SIZE = re.compile(
 
 
 CONSULTATION_ADVICE = {
+    'braille_display_sync': '先准备两条文字不同的消息，记住第二条独有的关键词。连好点显器后，从第一条切到第二条，摸读显示的文字。能摸到第二条的关键词，才说明显示跟上了。换文章、标题或行时也可以这样对照。',
+    'audio_resume': '先在一章中间记住一句话，再关机。开机后打开同一本书并播放，听正文是否接在刚才那句话附近。需要手动打开书也可以续播；只看是否自动播放，判断不了它有没有记住位置。',
     'cane_durability': '如果担心折叠接头用久了会松，可以先看一体式直杖。需要收进包里时，再比较折叠杖的接头结构；仅凭材质还排不出哪款更耐用。',
     'cane_pack': '经常要放进背包，可以先看折叠式探路杖。比较折好后连握柄和杖尖的收纳长度，再跟包里放得下的长度对照。',
     'cane_adjustment': '想调节使用时的杖长，可以先看伸缩杖，比较调节范围和锁紧方式。如果主要为了放进包里，折好后的总长更要紧。',
@@ -1524,6 +1567,17 @@ _ADVICE_REQUEST = re.compile(
     r'先看什么|先考虑|先选|先试哪|怎么选|哪种.{0,12}(?:方便|适合)|还(?:有必要|需要).{0,5}买|有没有必要|'
     r'(?:我没问|不是(?:在)?问).{1,40}(?:我想|我问|我是想)')
 
+# A hands-on question can ask what outcome to look for without using “怎么试”.
+_TRIAL_OUTCOME = re.compile(r'(?:听|摸|看|读|显示|播)(?:见|到|出|起来)?(?:什么|哪)|'
+                            r'(?:怎么|怎样|如何|才)(?:能|算|知道|确定|说明|看出|分辨)')
+_HOST_TERMS = re.compile(r'(?<![A-Za-z0-9_-])(?:Android|iOS|iPadOS|iPhone|iPad|TalkBack|VoiceOver|'
+                         r'Windows|macOS|NVDA|JAWS|MP3|DAISY|EPUB|USB)(?![A-Za-z0-9_-])|(?<=\d)\s*cm\b', re.I | re.ASCII)
+
+
+def asks_for_advice(text):
+    return bool(_ADVICE_REQUEST.search(text) or
+                (_TRIAL_OUTCOME.search(text) and re.search(r'试|才算|才知道|才说明', text)))
+
 
 def _trial_task(text):
     # Drop a discarded question, but keep the one the user actually asks next.
@@ -1548,13 +1602,13 @@ def consultation_category(text, current, *, followup=False):
     # "How can I test this?" is a different request from "is this model compatible?".
     # Keep named items and seller materials in verification even when the turn is mixed.
     trial = _trial_task(text)
-    advice_request = _ADVICE_REQUEST.search(text) or trial
+    advice_request = asks_for_advice(text) or trial
     if _PRODUCT_CHECK.search(text) and (not advice_request or re.search(
             r'这[台根款件]|那[台根款件]|卖家|商家|客服|型号|套餐|标注|参数|报价|售价|到手|开通|激活|剂量|用量|怎么吃', text)):
         return None
     # A file format or a length unit is not a model name. Any remaining Latin
     # identifier can refer to a product or SKU which must retain the evidence path.
-    if re.search(r'[A-Za-z]', re.sub(r'MP3|DAISY|EPUB|USB|(?<=\d)\s*cm', '', text, flags=re.I)):
+    if re.search(r'[A-Za-z]', _HOST_TERMS.sub('', text)):
         return None
     category = infer_category(text)
     if trial == 'test_tare':

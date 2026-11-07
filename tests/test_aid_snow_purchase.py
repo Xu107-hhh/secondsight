@@ -8,6 +8,14 @@ from test_task_service import image
 
 
 class SnowSkuRouteTests(unittest.IsolatedAsyncioTestCase):
+    async def test_attributed_model_can_be_reported_as_told_to_the_user(self):
+        complete = AsyncMock(side_effect=AssertionError('known seller model does not need model extraction'))
+        result = await TaskService(complete).process_turn(dict(scene='aid',
+            text='卖家告诉我这台是 Snow 12。我选的这个版本到手就可以朗读纸书吗？'))
+        self.assertIn('aid-zoomax-snow12-ocr-version', [s['source_id'] for s in result['evidence']])
+        self.assertIn('不能确认', result['answer'])
+        complete.assert_not_awaited()
+
     async def test_new_seller_model_is_not_overridden_by_the_same_old_snow_photo(self):
         for model in ('ABC', 'Snow 12 Pro'):
             with self.subTest(model=model):

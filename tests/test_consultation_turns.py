@@ -7,6 +7,16 @@ from test_task_service import image
 
 
 class ConsultationTurnTests(unittest.IsolatedAsyncioTestCase):
+    async def test_a_matched_trial_uses_observable_content_not_unverified_buttons_or_silence(self):
+        for text, topic, expected in (
+                ('想当场试盲文点显器翻页后是不是跟着手机走，怎么试？', 'braille_display_sync', '关键词'),
+                ('我去试听书机，怎么确认续播的位置？', 'audio_resume', '同一本书')):
+            raw = dict(topics=[topic], guidance=dict(quote='怎么', text='没有自动播放就说明不支持这个功能。'))
+            result = await TaskService(AsyncMock(return_value=json.dumps(raw))).process_turn(dict(scene='aid', text=text))
+            self.assertIn(expected, result['answer'])
+            self.assertNotIn('说明不支持', result['answer'])
+            self.assertEqual(result['meta']['llm_calls'], 1)
+
     async def test_supporting_body_weight_never_uses_an_unguarded_trial(self):
         for question in ('我腿没劲，想选根盲杖，能靠着它从椅子上站起来吗？',
                          '我想选一根结实的盲杖，起身时用它借力，怎么选？'):

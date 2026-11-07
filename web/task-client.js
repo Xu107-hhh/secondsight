@@ -7,6 +7,8 @@
   const PREFERENCES_KEY = 'secondsight_v2_preferences';
   const defaults = { font: 'normal', rate: 1, autoSpeak: true };
   const clone = value => JSON.parse(JSON.stringify(value));
+  let turnSequence = 0;
+  const nextTurnId = () => globalThis.crypto?.randomUUID?.() || `turn-${Date.now()}-${++turnSequence}-${Math.random().toString(36).slice(2)}`;
   function preferences(value) {
     return {
       font: ['normal', 'large', 'largest'].includes(value?.font) ? value.font : defaults.font,
@@ -83,6 +85,29 @@
   function createTaskClient(api, { onChange = () => {} } = {}) {
     let generation = 0; let controller = null; let state = null; let result = null;
     let busy = false; let error = ''; let failed = null; let history = []; let travelDraft = null;
+    let localExchanges = []; let unansweredUserTurns = [];
+    function rememberUserTurn({ text, turn_id = nextTurnId() }) {
+      if (text?.trim() && !unansweredUserTurns.some(turn => turn.turn_id === turn_id)) {
+        unansweredUserTurns = [...unansweredUserTurns, { turn_id, text: text.slice(0, 6000) }].slice(-6);
+      }
+      return turn_id;
+    }
+    function consumeUnanswered(payload) {
+      const accepted = new Set([payload.turn_id, ...(payload.unanswered_user_turns || []).map(turn => turn.turn_id)]);
+      unansweredUserTurns = unansweredUserTurns.filter(turn => !accepted.has(turn.turn_id));
+    }
+    function rememberExchange({ question, answer, image, id = nextTurnId(), user_turn_id }) {
+      if (!question?.trim() || !answer?.trim() || localExchanges.some(pair => pair.id === id)) return;
+      const frame = image?.id ? `【历史画面 ${image.id}；记录时间 ${new Date().toISOString()}；仅对应这张图，不代表新画面】` : '';
+      localExchanges = [...localExchanges, { id, user: (frame + question).slice(0, 1000), assistant: answer.slice(0, 1000) }].slice(-3);
+      if (user_turn_id) consumeUnanswered({ turn_id: user_turn_id });
+    }
+    function dialoguePayload(payload, turn_id = nextTurnId()) {
+      const unanswered_user_turns = clone(unansweredUserTurns.filter(turn => turn.turn_id !== turn_id));
+      if (payload.action === 'turn') rememberUserTurn({ text: payload.text, turn_id });
+      return { ...payload, dialogue_version: 1, turn_id, unanswered_user_turns,
+        conversation_context: localExchanges.flatMap(pair => [{ role: 'user', text: pair.user }, { role: 'assistant', text: pair.assistant }]) };
+    }
     const snapshot = () => ({ state, result, busy, error, travelDraft, canRetry: Boolean(failed), retryAction: failed?.action || null, history: [...history] });
     const emit = () => onChange(snapshot());
     function cancel() {
@@ -101,9 +126,16 @@
             throw new Error('行程草稿已失效，请重新补充行程。');
           }
           state = clone(data.state); travelDraft = clone(draft); busy = false; controller = null;
+          consumeUnanswered(payload);
           emit(); return clone(data);
         }
         state = clone(data.state); result = clone(data); busy = false; controller = null;
+        const text = String(data.message?.text ?? data.answer ?? '');
+        result.message = Object.freeze({ id: data.message?.id || data.message_id || payload.turn_id, text });
+        result.answer = text; result.speech = text;
+        consumeUnanswered(payload);
+        if (data.state?.dialogue) localExchanges = localExchanges.filter(pair => !(payload.conversation_context || []).some((entry, index, entries) =>
+          entry.role === 'user' && entry.text === pair.user && entries[index + 1]?.text === pair.assistant));
         if (payload.action === 'end') history = [];
         history.push({ text: payload.text, action: payload.action, result });
         emit(); return result;
@@ -115,17 +147,19 @@
       }
     }
     return {
-      snapshot, cancel, inputChanged: cancel,
-      saveSession: () => ({ state, result, error, failed, history, travelDraft }),
+      snapshot, cancel, inputChanged: cancel, rememberExchange, rememberUserTurn,
+      saveSession: () => ({ state, result, error, failed, history, travelDraft, localExchanges: clone(localExchanges), unansweredUserTurns: clone(unansweredUserTurns) }),
       restoreSession(saved) {
         cancel();
         state = saved?.state ?? null; result = saved?.result ?? null;
         error = saved?.error ?? ''; failed = saved?.failed ?? null;
         history = saved?.history ?? []; travelDraft = saved?.travelDraft ?? null;
+        localExchanges = clone(saved?.localExchanges ?? []);
+        unansweredUserTurns = clone(saved?.unansweredUserTurns ?? []);
         emit();
       },
       token: () => generation, isCurrent: token => token === generation,
-      newTask() { cancel(); state = null; result = null; error = ''; failed = null; history = []; emit(); },
+      newTask() { cancel(); state = null; result = null; error = ''; failed = null; history = []; localExchanges = []; unansweredUserTurns = []; emit(); },
       setTravelDraft({ upserts = [], remove_ids = [], missing = [], summary = '请确认行程条件。' } = {}) {
         if (!state || busy) return false;
         error = ''; failed = null;
@@ -135,16 +169,16 @@
       confirmTravelDraft({ upserts = [], remove_ids = [] } = {}) {
         if (!travelDraft || busy || travelDraft.task_id !== state?.id || travelDraft.base_revision !== state?.revision) return Promise.resolve(null);
         const travel_update = { task_id: state.id, base_revision: state.revision, upserts: clone(upserts), remove_ids: [...remove_ids] };
-        return run({ state: clone(state), text: '', images: [], action: 'turn', reuse_aid: false, travel_update });
+        return run(dialoguePayload({ state: clone(state), text: '', images: [], action: 'turn', reuse_aid: false, travel_update }));
       },
-      submit({ text = '', images = [], action = 'turn', reuse_aid = false, focus_image_id = null, scene, shopping_entry, travel_update, travel_info } = {}) {
+      submit({ text = '', images = [], action = 'turn', reuse_aid = false, focus_image_id = null, scene, shopping_entry, travel_update, travel_info, turn_id } = {}) {
         const payload = { state: clone(state), text, images: images.map(({ id, data_url, label }) => ({ id, data_url, label })), action, reuse_aid: reuse_aid === true };
         if (scene !== undefined) payload.scene = scene;
         if (shopping_entry !== undefined) payload.shopping_entry = shopping_entry;
         if (travel_update) payload.travel_update = clone(travel_update);
         if (action === 'travel_info' && travel_info) payload.travel_info = clone(travel_info);
         if (action === 'turn' && images.some(({ id }) => id === focus_image_id)) payload.focus_image_id = focus_image_id;
-        return run(payload);
+        return run(dialoguePayload(payload, turn_id));
       },
       retry() { return failed ? run(clone(failed)) : Promise.resolve(null); },
     };
