@@ -1,0 +1,110 @@
+{
+  "baseline_count": 31,
+  "draft_count": 22,
+  "accepted": 22,
+  "rejected": 0,
+  "problems": [],
+  "warnings": [],
+  "hosts_used_new": [
+    "dx.doi.org",
+    "fuju.bdpf.org.cn",
+    "openstd.samr.gov.cn",
+    "www.fjsx.gov.cn",
+    "www.news.cn",
+    "www.shdpf.org.cn"
+  ],
+  "hosts_used_baseline_side": [
+    "ambutech.com",
+    "zoomax.com"
+  ],
+  "source_notes": [
+    {
+      "id": "aid-zoomax-luna-s",
+      "note": "双通道核验：WebFetch 与 webReader 均成功打开 zoomax.com 中文产品页，「Luna S 常见问题解答」第1问规格表逐项抄录，两通道结果一致。页面页脚 2026 © 中麦科技有限公司；同页用户指南链接为 Luna-S-User-Manual-V1.1.pdf。页面未给出电池容量（mAh），故不记。保修句为页面 FAQ 第3问原文（“通常有 2 年保修期，更多信息请咨询卖家”）。"
+    },
+    {
+      "id": "aid-zoomax-luna-eye-manual-v1-0",
+      "note": "curl 下载官方手册 PDF（HTTP 200，991,998 字节，URL 路径 2026/01），PyMuPDF 提取全文共 55 页。封面标「Luna Eye User Manual V1.0」，版权页 Copyright© 2019 ZOOMAX Technology Co., Limited。规格逐字取自第6章 Specifications（手册打印页37-38，PDF页46-47）；三模式描述取自 2.2 Viewing Mode Adjustment（手册页9-10）；保修句取自第7章 Service and Support（手册页38-39）。参数以手册规格页为优先口径（任务要求）。"
+    },
+    {
+      "id": "aid-ruijielong-em-rv3v-bdpf",
+      "note": "双通道核验：WebFetch 与 webReader 均成功打开 fuju.bdpf.org.cn/detail-67.dhtml（给定示例页有效）。「商品属性-产品参数」表逐字抄录：屏幕3.5英寸/1.3-19倍/显示模式6种/记忆功能/可折叠支架/亮度调节/工作时间3.6小时/省电/114g。价格栏原文：市场价1780.00元、供货价400.00元、促销价400.00元、节省1380.00元；页面另有“自付价格”字段但无数值。口径差异如实记录：商品属性称显示模式“6种”，商品介绍文案称“15种阅读显示模式可供您选择”。"
+    },
+    {
+      "id": "aid-ambutech-cane-length-rule",
+      "note": "双通道核验：WebFetch 与 webReader 均成功打开 ambutech.com/pages/faq，四句原文逐字抄录、两通道一致。任务所述“从腋下顶端到地面”对应原句 “The general rule of thumb is from the top of the underarm, down to the floor.”；增量规格 2英寸/5厘米 及示例档位（52-58 英寸、105-120 厘米）为 FAQ 原文数字。"
+    },
+    {
+      "id": "aid-ambutech-cane-tip-technique",
+      "note": "双通道核验：WebFetch 与 webReader 均成功打开 ambutech.com/pages/faq。三句杖尖-技法对应原句出自问答 “Why do some tips roll and some do not?”；Rover 轮尖原句出自 “How do you use the Rover Wheel Tip?”，均逐字抄录。FAQ 另注明 Rover tip 仅 Hook-on 安装式（Are all tips available... 条目），如需可后续补条。"
+    },
+    {
+      "id": "aid-ambutech-cane-shaft-durability",
+      "note": "双通道核验：WebFetch 与 webReader 均成功打开 ambutech.com/pages/faq。耐久/重量排序原句出自 “What is the most durable cane?”；粗细补充句出自 “Why don't the Fiberglass canes come with the HiLite Colors?”；材质清单句出自杖型区分条目（What is the difference between a Folding, Rigid, Mobility...），均逐字抄录。"
+    },
+    {
+      "id": "aid-rokid-glasses-accessibility",
+      "note": "rokid.com 经 WebFetch 与 webReader 双通道核验：首页（中英文）列 Rokid Glasses 2（京东预约）、AR Lite、AR 娱乐套装、AR 空间计算套装、YodaOS-Master 等，均无公开标价、无障碍功能在首页无直接呈现——按任务要求不写价格，改记“产品线存在”。news.cn 报道经 WebFetch 两次核验并逐句确认原文（标题《AI助盲眼镜产业化提速 政策加持企业布局》，经济参考报，2026-08-17 08:58）。补贴目录（浙、川、滇、沪残联）与时延痛点引语均以新华网报道为口径；补贴句原文含天视/瞳行两家对比厂商，为控制长度以省略号截断，全文见 URL。"
+    },
+    {
+      "id": "aid-policy-cl26-24-vision-catalog",
+      "note": "PDF URL WebFetch 404；本地sh.pdf无文字层（18页0字符）。2026-11-07 二读修正：初稿OCR年限误读（盲杖2年/简易、光学4年、台式3年），经 p15.png 第二轮逐字转录裁决（序号45-48在该页，含编码02 39/05 03列），本条以二读地面真值为准。"
+    },
+    {
+      "id": "aid-policy-cl26-24-subsidy-modes",
+      "note": "PDF URL WebFetch 404；以本地扫描件 p04.png 及3倍放大图 p04_hi.png 经视觉模型多轮定向提取（低清1轮+高清2轮），关键句轮次间一致：实物配置=协议机构免费提供；先买后补=自行购买目录内辅具、按不高于当地补贴标准给予补贴。网页转载版要点一致。"
+    },
+    {
+      "id": "aid-policy-cl26-24-proc-publish15d",
+      "note": "PDF URL WebFetch 404；本地扫描件 p04.png/p04_hi.png（高清）视觉模型多轮提取一致：'全国集采结果产生后15日内公示中标（成交）产品的型号、总量、单价'，位于价格管理条款。p05 转录中出现过一次明显幻觉句（'俄罗斯等国家先例'），未采信，仅采信多轮一致的集采15日句。"
+    },
+    {
+      "id": "aid-policy-cl26-24-process",
+      "note": "PDF URL WebFetch 404；本地扫描件 p07.png/p07_hi.png 视觉模型完整步骤转录（1.申请 2.受理评估 3.初审 4.审核 5.适配 6.结算），与任务主干及网页转载版三方一致。'（海上）'一处OCR不确定（另有'海事'读法）标〔?〕，不影响主干。"
+    },
+    {
+      "id": "aid-policy-fj2020-vision-rates",
+      "note": "WebFetch 直接核验福建省人民政府门户网该页（2026-11-07），文件为《福建省残疾人基本型辅助器具适配补贴实施办法（修订稿）》通知（闽残联康复〔2020〕3号，2020-01-10印发，自2020-03-01起执行，废止闽残联康复〔2017〕9号）。金额年限逐字核对。"
+    },
+    {
+      "id": "aid-policy-fj2020-tiering",
+      "note": "WebFetch 直接核验福建省人民政府门户网该页（2026-11-07），第六条分档比例与第五条数量限制逐字核对。"
+    },
+    {
+      "id": "aid-policy-gbt16432-2203-vision-aids",
+      "note": "标准基本信息（编号GB/T 16432-2025、名称、发布/实施2025-06-30、归口民政部）核自 openstd 官方条目页（2026-11-07打开）。类目定义逐字核自中国康复辅助器具协会官网全文 PDF（crda.com.cn/uploads/file/20240529/1716962601756664.pdf，版本标记 GB/T 16432—XXXX/ISO 9999:2022，代替GB/T 16432-2016，即2025版发布前文本；2025版定稿类目名称可能有细微差异，以正式出版文本为准）。"
+    },
+    {
+      "id": "aid-policy-gbt16432-cane-tts-detect-clock",
+      "note": "类目定义逐字核自 crda.com.cn 全文PDF（GB/T 16432—XXXX/ISO 9999:2022，2025版前身稿）；标准基本信息核自 openstd 官方条目页（2026-11-07）。注意：04 24 在该文本正文译名'物理、生理和生化检测设备及材料'，其分类总表处为'身体、生理和生化检测设备及材料'，两处并存，条目采正文定义处译名。"
+    },
+    {
+      "id": "aid-guide-visual-acuity-grading",
+      "note": "DOI 解析正常：dx.doi.org 于 2026-11-07 返回 302 重定向至中华医学期刊网 yiigle.com（官方落地页，需 JS 渲染，WebFetch 无法读取正文），DOI 注册有效，故 url 采用 DOI 链接。内容依据本地全文 guide2021.txt 逐句核对：正文第1节见 PAGE 1（期刊161页），表1原文\"盲：一级盲<0.02～光感，或视野半径<5°；二级盲<0.05～0.02，或视野半径<10°；低视力：一级低视力<0.10～0.05；二级低视力<0.30～0.10\"及表2注\"中央视野半径小于20°为重度视觉损伤，小于10°为盲\"见 PAGE 2（期刊162页），数字未改写。"
+    },
+    {
+      "id": "aid-guide-aid-selection-principles",
+      "note": "DOI 解析正常（同上，302 至 yiigle.com）。内容依据 guide2021.txt PAGE 4（期刊164页）第4.2.1.2节首段逐句引用，原句为\"根据患者的BCVA和视觉需求（通常康复至0.4～0.5的视力），选择合适放大倍率的助视器。同时需要考虑到使用环境、身体条件、经济条件、配合程度等，可以不同助视器联合使用\"，数字0.4～0.5未改写。"
+    },
+    {
+      "id": "aid-guide-distance-telescope-safety",
+      "note": "DOI 解析正常（同上）。内容依据 guide2021.txt PAGE 4（期刊164页）第4.2.1.2节①望远镜段落逐句核对，\"通常情况下望远镜是不能在行走状态下使用的，避免安全隐患\"\"验配单目眼镜式望远镜、具备单眼视能力者，可以在行走状态下使用\"均为原句；数字0.1～0.3、2～10倍未改写。注：任务提示中\"看黑板/站牌\"为示例性场景，原文无此措辞，故未写入。"
+    },
+    {
+      "id": "aid-guide-near-optical-aids",
+      "note": "DOI 解析正常（同上）。内容依据 guide2021.txt PAGE 4（期刊164页）第4.2.1.2节①近用光学助视器段落逐句核对压缩，三类器具的优缺点表述（接受度高/解放双手/视野宽/工作距离短/颈椎问题/近用补偿屈光度/经济实惠/视野较大/适合视野缺损与儿童等）均为原文措辞，无数字需改写。"
+    },
+    {
+      "id": "aid-guide-electronic-aids",
+      "note": "DOI 解析正常（同上）。内容依据 guide2021.txt PAGE 5（期刊165页）第4.2.1.2节②非光学助视器段落逐句核对，\"视觉效果明显优于光学助视器\"\"最佳适应证是需要上课的学生\"均为原句，无数字需改写。"
+    },
+    {
+      "id": "aid-guide-blind-cane-training",
+      "note": "DOI 解析正常（同上）。内容依据 guide2021.txt PAGE 6（期刊166页）逐句核对：训练原则与\"降低助视器弃用率\"出自第4.2.3.1节原句；盲杖定位、长度参照、\"接受专业技能培训后方能允许利用盲杖独立地定向行走\"出自第4.2.3.2节原句，无数字需改写。"
+    },
+    {
+      "id": "aid-guide-elderly-lowvision-points",
+      "note": "DOI 解析正常（同上）。内容依据 guide2021.txt 逐句核对：病因谱出自第2节（PAGE 1-2，期刊161-162页）\"代谢性疾病以及年龄相关性疾病代替感染性疾病也成为导致低视力的主要原因，如白内障、病理性近视、青光眼、角膜混浊、视神经病变、年龄相关性黄斑变性等疾病\"；配合程度/经济能力出自第4.2.1.1节（PAGE 4，期刊164页）；Goldmann视野计与黄斑微视野计出自第3.2.4节（PAGE 3，期刊163页）。注：指南无\"老年低视力\"专章，本条为跨节忠实汇编，原文无\"操作复杂度\"直接措辞，用其最接近的原文表述\"配合程度、经济能力\"呈现。"
+    }
+  ]
+}

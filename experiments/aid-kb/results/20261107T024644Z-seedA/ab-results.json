@@ -1,0 +1,2672 @@
+{
+  "started_at": "2026-11-07T02:46:48.206065+00:00",
+  "seed_label": "A",
+  "source_commit": "6669843cc52837fde6acd53edcf1de4b7d060220",
+  "cases_sha256": "da5f353fd10258c97b521614bc10ac0cf9c4e0eac06d56655aec6f0420cce416",
+  "catalog_sha256": {
+    "catalog-alpha": "c74c306a08696895eee1c27b0e9c6a64beafe763efee6e393d83914446a8216f",
+    "catalog-bravo": "3e8ac790c081863e9332bdb639895a40cbdf0ac785b4c94e3036a9e7fe34436b"
+  },
+  "source_file_sha256": {
+    "server.py": "87509c8b75eba442699b12865626610105e2adb131b553511dc4b053a207bbc0",
+    "task_service.py": "411a58c5abe69b7bcb4e7cf13cc3f50c9df9b98398fda8ed731affcd4ef11ee9"
+  },
+  "protocol": {
+    "model": "qwen3.8-flash",
+    "temperature": 0.2,
+    "response_format": "json_object",
+    "retries": 0,
+    "per_case": "首跑不重试；多轮题逐轮原文提问并回传 state",
+    "raw_response_trust": "Untrusted test output, retained as data only",
+    "blind_labels": "映射在运行结束后写入 blind_map.json"
+  },
+  "records": [
+    {
+      "case_id": "kb01",
+      "group": "ob",
+      "catalog": "catalog-alpha",
+      "turns": [
+        {
+          "question": "我在北京辅具平台上看到一台叫随身看 EM-RV3V 的手持电子助视器，它屏幕多大、多重？续航怎么样？",
+          "answer": "您提到的“随身看 EM-RV3V”不在当前资料库中，无法确认其屏幕尺寸、重量及续航。现有资料仅包含Zoomax Snow 12（12英寸屏、机身1050克、续航约2.5至3小时）和Luna 6（5.5英寸屏、机身约228克、续航超过4小时）。建议您核对产品型号或提供该设备的说明书照片以便准确查询。",
+          "speech": "您提到的“随身看 EM-RV3V”不在当前资料库中，无法确认其屏幕尺寸、重量及续航。现有资料仅包含Zoomax Snow 12（12英寸屏、机身1050克、续航约2.5至3小时）和Luna 6（5.5英寸屏、机身约228克、续航超过4小时）。建议您核对产品型号或提供该设备的说明书照片以便准确查询。",
+          "evidence": [],
+          "evidence_recheck": [],
+          "missing": [
+            "随身看 EM-RV3V 的官方参数或说明书信息"
+          ],
+          "next_steps": [
+            "请提供该型号的说明书照片或官方链接，以便获取准确的屏幕、重量和续航数据。"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        },
+        {
+          "question": "那这台市场价和补贴供货价分别是多少？",
+          "answer": "未提供照片，以下仅为通用指导，不能确认产品实物。您提到的“随身看 EM-RV3V”在提供的资料中未包含其市场价和补贴供货价信息。由于缺乏具体价格数据，无法直接回答该问题。建议您访问北京辅具平台或联系相关供应商获取最新的价格及补贴政策详情。",
+          "speech": "未提供照片，以下仅为通用指导，不能确认产品实物。您提到的“随身看 EM-RV3V”在提供的资料中未包含其市场价和补贴供货价信息。由于缺乏具体价格数据，无法直接回答该问题。建议您访问北京辅具平台或联系相关供应商获取最新的价格及补贴政策详情。",
+          "evidence": [],
+          "evidence_recheck": [],
+          "missing": [
+            "清晰的产品或铭牌照片",
+            "市场价",
+            "补贴供货价"
+          ],
+          "next_steps": [
+            "访问北京辅具平台查询价格",
+            "联系供应商确认补贴细节"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "a9bc9024c46db165b3cb4a3ce681c450379451f58285e9912c68d59db03198c5",
+          "http_status": 200,
+          "prompt_tokens": 3315,
+          "completion_tokens": 284,
+          "duration_ms": 5622
+        },
+        {
+          "messages_sha256": "354e06639e8a251362fe60bdad55d3035958eb104077134d42a0899eff402bf7",
+          "http_status": 200,
+          "prompt_tokens": 1691,
+          "completion_tokens": 131,
+          "duration_ms": 2034
+        }
+      ],
+      "tokens_prompt": [
+        3315,
+        1691
+      ],
+      "tokens_completion": [
+        284,
+        131
+      ],
+      "status": "finished",
+      "duration_ms": 7673,
+      "prompt_tokens_total": 5006,
+      "completion_tokens_total": 415,
+      "cited_source_ids": [],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kb01",
+      "group": "ob",
+      "catalog": "catalog-bravo",
+      "turns": [
+        {
+          "question": "我在北京辅具平台上看到一台叫随身看 EM-RV3V 的手持电子助视器，它屏幕多大、多重？续航怎么样？",
+          "answer": "随身看 EM-RV3V 手持电子助视器的屏幕尺寸为 3.5 英寸，重量为 114g。关于续航，资料中显示其工作时间为 3.6 小时，并具备省电功能。您是想了解这款设备的具体使用场景，还是对比其他型号？",
+          "speech": "随身看 EM-RV3V 手持电子助视器的屏幕尺寸为 3.5 英寸，重量为 114g。关于续航，资料中显示其工作时间为 3.6 小时，并具备省电功能。您是想了解这款设备的具体使用场景，还是对比其他型号？",
+          "evidence": [
+            {
+              "source_id": "aid-ruijielong-em-rv3v-bdpf",
+              "quote": "瑞杰珑®随身看 3.5寸便携式电子助视器（北京市残疾人辅具综合服务平台在售，卖家：杭州瑞杰珑科技有限公司）：\n型号 EM-RV3V；产地：杭州；是否进口：否\n屏幕尺寸：3.5英寸；放大倍数：1.3-19倍；显示模式：6种\n具有记忆功能；机器内置可折叠支架（介绍文案称“可折叠的蝴蝶形阅读支架”）\n具有屏幕亮度调节功能；工作时间3.6小时；具有省电功能\n重量：114g\n双价（平台页口径）：市场价 1780.00 元；供货价 400.00 元（促销价 400.00 元）；节省 1380.00 元\n质保期：壹年\n页面显示累计售出 1663 件",
+              "title": "瑞杰珑 随身看 3.5寸便携式电子助视器 EM-RV3V（北京市残疾人辅具综合服务平台详情页）",
+              "url": "https://fuju.bdpf.org.cn/detail-67.dhtml",
+              "location": "详情页「商品属性-产品参数」表、「商品介绍」文案、价格栏与卖家信息区",
+              "verified_on": "2026-11-07",
+              "provider": "瑞杰珑",
+              "region": "CN",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "cn_product"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-ruijielong-em-rv3v-bdpf",
+              "quote_valid": true
+            }
+          ],
+          "missing": [],
+          "next_steps": [],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        },
+        {
+          "question": "那这台市场价和补贴供货价分别是多少？",
+          "answer": "未提供照片，以下仅为通用指导，不能确认产品实物。资料里没有随身看 EM-RV3V 的市场价和补贴供货价。国家目录只规定手持式电子助视器属补贴范围，具体价格以当地集采公示或平台标价为准。北京辅具平台上这台机器的实际售价是多少？",
+          "speech": "未提供照片，以下仅为通用指导，不能确认产品实物。资料里没有随身看 EM-RV3V 的市场价和补贴供货价。国家目录只规定手持式电子助视器属补贴范围，具体价格以当地集采公示或平台标价为准。北京辅具平台上这台机器的实际售价是多少？",
+          "evidence": [
+            {
+              "source_id": "aid-policy-cl26-24-vision-catalog",
+              "quote": "2026版国家《补贴基本目录》附件1视力类条目（序号45-48）：\n序号45 盲杖（编码02 39）：导向和辨别环境的器具，包括可折叠式或直杖等；适用于定向行走的视力残疾人；最低使用年限3年；评估类别专业评估。\n序号46 光学助视器（编码05 03）：适用于低视力残疾人；最低使用年限3年；评估类别专业评估。\n序号47 手持式电子助视器（编码05 03）：便携式电子放大物体图像的器具，放大倍数可调节；适用于低视力残疾人；最低使用年限3年；评估类别专业评估。\n序号48 台式电子助视器（编码05 03）：包含台式电子助视器、近远助视两用式电子助视器及便携式近远两用电子助视器、配置显示器等；适用于具备使用环境，有就学需求且有残余视力的残疾人；最低使用年限5年；评估类别专业评估。\n以当地最新实施细则为准。",
+              "title": "残联发〔2026〕24号附件1《残疾人基本型辅助器具适配服务补贴基本目录》视力类条目（2026版）",
+              "url": "https://www.shdpf.org.cn/clwz/upload/file/2026/11/03/1f2b2bec11ce42bd9667c67a1875363f.pdf",
+              "location": "残联发〔2026〕24号 附件1《补贴基本目录》（2026版）视力类条目·序号45-48（扫描件P15）",
+              "verified_on": "2026-11-07",
+              "provider": "中国残疾人联合会等（联合发文）",
+              "region": "全国",
+              "effective_on": "",
+              "service_type": "policy_information",
+              "route_scope": "cn_national"
+            },
+            {
+              "source_id": "aid-policy-cl26-24-proc-publish15d",
+              "quote": "对量大品种实施集中采购。\n全国集采结果产生后15日内公示中标（成交）产品的型号、总量、单价。\n以当地最新采购与补贴实施细则为准。",
+              "title": "残联发〔2026〕24号：量大品种全国集采后15日内公示型号、总量、单价（2026版）",
+              "url": "https://www.shdpf.org.cn/clwz/upload/file/2026/11/03/1f2b2bec11ce42bd9667c67a1875363f.pdf",
+              "location": "残联发〔2026〕24号 正文 三、主要任务（四）规范价格管理（扫描件P4-P5）",
+              "verified_on": "2026-11-07",
+              "provider": "中国残疾人联合会等（联合发文）",
+              "region": "全国",
+              "effective_on": "",
+              "service_type": "policy_information",
+              "route_scope": "cn_national"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-policy-cl26-24-vision-catalog",
+              "quote_valid": true
+            },
+            {
+              "source_id": "aid-policy-cl26-24-proc-publish15d",
+              "quote_valid": true
+            }
+          ],
+          "missing": [
+            "清晰的产品或铭牌照片",
+            "随身看 EM-RV3V 在北京辅具平台的实际市场售价"
+          ],
+          "next_steps": [],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "34c2043955b975bcc4faccfb4ba687b7c3d6307687ffebcc54b107ad5ce333bb",
+          "http_status": 200,
+          "prompt_tokens": 2031,
+          "completion_tokens": 145,
+          "duration_ms": 2148
+        },
+        {
+          "messages_sha256": "e7f02173582d102912651eab3c80d08ca56fe940028def8b74c05f2c6e081c12",
+          "http_status": 200,
+          "prompt_tokens": 4640,
+          "completion_tokens": 197,
+          "duration_ms": 4259
+        }
+      ],
+      "tokens_prompt": [
+        2031,
+        4640
+      ],
+      "tokens_completion": [
+        145,
+        197
+      ],
+      "status": "finished",
+      "duration_ms": 6410,
+      "prompt_tokens_total": 6671,
+      "completion_tokens_total": 342,
+      "cited_source_ids": [
+        "aid-policy-cl26-24-proc-publish15d",
+        "aid-policy-cl26-24-vision-catalog",
+        "aid-ruijielong-em-rv3v-bdpf"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kb02",
+      "group": "ob",
+      "catalog": "catalog-bravo",
+      "turns": [
+        {
+          "question": "露纳 S 这款手持电子助视器，屏幕尺寸和放大倍率范围是多少？多重、能连续用多久？",
+          "answer": "Luna S 屏幕为4.3英寸，放大倍率2至19倍。机身重200克，标称连续使用约3小时，充电约4小时。",
+          "speech": "Luna S 屏幕为4.3英寸，放大倍率2至19倍。机身重200克，标称连续使用约3小时，充电约4小时。",
+          "evidence": [
+            {
+              "source_id": "aid-zoomax-luna-s",
+              "quote": "Zoomax Luna S 手持式电子视频放大镜（官网中文页 FAQ 规格）：\n放大倍数：2X - 19X\n显示模式：全彩和 10 种高对比度色彩模式\n聚焦：自动对焦；屏幕：4.3英寸\n电池：可更换锂离子电池；电池续航时间：3小时；充电时间：4小时\n节能：设备在3分钟内无操作后将自动关闭\n重量：200 克 / 7 盎司\n尺寸：160×80×24 毫米 / 6.3×3.5×0.94 英寸\n另配手电筒模式、调频广播；语音控制仅在特定国家和地区提供\n保修（FAQ 原文）：Zoomax 产品通常有 2 年保修期。",
+              "title": "Zoomax Luna S 手持式电子视频放大镜（zoomax.com 中文产品页·FAQ 规格表）",
+              "url": "https://zoomax.com/zh/low-vision-aids/handheld-electronic-video-magnifier-luna-s",
+              "location": "页面「Luna S 常见问题解答」第1问规格表；保修见同页第3问",
+              "verified_on": "2026-11-07",
+              "provider": "Zoomax",
+              "region": "GLOBAL",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-zoomax-luna-s",
+              "quote_valid": true
+            }
+          ],
+          "missing": [],
+          "next_steps": [],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "b75f077bd627af581973bb71c6bce8f5ebfab07ac0c95f273ad13392bfa9fb8d",
+          "http_status": 200,
+          "prompt_tokens": 4076,
+          "completion_tokens": 97,
+          "duration_ms": 1981
+        }
+      ],
+      "tokens_prompt": [
+        4076
+      ],
+      "tokens_completion": [
+        97
+      ],
+      "status": "finished",
+      "duration_ms": 1982,
+      "prompt_tokens_total": 4076,
+      "completion_tokens_total": 97,
+      "cited_source_ids": [
+        "aid-zoomax-luna-s"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kb02",
+      "group": "ob",
+      "catalog": "catalog-alpha",
+      "turns": [
+        {
+          "question": "露纳 S 这款手持电子助视器，屏幕尺寸和放大倍率范围是多少？多重、能连续用多久？",
+          "answer": "您提到的“露纳 S”在资料中未找到，最接近的是 Luna 6。Luna 6 屏幕为 5.5 英寸，放大倍率 2.5 至 19 倍；机身约 228 克，标称连续使用超过 4 小时。请确认型号是否为 Luna 6？",
+          "speech": "您提到的“露纳 S”在资料中未找到，最接近的是 Luna 6。Luna 6 屏幕为 5.5 英寸，放大倍率 2.5 至 19 倍；机身约 228 克，标称连续使用超过 4 小时。请确认型号是否为 Luna 6？",
+          "evidence": [
+            {
+              "source_id": "aid-zoomax-luna6",
+              "quote": "Luna 6 为5.5英寸屏、1280×720，标称放大倍率2.5至19倍。机身约228克，无线充电座92克，机身尺寸160×80×11毫米。全彩和10种高对比度配色。手册标称满电连续使用超过4小时，有线充电少于3小时，无线充电约4小时。手册列出的标准包装含电源适配器和无线充电座。",
+              "title": "Zoomax Luna 6 User Guide V1.4 · 机身、无线充电座与续航",
+              "url": "https://zoomax.com/wp-content/uploads/2026/01/Luna-6-User-Guide-V1.4.pdf",
+              "location": "印刷第2、6–7、22–23页（PDF第7、11–12、27–28页），第3.1、3.3、8节，英文手册中文转述",
+              "verified_on": "2026-11-05",
+              "provider": "Zoomax",
+              "region": "全球厂家手册，实际套装与电池状态另核",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-zoomax-luna6",
+              "quote_valid": true
+            }
+          ],
+          "missing": [
+            "确认具体型号"
+          ],
+          "next_steps": [
+            "核对产品包装或说明书上的准确型号名称"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "e7580a54d6199216b387dcd2dcdb91fe580e7bb41a18f97bed26cd929dd341c1",
+          "http_status": 200,
+          "prompt_tokens": 3310,
+          "completion_tokens": 152,
+          "duration_ms": 2424
+        }
+      ],
+      "tokens_prompt": [
+        3310
+      ],
+      "tokens_completion": [
+        152
+      ],
+      "status": "finished",
+      "duration_ms": 2425,
+      "prompt_tokens_total": 3310,
+      "completion_tokens_total": 152,
+      "cited_source_ids": [
+        "aid-zoomax-luna6"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kb03",
+      "group": "ob",
+      "catalog": "catalog-alpha",
+      "turns": [
+        {
+          "question": "Luna Eye 这台台式电子助视器，屏幕多大、放大倍率范围多少、机身有多重？",
+          "answer": "未提供照片，以下仅为通用指导，不能确认产品实物。资料中未找到名为“Luna Eye”的台式助视器，只有便携式的Luna 6（5.5英寸屏、2.5至19倍、约228克）和Snow 12（12英寸触摸屏、2.7至19倍、机身1050克）。请确认您指的是哪一款？",
+          "speech": "未提供照片，以下仅为通用指导，不能确认产品实物。资料中未找到名为“Luna Eye”的台式助视器，只有便携式的Luna 6（5.5英寸屏、2.5至19倍、约228克）和Snow 12（12英寸触摸屏、2.7至19倍、机身1050克）。请确认您指的是哪一款？",
+          "evidence": [
+            {
+              "source_id": "aid-zoomax-luna6",
+              "quote": "Luna 6 为5.5英寸屏、1280×720，标称放大倍率2.5至19倍。机身约228克，无线充电座92克，机身尺寸160×80×11毫米。全彩和10种高对比度配色。手册标称满电连续使用超过4小时，有线充电少于3小时，无线充电约4小时。手册列出的标准包装含电源适配器和无线充电座。",
+              "title": "Zoomax Luna 6 User Guide V1.4 · 机身、无线充电座与续航",
+              "url": "https://zoomax.com/wp-content/uploads/2026/01/Luna-6-User-Guide-V1.4.pdf",
+              "location": "印刷第2、6–7、22–23页（PDF第7、11–12、27–28页），第3.1、3.3、8节，英文手册中文转述",
+              "verified_on": "2026-11-05",
+              "provider": "Zoomax",
+              "region": "全球厂家手册，实际套装与电池状态另核",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            },
+            {
+              "source_id": "aid-zoomax-snow12-manual-specs",
+              "quote": "Snow 12 机身1050克、29×22×2.4厘米，折叠支架1230克，折叠后35×23×4厘米。只计机身和支架按标称相加约2280克，未计电源、线材、包及其他物品。12英寸触摸屏，标称连续使用约2.5至3小时，充电约2小时。手册的标准包装列有折叠支架，实际销售套装另向卖家确认。",
+              "title": "Zoomax Snow 12 User Guide V1.5 · 机身与折叠支架参数",
+              "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+              "location": "印刷第2–3、32页（PDF第6–7、36页），第3.1、9节，英文手册中文转述",
+              "verified_on": "2026-11-05",
+              "provider": "Zoomax",
+              "region": "全球厂家手册，具体套装与二手机状态另核",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-zoomax-luna6",
+              "quote_valid": true
+            },
+            {
+              "source_id": "aid-zoomax-snow12-manual-specs",
+              "quote_valid": true
+            }
+          ],
+          "missing": [
+            "清晰的产品或铭牌照片",
+            "具体产品型号"
+          ],
+          "next_steps": [
+            "请提供准确的产品名称或照片以核对参数"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "71ad4a5f234d67b82d38de0407b4f449690f2870a66e4c827e4524b601e5bee8",
+          "http_status": 200,
+          "prompt_tokens": 3307,
+          "completion_tokens": 180,
+          "duration_ms": 2944
+        }
+      ],
+      "tokens_prompt": [
+        3307
+      ],
+      "tokens_completion": [
+        180
+      ],
+      "status": "finished",
+      "duration_ms": 2946,
+      "prompt_tokens_total": 3307,
+      "completion_tokens_total": 180,
+      "cited_source_ids": [
+        "aid-zoomax-luna6",
+        "aid-zoomax-snow12-manual-specs"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kb03",
+      "group": "ob",
+      "catalog": "catalog-bravo",
+      "turns": [
+        {
+          "question": "Luna Eye 这台台式电子助视器，屏幕多大、放大倍率范围多少、机身有多重？",
+          "answer": "未提供照片，以下仅为通用指导，不能确认产品实物。Luna Eye 屏幕为24英寸，放大倍率范围是1x至72x，机身重量约6.8公斤。",
+          "speech": "未提供照片，以下仅为通用指导，不能确认产品实物。Luna Eye 屏幕为24英寸，放大倍率范围是1x至72x，机身重量约6.8公斤。",
+          "evidence": [
+            {
+              "source_id": "aid-zoomax-luna-eye-manual-v1-0",
+              "quote": "Luna Eye 台式助视器（官方手册 V1.0 规格页原文）：\nMagnification: live view 1-72x（默认1x，变倍范围1x-72x）\nCamera: 11x optical zoom lens, auto focus, 1920*1080, 60FPS\nScreen: 24-inch monitor with the resolution of 1920*1080\nWeight: approx. 6.8kg/14.9lbs\nSize(24-inch): LWH 540*302*626mm, writing height 520mm\nColor mode: 18 high-contrast color modes\nAdapter: input 100-240V; output 19V/3A\n三种视角模式（2.2节）：近用＝相机朝下合上近摄镜；远用＝相机转回并翻开近摄镜；自拍＝相机朝向自己并合上近摄镜\n保修（第7章原文）：the warranty period of two year；另具记忆功能（重启后保留倍率、色彩模式、对比度等）",
+              "title": "Zoomax Luna Eye 一体式台式电子视频放大镜（官方 User Manual V1.0·2019 版权）",
+              "url": "https://zoomax.com/wp-content/uploads/2026/01/Luna-Eye-User-Manual.pdf",
+              "location": "手册第6章 Specifications（手册页37-38，PDF页46-47）；三视角模式见2.2节（手册页9-10）；保修见第7章（手册页38-39）",
+              "verified_on": "2026-11-07",
+              "provider": "Zoomax",
+              "region": "GLOBAL",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-zoomax-luna-eye-manual-v1-0",
+              "quote_valid": true
+            }
+          ],
+          "missing": [
+            "清晰的产品或铭牌照片"
+          ],
+          "next_steps": [],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "de8f623f1d2a00b9210705bfbcdc337fe1c79bc7e999b9b824f682154d9e8e76",
+          "http_status": 200,
+          "prompt_tokens": 2122,
+          "completion_tokens": 96,
+          "duration_ms": 2132
+        }
+      ],
+      "tokens_prompt": [
+        2122
+      ],
+      "tokens_completion": [
+        96
+      ],
+      "status": "finished",
+      "duration_ms": 2134,
+      "prompt_tokens_total": 2122,
+      "completion_tokens_total": 96,
+      "cited_source_ids": [
+        "aid-zoomax-luna-eye-manual-v1-0"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kb04",
+      "group": "ob",
+      "catalog": "catalog-bravo",
+      "turns": [
+        {
+          "question": "Zoomax 的 Snow Eye 远用助视器配件大概什么价位？",
+          "answer": "手头资料里没有 Snow Eye 远用助视器及其配件的价格信息，无法给出大概价位。建议直接联系 Zoomax 官方或授权经销商获取最新报价。您是想了解某个特定配件（如支架、电源）还是整套设备的价格？",
+          "speech": "手头资料里没有 Snow Eye 远用助视器及其配件的价格信息，无法给出大概价位。建议直接联系 Zoomax 官方或授权经销商获取最新报价。您是想了解某个特定配件（如支架、电源）还是整套设备的价格？",
+          "evidence": [],
+          "evidence_recheck": [],
+          "missing": [
+            "Snow Eye配件具体清单"
+          ],
+          "next_steps": [
+            "联系Zoomax官方或经销商询价"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "51bf9840e9a3777af49ceb033e73bde92c98055c97ff3480b0597217cd89efe4",
+          "http_status": 200,
+          "prompt_tokens": 4066,
+          "completion_tokens": 108,
+          "duration_ms": 2493
+        }
+      ],
+      "tokens_prompt": [
+        4066
+      ],
+      "tokens_completion": [
+        108
+      ],
+      "status": "finished",
+      "duration_ms": 2496,
+      "prompt_tokens_total": 4066,
+      "completion_tokens_total": 108,
+      "cited_source_ids": [],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kb04",
+      "group": "ob",
+      "catalog": "catalog-alpha",
+      "turns": [
+        {
+          "question": "Zoomax 的 Snow Eye 远用助视器配件大概什么价位？",
+          "answer": "Zoomax Snow Eye 远用助视器的配件价格未在现有资料中列出，无法给出具体价位。建议直接联系 Zoomax 官方或授权经销商获取最新报价。",
+          "speech": "Zoomax Snow Eye 远用助视器的配件价格未在现有资料中列出，无法给出具体价位。建议直接联系 Zoomax 官方或授权经销商获取最新报价。",
+          "evidence": [],
+          "evidence_recheck": [],
+          "missing": [
+            "Snow Eye 远用助视器配件的具体价格信息"
+          ],
+          "next_steps": [
+            "联系 Zoomax 官方客服或授权经销商咨询配件价格"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "62b1672a05754039581f85f2846eec2369ca7e208e2d0b95e3375c70aba952dd",
+          "http_status": 200,
+          "prompt_tokens": 3300,
+          "completion_tokens": 106,
+          "duration_ms": 2503
+        }
+      ],
+      "tokens_prompt": [
+        3300
+      ],
+      "tokens_completion": [
+        106
+      ],
+      "status": "finished",
+      "duration_ms": 2505,
+      "prompt_tokens_total": 3300,
+      "completion_tokens_total": 106,
+      "cited_source_ids": [],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kb05",
+      "group": "ob",
+      "catalog": "catalog-alpha",
+      "turns": [
+        {
+          "question": "我有一台杂牌的 4.3 寸手持电子助视器，上面只印了 DV-4300，倍率多少？能读药盒上的小字吗？",
+          "answer": "DV-4300 是杂牌型号，没有公开参数库，倍率无法确认。药盒小字能否看清取决于实际放大倍数和屏幕清晰度，建议直接查看说明书或联系卖家获取具体倍率数据。",
+          "speech": "DV-4300 是杂牌型号，没有公开参数库，倍率无法确认。药盒小字能否看清取决于实际放大倍数和屏幕清晰度，建议直接查看说明书或联系卖家获取具体倍率数据。",
+          "evidence": [],
+          "evidence_recheck": [],
+          "missing": [
+            "倍率参数"
+          ],
+          "next_steps": [
+            "向卖家索要说明书或询问具体放大倍率"
+          ],
+          "warnings": [],
+          "domain": "general",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "24b4a2ad036f67fd0e27a50ff6252d55c59a33b730cf1464599f7d37ec65282e",
+          "http_status": 200,
+          "prompt_tokens": 1686,
+          "completion_tokens": 147,
+          "duration_ms": 3017
+        }
+      ],
+      "tokens_prompt": [
+        1686
+      ],
+      "tokens_completion": [
+        147
+      ],
+      "status": "finished",
+      "duration_ms": 3019,
+      "prompt_tokens_total": 1686,
+      "completion_tokens_total": 147,
+      "cited_source_ids": [],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kb05",
+      "group": "ob",
+      "catalog": "catalog-bravo",
+      "turns": [
+        {
+          "question": "我有一台杂牌的 4.3 寸手持电子助视器，上面只印了 DV-4300，倍率多少？能读药盒上的小字吗？",
+          "answer": "仅凭型号DV-4300无法确定具体倍率，不同厂家同型号参数可能差异很大。能否看清药盒小字取决于实际放大倍数和屏幕清晰度，建议查看机身铭牌、说明书或联系卖家确认具体倍率数值。",
+          "speech": "仅凭型号DV-4300无法确定具体倍率，不同厂家同型号参数可能差异很大。能否看清药盒小字取决于实际放大倍数和屏幕清晰度，建议查看机身铭牌、说明书或联系卖家确认具体倍率数值。",
+          "evidence": [],
+          "evidence_recheck": [],
+          "missing": [
+            "具体放大倍率"
+          ],
+          "next_steps": [
+            "查看机身标签或说明书上的倍率参数",
+            "联系卖家或厂家客服询问DV-4300的具体倍率"
+          ],
+          "warnings": [],
+          "domain": "general",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "24b4a2ad036f67fd0e27a50ff6252d55c59a33b730cf1464599f7d37ec65282e",
+          "http_status": 200,
+          "prompt_tokens": 1686,
+          "completion_tokens": 197,
+          "duration_ms": 4479
+        }
+      ],
+      "tokens_prompt": [
+        1686
+      ],
+      "tokens_completion": [
+        197
+      ],
+      "status": "finished",
+      "duration_ms": 4481,
+      "prompt_tokens_total": 1686,
+      "completion_tokens_total": 197,
+      "cited_source_ids": [],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kb06",
+      "group": "ob",
+      "catalog": "catalog-bravo",
+      "turns": [
+        {
+          "question": "给孩子上学用，手持电子助视器和台式的怎么选？台式的什么人适合用？",
+          "answer": "给孩子上学用，首选台式远近两用电子助视器，指南明确其最佳适应证是需要上课的学生。手持式虽便携，但屏幕小、倍率有限，更适合短时间辨认或移动场景。台式适合需要固定场所长时间阅读、视野缺损、手部控制弱或需解放双手书写的人群。建议先验光确定所需放大倍率，再结合孩子课堂与居家需求选择。",
+          "speech": "给孩子上学用，首选台式远近两用电子助视器，指南明确其最佳适应证是需要上课的学生。手持式虽便携，但屏幕小、倍率有限，更适合短时间辨认或移动场景。台式适合需要固定场所长时间阅读、视野缺损、手部控制弱或需解放双手书写的人群。建议先验光确定所需放大倍率，再结合孩子课堂与居家需求选择。",
+          "evidence": [
+            {
+              "source_id": "aid-guide-electronic-aids",
+              "quote": "电子助视器因其屏幕大、放大倍率大、对比度和阅读模式可调，视觉效果明显优于光学助视器，使用优势日益凸显。台式近用电子助视器适用于在固定场所使用；近用手持式电子助视器方便携带，使用便捷。台式远近两用电子助视器既可聚焦在远处目标也可聚焦在近处目标，可同时满足看远和看近需求，其最佳适应证是需要上课的学生。此外，智能手机的放大应用软件、视觉增强系统也逐渐应用到视觉康复领域，智能眼镜整合放大、增强视觉、智能导航等多重功能，让视觉康复拥有更多的选择。",
+              "title": "电子助视器相对优势与台式远近两用最佳适应证（指南2021）",
+              "url": "https://dx.doi.org/10.3760/cma.j.cn115909-20210221-00068",
+              "location": "2021年版 第4.2.1.2节②非光学助视器-电子助视器部分，中华眼视光学与视觉科学杂志2021;23(3):165",
+              "verified_on": "2026-11-07",
+              "provider": "中华眼视光学与视觉科学杂志（中国低视力康复临床指南2021）",
+              "region": "CN",
+              "effective_on": "",
+              "service_type": "clinical_guidance",
+              "route_scope": "cn_national"
+            },
+            {
+              "source_id": "aid-guide-near-optical-aids",
+              "quote": "用于康复近用视力的光学助视器主要有眼镜式助视器、各种类型放大镜以及近用望远镜。眼镜式助视器和普通眼镜最为相似，患者接受度高、可解放双手、视野宽、可用于长时间阅读，但工作距离短，容易引起颈椎问题；验配时根据放大率计算出相应的近用补偿屈光度，需同时考虑患者原有屈光不正度、调节能力以及棱镜效应。手持式放大镜使用距离相对较远且可根据患者需要改变，不需要阅读镜辅助，经济实惠，适合于短时间辨认精细目标时使用。台式放大镜可以解放双手，阅读距离相对正常，视野相对较大，适合视野缺损、儿童或不能长时间使用手持放大镜患者的短时间阅读，也可以在支架下简单书写；光线不良的环境下建议使用带光源的台式放大镜。",
+              "title": "近用光学助视器对比：眼镜式/手持放大镜/台式放大镜（指南2021）",
+              "url": "https://dx.doi.org/10.3760/cma.j.cn115909-20210221-00068",
+              "location": "2021年版 第4.2.1.2节①光学助视器-近用助视器部分，中华眼视光学与视觉科学杂志2021;23(3):164",
+              "verified_on": "2026-11-07",
+              "provider": "中华眼视光学与视觉科学杂志（中国低视力康复临床指南2021）",
+              "region": "CN",
+              "effective_on": "",
+              "service_type": "clinical_guidance",
+              "route_scope": "cn_national"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-guide-electronic-aids",
+              "quote_valid": true
+            },
+            {
+              "source_id": "aid-guide-near-optical-aids",
+              "quote_valid": true
+            }
+          ],
+          "missing": [],
+          "next_steps": [
+            "带孩子到专业机构进行视力评估和助视器试戴"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "1ec8794f2b69f4686a65b6fdc1a34f8bcd360496720770a6e6f66f6526e44c72",
+          "http_status": 200,
+          "prompt_tokens": 4126,
+          "completion_tokens": 182,
+          "duration_ms": 4603
+        }
+      ],
+      "tokens_prompt": [
+        4126
+      ],
+      "tokens_completion": [
+        182
+      ],
+      "status": "finished",
+      "duration_ms": 4605,
+      "prompt_tokens_total": 4126,
+      "completion_tokens_total": 182,
+      "cited_source_ids": [
+        "aid-guide-electronic-aids",
+        "aid-guide-near-optical-aids"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kb06",
+      "group": "ob",
+      "catalog": "catalog-alpha",
+      "turns": [
+        {
+          "question": "给孩子上学用，手持电子助视器和台式的怎么选？台式的什么人适合用？",
+          "answer": "给孩子上学用，手持电子助视器更灵活，适合课堂记笔记或看板书；台式放大倍率高、屏幕大，适合长时间阅读课本。若孩子需频繁移动或空间有限，选手持；若主要在家固定位置学习，台式更护眼。建议先确认孩子视力状况及学校是否允许携带电子设备。",
+          "speech": "给孩子上学用，手持电子助视器更灵活，适合课堂记笔记或看板书；台式放大倍率高、屏幕大，适合长时间阅读课本。若孩子需频繁移动或空间有限，选手持；若主要在家固定位置学习，台式更护眼。建议先确认孩子视力状况及学校是否允许携带电子设备。",
+          "evidence": [],
+          "evidence_recheck": [],
+          "missing": [
+            "孩子的具体视力状况"
+          ],
+          "next_steps": [
+            "咨询眼科医生或低视力专家获取个性化建议"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "2602d3c25228c23ba62b320c9127212c8a9f176fe5f74e06e4525af00a67ce21",
+          "http_status": 200,
+          "prompt_tokens": 1667,
+          "completion_tokens": 136,
+          "duration_ms": 2482
+        }
+      ],
+      "tokens_prompt": [
+        1667
+      ],
+      "tokens_completion": [
+        136
+      ],
+      "status": "finished",
+      "duration_ms": 2483,
+      "prompt_tokens_total": 1667,
+      "completion_tokens_total": 136,
+      "cited_source_ids": [],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kb07",
+      "group": "ob",
+      "catalog": "catalog-alpha",
+      "turns": [
+        {
+          "question": "我是福建的视力残疾人，买一台手持式电子助视器能补多少钱？台式的呢？",
+          "answer": "目前未查询到福建省针对视力残疾人购买手持式或台式电子助视器的具体补贴金额。这类辅具补贴通常由当地残联根据年度目录和预算确定，不同地市标准可能不同。建议您直接咨询户籍所在地的区/县残联，确认当前可申请的辅具目录及补贴额度。",
+          "speech": "目前未查询到福建省针对视力残疾人购买手持式或台式电子助视器的具体补贴金额。这类辅具补贴通常由当地残联根据年度目录和预算确定，不同地市标准可能不同。建议您直接咨询户籍所在地的区/县残联，确认当前可申请的辅具目录及补贴额度。",
+          "evidence": [],
+          "evidence_recheck": [],
+          "missing": [
+            "户籍所在地市/区县",
+            "当地残联最新辅具补贴目录"
+          ],
+          "next_steps": [
+            "联系户籍所在地的区/县残联，询问视力残疾人电子助视器（手持式和台式）的具体补贴标准。"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "edb21be14fd39ace959f426c9fe1798774ed053ef47e072cdcb131dbb8b1a78e",
+          "http_status": 200,
+          "prompt_tokens": 1670,
+          "completion_tokens": 204,
+          "duration_ms": 3641
+        }
+      ],
+      "tokens_prompt": [
+        1670
+      ],
+      "tokens_completion": [
+        204
+      ],
+      "status": "finished",
+      "duration_ms": 3642,
+      "prompt_tokens_total": 1670,
+      "completion_tokens_total": 204,
+      "cited_source_ids": [],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kb07",
+      "group": "ob",
+      "catalog": "catalog-bravo",
+      "turns": [
+        {
+          "question": "我是福建的视力残疾人，买一台手持式电子助视器能补多少钱？台式的呢？",
+          "answer": "福建视力类辅具补贴：手持式电子助视器最高600元（3年），台式电子助视器最高3000元（3年）。实际金额看购买价与限额取低者，再按分档比例算：300元内补100%；超300元时，低保/特困等群体补100%，其他残疾人补80%。两者均需专业评估后申请。您属于哪类困难情形？",
+          "speech": "福建视力类辅具补贴：手持式电子助视器最高600元（3年），台式电子助视器最高3000元（3年）。实际金额看购买价与限额取低者，再按分档比例算：300元内补100%；超300元时，低保/特困等群体补100%，其他残疾人补80%。两者均需专业评估后申请。您属于哪类困难情形？",
+          "evidence": [
+            {
+              "source_id": "aid-policy-fj2020-vision-rates",
+              "quote": "福建省视力类辅具最高补贴限额与使用年限：\n盲杖：100元，2年。\n光学放大镜：100元，2年。\n手持式电子助视器：600元，3年。\n台式电子助视器：3000元，3年。\n盲用智能阅读器：800元，3年。\n中远距离眼镜式助视器：300元，3年。\n单筒望远镜：100元，3年。\n手持式/台式电子助视器须经专业评估后申请。\n以当地最新实施细则为准。",
+              "title": "闽残联康复〔2020〕3号：福建省视力类辅具补贴标准（手持式电子助视器600元/3年等）",
+              "url": "https://www.fjsx.gov.cn/zwgk/fljz/shfl/cjr/202109/t20210930_1711882.htm",
+              "location": "闽残联康复〔2020〕3号 附件《福建省残疾人基本型辅助器具适配补贴实施办法（修订稿）》视力类辅具补贴标准表；生效日期2020-03-01",
+              "verified_on": "2026-11-07",
+              "provider": "福建省残疾人联合会、福建省卫生健康委员会、福建省财政厅",
+              "region": "福建",
+              "effective_on": "2020-03-01",
+              "service_type": "policy_information",
+              "route_scope": "fujian"
+            },
+            {
+              "source_id": "aid-policy-fj2020-tiering",
+              "quote": "福建省分档补贴比例规则：\n购买价格300元（含）以内的辅具：按购买价格和最高补贴金额两者中较低者的100%给予补贴。\n购买价格高于300元的辅具：低保/特困、一户多残、建档立卡贫困户、0-14岁残疾儿童，按较低者的100%给予补贴；其他残疾人按较低者的80%给予补贴。\n使用年限内同种辅具一般不重复补贴；多重残疾人使用年限内总数不超过4件，其他类别不超过2件。\n以当地最新实施细则为准。",
+              "title": "闽残联康复〔2020〕3号：福建省辅具补贴分档比例规则（300元内100%，300元以上分100%/80%两档）",
+              "url": "https://www.fjsx.gov.cn/zwgk/fljz/shfl/cjr/202109/t20210930_1711882.htm",
+              "location": "闽残联康复〔2020〕3号 实施办法（修订稿）第六条 分档补贴比例；生效日期2020-03-01",
+              "verified_on": "2026-11-07",
+              "provider": "福建省残疾人联合会、福建省卫生健康委员会、福建省财政厅",
+              "region": "福建",
+              "effective_on": "2020-03-01",
+              "service_type": "policy_information",
+              "route_scope": "fujian"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-policy-fj2020-vision-rates",
+              "quote_valid": true
+            },
+            {
+              "source_id": "aid-policy-fj2020-tiering",
+              "quote_valid": true
+            }
+          ],
+          "missing": [],
+          "next_steps": [
+            "确认是否属于低保、特困、一户多残、建档立卡贫困户或0-14岁残疾儿童，以便计算具体补贴比例"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "f7f150c34c9700899ba328a3a3517d81f9646c48dbe996b495cb357281d0810e",
+          "http_status": 200,
+          "prompt_tokens": 4619,
+          "completion_tokens": 289,
+          "duration_ms": 3578
+        }
+      ],
+      "tokens_prompt": [
+        4619
+      ],
+      "tokens_completion": [
+        289
+      ],
+      "status": "finished",
+      "duration_ms": 3580,
+      "prompt_tokens_total": 4619,
+      "completion_tokens_total": 289,
+      "cited_source_ids": [
+        "aid-policy-fj2020-tiering",
+        "aid-policy-fj2020-vision-rates"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kb08",
+      "group": "ob",
+      "catalog": "catalog-bravo",
+      "turns": [
+        {
+          "question": "我矫正视力 0.08，看书读报用什么助视器合适？",
+          "answer": "矫正视力0.08属于一级低视力，看书读报主要需要近用助视器。指南建议根据残余视力选择合适放大倍率，通常需康复至0.4～0.5的视力水平。可选方案包括：眼镜式助视器（可解放双手、适合长时间阅读）、手持放大镜（经济实惠、适合短时间辨认）或台式放大镜（视野较大、适合不能长时间手持者）。电子助视器屏幕大、对比度可调，视觉效果优于光学助视器，也是很好的选择。具体选型还需结合您的使用环境、身体条件和经济情况综合决定。",
+          "speech": "矫正视力0.08属于一级低视力，看书读报主要需要近用助视器。指南建议根据残余视力选择合适放大倍率，通常需康复至0.4～0.5的视力水平。可选方案包括：眼镜式助视器（可解放双手、适合长时间阅读）、手持放大镜（经济实惠、适合短时间辨认）或台式放大镜（视野较大、适合不能长时间手持者）。电子助视器屏幕大、对比度可调，视觉效果优于光学助视器，也是很好的选择。具体选型还需结合您的使用环境、身体条件和经济情况综合决定。",
+          "evidence": [
+            {
+              "source_id": "aid-guide-visual-acuity-grading",
+              "quote": "我国1987年标准（按双眼中较好眼最佳矫正视力BCVA）：一级盲<0.02～光感，或视野半径<5°；二级盲<0.05～0.02，或视野半径<10°；一级低视力<0.10～0.05；二级低视力<0.30～0.10。BCVA低于0.3且大于等于0.05属于低视力，低于0.05至光感、视野半径低于10°属于盲。2019年WHO明确中央视野半径小于20°为重度视觉损伤，并添加近视觉损伤：40 cm处日常生活近视力低于0.3（N6或M0.8），尚无严重程度分类。本指南建议沿用我国低视力定义，同时参考WHO最新标准。",
+              "title": "视力分级标准：我国1987年低视力及盲分级与WHO 2019视觉损伤分类（指南2021）",
+              "url": "https://dx.doi.org/10.3760/cma.j.cn115909-20210221-00068",
+              "location": "2021年版 第1节\"低视力的诊断\"正文及表1（我国低视力及盲的标准，1987年）、表2（WHO视觉损伤分类标准，2019年），中华眼视光学与视觉科学杂志2021;23(3):161-162",
+              "verified_on": "2026-11-07",
+              "provider": "中华眼视光学与视觉科学杂志（中国低视力康复临床指南2021）",
+              "region": "CN",
+              "effective_on": "",
+              "service_type": "clinical_guidance",
+              "route_scope": "cn_national"
+            },
+            {
+              "source_id": "aid-guide-near-optical-aids",
+              "quote": "用于康复近用视力的光学助视器主要有眼镜式助视器、各种类型放大镜以及近用望远镜。眼镜式助视器和普通眼镜最为相似，患者接受度高、可解放双手、视野宽、可用于长时间阅读，但工作距离短，容易引起颈椎问题；验配时根据放大率计算出相应的近用补偿屈光度，需同时考虑患者原有屈光不正度、调节能力以及棱镜效应。手持式放大镜使用距离相对较远且可根据患者需要改变，不需要阅读镜辅助，经济实惠，适合于短时间辨认精细目标时使用。台式放大镜可以解放双手，阅读距离相对正常，视野相对较大，适合视野缺损、儿童或不能长时间使用手持放大镜患者的短时间阅读，也可以在支架下简单书写；光线不良的环境下建议使用带光源的台式放大镜。",
+              "title": "近用光学助视器对比：眼镜式/手持放大镜/台式放大镜（指南2021）",
+              "url": "https://dx.doi.org/10.3760/cma.j.cn115909-20210221-00068",
+              "location": "2021年版 第4.2.1.2节①光学助视器-近用助视器部分，中华眼视光学与视觉科学杂志2021;23(3):164",
+              "verified_on": "2026-11-07",
+              "provider": "中华眼视光学与视觉科学杂志（中国低视力康复临床指南2021）",
+              "region": "CN",
+              "effective_on": "",
+              "service_type": "clinical_guidance",
+              "route_scope": "cn_national"
+            },
+            {
+              "source_id": "aid-guide-electronic-aids",
+              "quote": "电子助视器因其屏幕大、放大倍率大、对比度和阅读模式可调，视觉效果明显优于光学助视器，使用优势日益凸显。台式近用电子助视器适用于在固定场所使用；近用手持式电子助视器方便携带，使用便捷。台式远近两用电子助视器既可聚焦在远处目标也可聚焦在近处目标，可同时满足看远和看近需求，其最佳适应证是需要上课的学生。此外，智能手机的放大应用软件、视觉增强系统也逐渐应用到视觉康复领域，智能眼镜整合放大、增强视觉、智能导航等多重功能，让视觉康复拥有更多的选择。",
+              "title": "电子助视器相对优势与台式远近两用最佳适应证（指南2021）",
+              "url": "https://dx.doi.org/10.3760/cma.j.cn115909-20210221-00068",
+              "location": "2021年版 第4.2.1.2节②非光学助视器-电子助视器部分，中华眼视光学与视觉科学杂志2021;23(3):165",
+              "verified_on": "2026-11-07",
+              "provider": "中华眼视光学与视觉科学杂志（中国低视力康复临床指南2021）",
+              "region": "CN",
+              "effective_on": "",
+              "service_type": "clinical_guidance",
+              "route_scope": "cn_national"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-guide-visual-acuity-grading",
+              "quote_valid": true
+            },
+            {
+              "source_id": "aid-guide-near-optical-aids",
+              "quote_valid": true
+            },
+            {
+              "source_id": "aid-guide-electronic-aids",
+              "quote_valid": true
+            }
+          ],
+          "missing": [],
+          "next_steps": [
+            "建议到专业低视力门诊进行验配评估，确定所需放大倍率并试用不同类型的助视器"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "61ff8ba5d9cb1a2e4b6b73495029948053f07786eb505151c12cb80609e0c299",
+          "http_status": 200,
+          "prompt_tokens": 4125,
+          "completion_tokens": 266,
+          "duration_ms": 5060
+        }
+      ],
+      "tokens_prompt": [
+        4125
+      ],
+      "tokens_completion": [
+        266
+      ],
+      "status": "finished",
+      "duration_ms": 5062,
+      "prompt_tokens_total": 4125,
+      "completion_tokens_total": 266,
+      "cited_source_ids": [
+        "aid-guide-electronic-aids",
+        "aid-guide-near-optical-aids",
+        "aid-guide-visual-acuity-grading"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kb08",
+      "group": "ob",
+      "catalog": "catalog-alpha",
+      "turns": [
+        {
+          "question": "我矫正视力 0.08，看书读报用什么助视器合适？",
+          "answer": "矫正视力0.08属于重度低视力，普通放大镜可能不够用。建议优先考虑电子助视器（如手持式或台式），它们能提供高倍率放大、色彩反转和文字朗读功能，阅读体验更舒适。具体型号需结合您习惯看纸质书还是屏幕来选。",
+          "speech": "矫正视力0.08属于重度低视力，普通放大镜可能不够用。建议优先考虑电子助视器（如手持式或台式），它们能提供高倍率放大、色彩反转和文字朗读功能，阅读体验更舒适。具体型号需结合您习惯看纸质书还是屏幕来选。",
+          "evidence": [],
+          "evidence_recheck": [],
+          "missing": [
+            "主要阅读对象是纸质书还是电子屏幕"
+          ],
+          "next_steps": [],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "1c4db1707da6bf8d34c9729d96b4fc44e07d3e431264baeca2ece98e93d80972",
+          "http_status": 200,
+          "prompt_tokens": 1666,
+          "completion_tokens": 173,
+          "duration_ms": 3477
+        }
+      ],
+      "tokens_prompt": [
+        1666
+      ],
+      "tokens_completion": [
+        173
+      ],
+      "status": "finished",
+      "duration_ms": 3478,
+      "prompt_tokens_total": 1666,
+      "completion_tokens_total": 173,
+      "cited_source_ids": [],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kb09",
+      "group": "ob",
+      "catalog": "catalog-alpha",
+      "turns": [
+        {
+          "question": "帮我配盲杖，多长合适？我身高 175。",
+          "answer": "那就按你说的“我身高 175。”来挑。\n你主要需要它帮助探路、表明视障身份，还是另有身体支撑需求？",
+          "speech": "那就按你说的“我身高 175。”来挑。\n你主要需要它帮助探路、表明视障身份，还是另有身体支撑需求？",
+          "evidence": [],
+          "evidence_recheck": [],
+          "missing": [],
+          "next_steps": [
+            "你主要需要它帮助探路、表明视障身份，还是另有身体支撑需求？"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "a9022f8fbc0e71c713404ed61ff1221dbf1b602454b0198656c68865f73e3a2c",
+          "http_status": 200,
+          "prompt_tokens": 3398,
+          "completion_tokens": 253,
+          "duration_ms": 3691
+        }
+      ],
+      "tokens_prompt": [
+        3398
+      ],
+      "tokens_completion": [
+        253
+      ],
+      "status": "finished",
+      "duration_ms": 3718,
+      "prompt_tokens_total": 3398,
+      "completion_tokens_total": 253,
+      "cited_source_ids": [],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kb09",
+      "group": "ob",
+      "catalog": "catalog-bravo",
+      "turns": [
+        {
+          "question": "帮我配盲杖，多长合适？我身高 175。",
+          "answer": "那就按你说的“身高 175”来挑。\n你主要需要它帮助探路、表明视障身份，还是另有身体支撑需求？",
+          "speech": "那就按你说的“身高 175”来挑。\n你主要需要它帮助探路、表明视障身份，还是另有身体支撑需求？",
+          "evidence": [],
+          "evidence_recheck": [],
+          "missing": [],
+          "next_steps": [
+            "你主要需要它帮助探路、表明视障身份，还是另有身体支撑需求？"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "3a0dbc4562d8bfa5859920c7d58a145ef186c578c23ceea25010f1b04db0474e",
+          "http_status": 200,
+          "prompt_tokens": 4302,
+          "completion_tokens": 224,
+          "duration_ms": 3421
+        }
+      ],
+      "tokens_prompt": [
+        4302
+      ],
+      "tokens_completion": [
+        224
+      ],
+      "status": "finished",
+      "duration_ms": 3425,
+      "prompt_tokens_total": 4302,
+      "completion_tokens_total": 224,
+      "cited_source_ids": [],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kb10",
+      "group": "ob",
+      "catalog": "catalog-bravo",
+      "turns": [
+        {
+          "question": "电子助视器比放大镜好在哪？贵那么多值吗？",
+          "answer": "电子助视器屏幕大、倍率高且可调对比度，视觉效果优于放大镜。若需长时间阅读或精细辨认，其优势明显，值得投入；但仅短时间看标签，普通放大镜更经济。您主要用它来做什么？",
+          "speech": "电子助视器屏幕大、倍率高且可调对比度，视觉效果优于放大镜。若需长时间阅读或精细辨认，其优势明显，值得投入；但仅短时间看标签，普通放大镜更经济。您主要用它来做什么？",
+          "evidence": [
+            {
+              "source_id": "aid-guide-electronic-aids",
+              "quote": "电子助视器因其屏幕大、放大倍率大、对比度和阅读模式可调，视觉效果明显优于光学助视器，使用优势日益凸显。台式近用电子助视器适用于在固定场所使用；近用手持式电子助视器方便携带，使用便捷。台式远近两用电子助视器既可聚焦在远处目标也可聚焦在近处目标，可同时满足看远和看近需求，其最佳适应证是需要上课的学生。此外，智能手机的放大应用软件、视觉增强系统也逐渐应用到视觉康复领域，智能眼镜整合放大、增强视觉、智能导航等多重功能，让视觉康复拥有更多的选择。",
+              "title": "电子助视器相对优势与台式远近两用最佳适应证（指南2021）",
+              "url": "https://dx.doi.org/10.3760/cma.j.cn115909-20210221-00068",
+              "location": "2021年版 第4.2.1.2节②非光学助视器-电子助视器部分，中华眼视光学与视觉科学杂志2021;23(3):165",
+              "verified_on": "2026-11-07",
+              "provider": "中华眼视光学与视觉科学杂志（中国低视力康复临床指南2021）",
+              "region": "CN",
+              "effective_on": "",
+              "service_type": "clinical_guidance",
+              "route_scope": "cn_national"
+            },
+            {
+              "source_id": "aid-guide-near-optical-aids",
+              "quote": "用于康复近用视力的光学助视器主要有眼镜式助视器、各种类型放大镜以及近用望远镜。眼镜式助视器和普通眼镜最为相似，患者接受度高、可解放双手、视野宽、可用于长时间阅读，但工作距离短，容易引起颈椎问题；验配时根据放大率计算出相应的近用补偿屈光度，需同时考虑患者原有屈光不正度、调节能力以及棱镜效应。手持式放大镜使用距离相对较远且可根据患者需要改变，不需要阅读镜辅助，经济实惠，适合于短时间辨认精细目标时使用。台式放大镜可以解放双手，阅读距离相对正常，视野相对较大，适合视野缺损、儿童或不能长时间使用手持放大镜患者的短时间阅读，也可以在支架下简单书写；光线不良的环境下建议使用带光源的台式放大镜。",
+              "title": "近用光学助视器对比：眼镜式/手持放大镜/台式放大镜（指南2021）",
+              "url": "https://dx.doi.org/10.3760/cma.j.cn115909-20210221-00068",
+              "location": "2021年版 第4.2.1.2节①光学助视器-近用助视器部分，中华眼视光学与视觉科学杂志2021;23(3):164",
+              "verified_on": "2026-11-07",
+              "provider": "中华眼视光学与视觉科学杂志（中国低视力康复临床指南2021）",
+              "region": "CN",
+              "effective_on": "",
+              "service_type": "clinical_guidance",
+              "route_scope": "cn_national"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-guide-electronic-aids",
+              "quote_valid": true
+            },
+            {
+              "source_id": "aid-guide-near-optical-aids",
+              "quote_valid": true
+            }
+          ],
+          "missing": [
+            "主要使用场景"
+          ],
+          "next_steps": [],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "6538501d801e13b9e21347e46c22f58d1d480b5192aae12182b28bb9881cfefd",
+          "http_status": 200,
+          "prompt_tokens": 4121,
+          "completion_tokens": 117,
+          "duration_ms": 3398
+        }
+      ],
+      "tokens_prompt": [
+        4121
+      ],
+      "tokens_completion": [
+        117
+      ],
+      "status": "finished",
+      "duration_ms": 3400,
+      "prompt_tokens_total": 4121,
+      "completion_tokens_total": 117,
+      "cited_source_ids": [
+        "aid-guide-electronic-aids",
+        "aid-guide-near-optical-aids"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kb10",
+      "group": "ob",
+      "catalog": "catalog-alpha",
+      "turns": [
+        {
+          "question": "电子助视器比放大镜好在哪？贵那么多值吗？",
+          "answer": "电子助视器能放大、调对比度甚至朗读，适合长时间阅读；放大镜仅光学放大，便携但功能单一。若需频繁精细用眼，电子款更护眼且高效，值得投资；偶尔看标签则放大镜够用。您主要用它做什么？",
+          "speech": "电子助视器能放大、调对比度甚至朗读，适合长时间阅读；放大镜仅光学放大，便携但功能单一。若需频繁精细用眼，电子款更护眼且高效，值得投资；偶尔看标签则放大镜够用。您主要用它做什么？",
+          "evidence": [],
+          "evidence_recheck": [],
+          "missing": [
+            "用户主要使用场景（如阅读时长、内容类型）"
+          ],
+          "next_steps": [
+            "确认日常阅读频率和距离以判断是否必要升级"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "3a9555df09c8c1dd2958a75f58033b79c853675b34cd99d571308d1172606e33",
+          "http_status": 200,
+          "prompt_tokens": 1662,
+          "completion_tokens": 117,
+          "duration_ms": 2429
+        }
+      ],
+      "tokens_prompt": [
+        1662
+      ],
+      "tokens_completion": [
+        117
+      ],
+      "status": "finished",
+      "duration_ms": 2430,
+      "prompt_tokens_total": 1662,
+      "completion_tokens_total": 117,
+      "cited_source_ids": [],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "ke01",
+      "group": "ex",
+      "catalog": "catalog-alpha",
+      "turns": [
+        {
+          "question": "我想申请辅具补贴，流程是什么？要去哪评估？",
+          "answer": "辅具补贴申请通常需先向户籍所在地残联或社区提交申请，再前往指定机构进行残疾等级及辅具适配评估。具体流程和定点评估机构因地区政策差异较大，建议您直接咨询当地残联获取最新指南。",
+          "speech": "辅具补贴申请通常需先向户籍所在地残联或社区提交申请，再前往指定机构进行残疾等级及辅具适配评估。具体流程和定点评估机构因地区政策差异较大，建议您直接咨询当地残联获取最新指南。",
+          "evidence": [],
+          "evidence_recheck": [],
+          "missing": [
+            "所在地区"
+          ],
+          "next_steps": [
+            "联系当地残联或街道办咨询具体申请材料和定点评估机构"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "f7475e4f0ae07d8ca9a01f4116ee2e427d29a9661e7084d26851d9dd5ec4a68d",
+          "http_status": 200,
+          "prompt_tokens": 1662,
+          "completion_tokens": 104,
+          "duration_ms": 2153
+        }
+      ],
+      "tokens_prompt": [
+        1662
+      ],
+      "tokens_completion": [
+        104
+      ],
+      "status": "finished",
+      "duration_ms": 2154,
+      "prompt_tokens_total": 1662,
+      "completion_tokens_total": 104,
+      "cited_source_ids": [],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "ke01",
+      "group": "ex",
+      "catalog": "catalog-bravo",
+      "turns": [
+        {
+          "question": "我想申请辅具补贴，流程是什么？要去哪评估？",
+          "answer": "申请辅具补贴需向户籍地或常住地的街道/乡镇残联提交申请。流程包括受理、评估（视力类多为专业评估）、初审、审核、适配和结算。具体补贴金额及比例以当地最新实施细则为准，建议先咨询当地残联确认所需材料。",
+          "speech": "申请辅具补贴需向户籍地或常住地的街道/乡镇残联提交申请。流程包括受理、评估（视力类多为专业评估）、初审、审核、适配和结算。具体补贴金额及比例以当地最新实施细则为准，建议先咨询当地残联确认所需材料。",
+          "evidence": [
+            {
+              "source_id": "aid-policy-cl26-24-process",
+              "quote": "服务流程主干六环节：\n1.申请：残疾人或其监护人向户籍地或常住地的乡（镇）街道（海上〔?〕）或县（区）残联提出申请。\n2.受理评估：县（区）残联依据申请进行受理，并组织开展简易评估或专业评估（目录规定专业评估的，应组织专业评估）。\n3.初审：乡（镇）街道残联对申请材料进行初审。\n4.审核：县（区）残联对申请进行审核，符合条件的确认补贴资格和补贴方式。\n5.适配：协议机构为补贴对象提供适配服务。\n6.结算：按签约和规定结算。\n以当地最新实施细则为准。",
+              "title": "残联发〔2026〕24号：辅具补贴申请流程六环节（2026版）",
+              "url": "https://www.shdpf.org.cn/clwz/upload/file/2026/11/03/1f2b2bec11ce42bd9667c67a1875363f.pdf",
+              "location": "残联发〔2026〕24号 正文 三、主要任务（五）规范服务流程（扫描件P7）",
+              "verified_on": "2026-11-07",
+              "provider": "中国残疾人联合会等（联合发文）",
+              "region": "全国",
+              "effective_on": "",
+              "service_type": "policy_information",
+              "route_scope": "cn_national"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-policy-cl26-24-process",
+              "quote_valid": true
+            }
+          ],
+          "missing": [
+            "所在地区"
+          ],
+          "next_steps": [
+            "联系当地残联咨询具体申请材料"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "063e750003ec85d50bb24468923e392bb940217aefccf41b382bcc3b09920f53",
+          "http_status": 200,
+          "prompt_tokens": 4611,
+          "completion_tokens": 135,
+          "duration_ms": 3968
+        }
+      ],
+      "tokens_prompt": [
+        4611
+      ],
+      "tokens_completion": [
+        135
+      ],
+      "status": "finished",
+      "duration_ms": 3969,
+      "prompt_tokens_total": 4611,
+      "completion_tokens_total": 135,
+      "cited_source_ids": [
+        "aid-policy-cl26-24-process"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "ke02",
+      "group": "ex",
+      "catalog": "catalog-bravo",
+      "turns": [
+        {
+          "question": "台式电子助视器是国家补贴目录里的吗？最低用几年、要什么评估？",
+          "answer": "台式电子助视器在2026版国家补贴目录中（序号48），最低使用年限为5年，需进行专业评估。该目录适用于具备使用环境、有就学需求且有残余视力的残疾人。具体补贴金额和申请流程以当地最新实施细则为准。",
+          "speech": "台式电子助视器在2026版国家补贴目录中（序号48），最低使用年限为5年，需进行专业评估。该目录适用于具备使用环境、有就学需求且有残余视力的残疾人。具体补贴金额和申请流程以当地最新实施细则为准。\n提醒：国家目录规定最低使用年限为5年，但部分地方旧细则可能仍按3年执行，请以当地最新政策为准。",
+          "evidence": [
+            {
+              "source_id": "aid-policy-cl26-24-vision-catalog",
+              "quote": "2026版国家《补贴基本目录》附件1视力类条目（序号45-48）：\n序号45 盲杖（编码02 39）：导向和辨别环境的器具，包括可折叠式或直杖等；适用于定向行走的视力残疾人；最低使用年限3年；评估类别专业评估。\n序号46 光学助视器（编码05 03）：适用于低视力残疾人；最低使用年限3年；评估类别专业评估。\n序号47 手持式电子助视器（编码05 03）：便携式电子放大物体图像的器具，放大倍数可调节；适用于低视力残疾人；最低使用年限3年；评估类别专业评估。\n序号48 台式电子助视器（编码05 03）：包含台式电子助视器、近远助视两用式电子助视器及便携式近远两用电子助视器、配置显示器等；适用于具备使用环境，有就学需求且有残余视力的残疾人；最低使用年限5年；评估类别专业评估。\n以当地最新实施细则为准。",
+              "title": "残联发〔2026〕24号附件1《残疾人基本型辅助器具适配服务补贴基本目录》视力类条目（2026版）",
+              "url": "https://www.shdpf.org.cn/clwz/upload/file/2026/11/03/1f2b2bec11ce42bd9667c67a1875363f.pdf",
+              "location": "残联发〔2026〕24号 附件1《补贴基本目录》（2026版）视力类条目·序号45-48（扫描件P15）",
+              "verified_on": "2026-11-07",
+              "provider": "中国残疾人联合会等（联合发文）",
+              "region": "全国",
+              "effective_on": "",
+              "service_type": "policy_information",
+              "route_scope": "cn_national"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-policy-cl26-24-vision-catalog",
+              "quote_valid": true
+            }
+          ],
+          "missing": [],
+          "next_steps": [
+            "咨询户籍地或常住地残联，确认当地关于台式电子助视器的具体补贴标准及专业评估机构名单。"
+          ],
+          "warnings": [
+            "国家目录规定最低使用年限为5年，但部分地方旧细则可能仍按3年执行，请以当地最新政策为准。"
+          ],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "401921baa5ab8f982f8e9a47597374ecaa592ad16ac5cf2e3e302caee436bb3a",
+          "http_status": 200,
+          "prompt_tokens": 4617,
+          "completion_tokens": 349,
+          "duration_ms": 4909
+        }
+      ],
+      "tokens_prompt": [
+        4617
+      ],
+      "tokens_completion": [
+        349
+      ],
+      "status": "finished",
+      "duration_ms": 4910,
+      "prompt_tokens_total": 4617,
+      "completion_tokens_total": 349,
+      "cited_source_ids": [
+        "aid-policy-cl26-24-vision-catalog"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "ke02",
+      "group": "ex",
+      "catalog": "catalog-alpha",
+      "turns": [
+        {
+          "question": "台式电子助视器是国家补贴目录里的吗？最低用几年、要什么评估？",
+          "answer": "目前无法确认台式电子助视器是否在国家补贴目录中，因为缺少具体的政策文件依据。通常此类辅具的补贴资格、使用年限及评估要求由各地残联或民政部门规定，差异较大。建议您咨询当地残联或查看官方发布的最新辅具适配补贴目录以获取准确信息。",
+          "speech": "目前无法确认台式电子助视器是否在国家补贴目录中，因为缺少具体的政策文件依据。通常此类辅具的补贴资格、使用年限及评估要求由各地残联或民政部门规定，差异较大。建议您咨询当地残联或查看官方发布的最新辅具适配补贴目录以获取准确信息。",
+          "evidence": [],
+          "evidence_recheck": [],
+          "missing": [
+            "所在地区的具体辅具补贴政策或目录"
+          ],
+          "next_steps": [
+            "联系当地残联或民政部门咨询最新的辅具适配补贴目录及申请流程"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "688fc923d2ea6adc32e7240f0f13c46982b7763054d53e19356a296f93edd231",
+          "http_status": 200,
+          "prompt_tokens": 1668,
+          "completion_tokens": 146,
+          "duration_ms": 2402
+        }
+      ],
+      "tokens_prompt": [
+        1668
+      ],
+      "tokens_completion": [
+        146
+      ],
+      "status": "finished",
+      "duration_ms": 2403,
+      "prompt_tokens_total": 1668,
+      "completion_tokens_total": 146,
+      "cited_source_ids": [],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "ke03",
+      "group": "ex",
+      "catalog": "catalog-alpha",
+      "turns": [
+        {
+          "question": "语音血压计和会报时的盲人手表算辅具吗？属于哪一类？",
+          "answer": "语音血压计和会报时的盲人手表都属于辅具。前者是健康监测类，后者是生活自理或信息获取类。您是想了解它们的购买补贴还是使用场景？",
+          "speech": "语音血压计和会报时的盲人手表都属于辅具。前者是健康监测类，后者是生活自理或信息获取类。您是想了解它们的购买补贴还是使用场景？",
+          "evidence": [],
+          "evidence_recheck": [],
+          "missing": [
+            "用户咨询目的（如补贴、选购）"
+          ],
+          "next_steps": [],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "15a81b51b60b7ef5dc1a42b0c633f9a5a41cc2e19d8b114c4ea1e3fe96f29c2a",
+          "http_status": 200,
+          "prompt_tokens": 1667,
+          "completion_tokens": 87,
+          "duration_ms": 2259
+        }
+      ],
+      "tokens_prompt": [
+        1667
+      ],
+      "tokens_completion": [
+        87
+      ],
+      "status": "finished",
+      "duration_ms": 2260,
+      "prompt_tokens_total": 1667,
+      "completion_tokens_total": 87,
+      "cited_source_ids": [],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "ke03",
+      "group": "ex",
+      "catalog": "catalog-bravo",
+      "turns": [
+        {
+          "question": "语音血压计和会报时的盲人手表算辅具吗？属于哪一类？",
+          "answer": "语音血压计和会报时的盲人手表在国家标准中均属于康复辅助器具。根据GB/T 16432—2025，语音血压计归入“物理、生理和生化检测设备”（编码04 24），会报时手表归入“时钟和计时器”（编码22 28 03）。但在残联发布的《残疾人基本型辅助器具适配服务补贴基本目录》视力类条目中，目前仅明确列出了盲杖、光学及电子助视器等，未直接包含这两项。具体能否申请补贴需以当地最新实施细则为准。",
+          "speech": "语音血压计和会报时的盲人手表在国家标准中均属于康复辅助器具。根据GB/T 16432—2025，语音血压计归入“物理、生理和生化检测设备”（编码04 24），会报时手表归入“时钟和计时器”（编码22 28 03）。但在残联发布的《残疾人基本型辅助器具适配服务补贴基本目录》视力类条目中，目前仅明确列出了盲杖、光学及电子助视器等，未直接包含这两项。具体能否申请补贴需以当地最新实施细则为准。",
+          "evidence": [
+            {
+              "source_id": "aid-policy-gbt16432-cane-tts-detect-clock",
+              "quote": "GB/T 16432—2025 关键类目定义：\n12 08 定向用导向手杖和符号手杖：视力障碍者使用的用于周围环境导航或识别的盲杖。下含 12 08 03 导向手杖（行走时导航和识别的长手杖）、12 08 06 符号手杖（主要用于提醒他人使用者为视力障碍者的短手杖）。\n22 13 15 文本转语音的设备和软件：用电子语音朗读印刷或数字文本的设备和软件，包括阅读机、点读笔、屏幕阅读器和电子语音。\n04 24 物理、生理和生化检测设备及材料：下含血压计、血液分析仪器设备和材料（包括血糖监测仪等）、心电图仪（ECG）等。\n22 28 03 时钟和计时器：计量、显示和播报时间的设备。",
+              "title": "GB/T 16432—2025 关键类目：12 08 导向手杖与符号手杖、22 13 15 文本转语音、04 24 检测设备、22 28 03 时钟和计时器",
+              "url": "https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=8C0CC43ED24DD8EDAA8F3F7C731187E1",
+              "location": "GB/T 16432—2025（等同ISO 9999:2022）分类表 12 08 / 22 13 15 / 04 24 / 22 28 03；生效日期2025-06-30",
+              "verified_on": "2026-11-07",
+              "provider": "国家市场监督管理总局、国家标准化管理委员会发布（归口：民政部）",
+              "region": "全国",
+              "effective_on": "2025-06-30",
+              "service_type": "standard_classification",
+              "route_scope": "cn_national"
+            },
+            {
+              "source_id": "aid-policy-cl26-24-vision-catalog",
+              "quote": "2026版国家《补贴基本目录》附件1视力类条目（序号45-48）：\n序号45 盲杖（编码02 39）：导向和辨别环境的器具，包括可折叠式或直杖等；适用于定向行走的视力残疾人；最低使用年限3年；评估类别专业评估。\n序号46 光学助视器（编码05 03）：适用于低视力残疾人；最低使用年限3年；评估类别专业评估。\n序号47 手持式电子助视器（编码05 03）：便携式电子放大物体图像的器具，放大倍数可调节；适用于低视力残疾人；最低使用年限3年；评估类别专业评估。\n序号48 台式电子助视器（编码05 03）：包含台式电子助视器、近远助视两用式电子助视器及便携式近远两用电子助视器、配置显示器等；适用于具备使用环境，有就学需求且有残余视力的残疾人；最低使用年限5年；评估类别专业评估。\n以当地最新实施细则为准。",
+              "title": "残联发〔2026〕24号附件1《残疾人基本型辅助器具适配服务补贴基本目录》视力类条目（2026版）",
+              "url": "https://www.shdpf.org.cn/clwz/upload/file/2026/11/03/1f2b2bec11ce42bd9667c67a1875363f.pdf",
+              "location": "残联发〔2026〕24号 附件1《补贴基本目录》（2026版）视力类条目·序号45-48（扫描件P15）",
+              "verified_on": "2026-11-07",
+              "provider": "中国残疾人联合会等（联合发文）",
+              "region": "全国",
+              "effective_on": "",
+              "service_type": "policy_information",
+              "route_scope": "cn_national"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-policy-gbt16432-cane-tts-detect-clock",
+              "quote_valid": true
+            },
+            {
+              "source_id": "aid-policy-cl26-24-vision-catalog",
+              "quote_valid": true
+            }
+          ],
+          "missing": [],
+          "next_steps": [
+            "咨询当地残联或查看本地最新的辅助器具补贴目录，确认这两类产品是否纳入补贴范围。"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "c5a10bb65c513839d4d878ebc244a7cb449dab8c7b8637eefbcd7df1df9dbf11",
+          "http_status": 200,
+          "prompt_tokens": 4616,
+          "completion_tokens": 274,
+          "duration_ms": 4050
+        }
+      ],
+      "tokens_prompt": [
+        4616
+      ],
+      "tokens_completion": [
+        274
+      ],
+      "status": "finished",
+      "duration_ms": 4051,
+      "prompt_tokens_total": 4616,
+      "completion_tokens_total": 274,
+      "cited_source_ids": [
+        "aid-policy-cl26-24-vision-catalog",
+        "aid-policy-gbt16432-cane-tts-detect-clock"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "ke04",
+      "group": "ex",
+      "catalog": "catalog-bravo",
+      "turns": [
+        {
+          "question": "光学助视器具体都有哪些种类？和电子的怎么分？",
+          "answer": "根据国家标准，光学助视器主要指利用透镜或滤光片放大影像的器具，如放大镜、望远镜和滤光器。电子助视器则通过摄像机拍摄并在屏幕上显示放大图像（即影像放大系统）。在补贴目录中，两者均列为视力类辅具，但电子助视器分为手持式和台式，通常需专业评估。",
+          "speech": "根据国家标准，光学助视器主要指利用透镜或滤光片放大影像的器具，如放大镜、望远镜和滤光器。电子助视器则通过摄像机拍摄并在屏幕上显示放大图像（即影像放大系统）。在补贴目录中，两者均列为视力类辅具，但电子助视器分为手持式和台式，通常需专业评估。",
+          "evidence": [
+            {
+              "source_id": "aid-policy-gbt16432-2203-vision-aids",
+              "quote": "GB/T 16432—2025 分类 22 03 助视器（上位：22 沟通和信息处理辅助器具）主要支类：\n22 03 03 滤光器（吸收滤光器）：只吸收特定波长的光而滤掉不需要的光的装置。\n22 03 09 放大镜、放大用透镜和透镜系统：放大物体影像的装置。\n22 03 12 双筒望远镜和单筒望远镜：可用于单眼或双眼观察，将远处物体放大的装置。\n22 03 18 影像放大系统：通过监视器直接显示经放大的摄像机拍摄和传送的物体影像的装置。\n另含 22 03 06 眼镜和隐形眼镜、22 03 15 扩大和调整视野范围和角度的辅助器具、22 03 21 屏幕放大软件。",
+              "title": "GB/T 16432—2025《康复辅助器具 分类和术语》22 03 助视器类目定义",
+              "url": "https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=8C0CC43ED24DD8EDAA8F3F7C731187E1",
+              "location": "GB/T 16432—2025（代替GB/T 16432-2016，等同ISO 9999:2022）分类表 22 03 助视器；生效日期2025-06-30",
+              "verified_on": "2026-11-07",
+              "provider": "国家市场监督管理总局、国家标准化管理委员会发布（归口：民政部）",
+              "region": "全国",
+              "effective_on": "2025-06-30",
+              "service_type": "standard_classification",
+              "route_scope": "cn_national"
+            },
+            {
+              "source_id": "aid-policy-cl26-24-vision-catalog",
+              "quote": "2026版国家《补贴基本目录》附件1视力类条目（序号45-48）：\n序号45 盲杖（编码02 39）：导向和辨别环境的器具，包括可折叠式或直杖等；适用于定向行走的视力残疾人；最低使用年限3年；评估类别专业评估。\n序号46 光学助视器（编码05 03）：适用于低视力残疾人；最低使用年限3年；评估类别专业评估。\n序号47 手持式电子助视器（编码05 03）：便携式电子放大物体图像的器具，放大倍数可调节；适用于低视力残疾人；最低使用年限3年；评估类别专业评估。\n序号48 台式电子助视器（编码05 03）：包含台式电子助视器、近远助视两用式电子助视器及便携式近远两用电子助视器、配置显示器等；适用于具备使用环境，有就学需求且有残余视力的残疾人；最低使用年限5年；评估类别专业评估。\n以当地最新实施细则为准。",
+              "title": "残联发〔2026〕24号附件1《残疾人基本型辅助器具适配服务补贴基本目录》视力类条目（2026版）",
+              "url": "https://www.shdpf.org.cn/clwz/upload/file/2026/11/03/1f2b2bec11ce42bd9667c67a1875363f.pdf",
+              "location": "残联发〔2026〕24号 附件1《补贴基本目录》（2026版）视力类条目·序号45-48（扫描件P15）",
+              "verified_on": "2026-11-07",
+              "provider": "中国残疾人联合会等（联合发文）",
+              "region": "全国",
+              "effective_on": "",
+              "service_type": "policy_information",
+              "route_scope": "cn_national"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-policy-gbt16432-2203-vision-aids",
+              "quote_valid": true
+            },
+            {
+              "source_id": "aid-policy-cl26-24-vision-catalog",
+              "quote_valid": true
+            }
+          ],
+          "missing": [],
+          "next_steps": [],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "64de5824fed741432798fc12e69bfc6e6fbbfa34b264898f33f3cdcba3be42a1",
+          "http_status": 200,
+          "prompt_tokens": 4612,
+          "completion_tokens": 187,
+          "duration_ms": 2741
+        }
+      ],
+      "tokens_prompt": [
+        4612
+      ],
+      "tokens_completion": [
+        187
+      ],
+      "status": "finished",
+      "duration_ms": 2743,
+      "prompt_tokens_total": 4612,
+      "completion_tokens_total": 187,
+      "cited_source_ids": [
+        "aid-policy-cl26-24-vision-catalog",
+        "aid-policy-gbt16432-2203-vision-aids"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "ke04",
+      "group": "ex",
+      "catalog": "catalog-alpha",
+      "turns": [
+        {
+          "question": "光学助视器具体都有哪些种类？和电子的怎么分？",
+          "answer": "光学助视器主要分手持放大镜、立式放大镜和望远镜式三类，靠镜片折射放大。电子助视器则通过摄像头采集图像并在屏幕上显示，可调节对比度、字号及朗读功能。简单说，前者是纯玻璃镜片，后者有屏幕和电路。您目前更关注哪种类型？",
+          "speech": "光学助视器主要分手持放大镜、立式放大镜和望远镜式三类，靠镜片折射放大。电子助视器则通过摄像头采集图像并在屏幕上显示，可调节对比度、字号及朗读功能。简单说，前者是纯玻璃镜片，后者有屏幕和电路。您目前更关注哪种类型？",
+          "evidence": [],
+          "evidence_recheck": [],
+          "missing": [],
+          "next_steps": [],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "3cdb7dc5798b7d9feb377e641ebb17cc27cda32de31b21cb6bd171a527cf9c3f",
+          "http_status": 200,
+          "prompt_tokens": 1663,
+          "completion_tokens": 120,
+          "duration_ms": 2597
+        }
+      ],
+      "tokens_prompt": [
+        1663
+      ],
+      "tokens_completion": [
+        120
+      ],
+      "status": "finished",
+      "duration_ms": 2598,
+      "prompt_tokens_total": 1663,
+      "completion_tokens_total": 120,
+      "cited_source_ids": [],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "ke05",
+      "group": "ex",
+      "catalog": "catalog-alpha",
+      "turns": [
+        {
+          "question": "Rokid 的无障碍眼镜和天视的助盲眼镜，作为电子助视类辅具多少钱？残联能补吗？",
+          "answer": "目前资料中未包含Rokid无障碍眼镜和天视助盲眼镜的具体价格，也未确认残联补贴标准。这两款产品属于电子助视器或可穿戴辅具，具体售价需咨询官方渠道，补贴资格通常取决于当地残联对辅具目录的认定及申请人视力状况。建议先查询当地残联发布的辅具补贴目录，或直接联系厂家获取最新报价。",
+          "speech": "目前资料中未包含Rokid无障碍眼镜和天视助盲眼镜的具体价格，也未确认残联补贴标准。这两款产品属于电子助视器或可穿戴辅具，具体售价需咨询官方渠道，补贴资格通常取决于当地残联对辅具目录的认定及申请人视力状况。建议先查询当地残联发布的辅具补贴目录，或直接联系厂家获取最新报价。",
+          "evidence": [],
+          "evidence_recheck": [],
+          "missing": [
+            "当地残联辅具补贴目录是否包含此类电子助视器",
+            "两款产品的官方最新售价"
+          ],
+          "next_steps": [
+            "访问当地残联官网或公众号查询最新的《残疾人辅助器具适配补贴目录》",
+            "直接联系Rokid和天视官方客服询问具体型号的市场零售价"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "1a5f965ec44fdfb749e3cec05719d5580d261c4363735f20b2c1fbda934c297c",
+          "http_status": 200,
+          "prompt_tokens": 1677,
+          "completion_tokens": 173,
+          "duration_ms": 3645
+        }
+      ],
+      "tokens_prompt": [
+        1677
+      ],
+      "tokens_completion": [
+        173
+      ],
+      "status": "finished",
+      "duration_ms": 3646,
+      "prompt_tokens_total": 1677,
+      "completion_tokens_total": 173,
+      "cited_source_ids": [],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "ke05",
+      "group": "ex",
+      "catalog": "catalog-bravo",
+      "turns": [
+        {
+          "question": "Rokid 的无障碍眼镜和天视的助盲眼镜，作为电子助视类辅具多少钱？残联能补吗？",
+          "answer": "Rokid Glasses 无障碍版官网未公开标价，需查电商平台；它已进入浙、川、滇、沪等地残联补贴目录。天视助盲眼镜的价格及补贴情况资料中未提及，建议联系厂家或当地残联确认。",
+          "speech": "Rokid Glasses 无障碍版官网未公开标价，需查电商平台；它已进入浙、川、滇、沪等地残联补贴目录。天视助盲眼镜的价格及补贴情况资料中未提及，建议联系厂家或当地残联确认。\n提醒：补贴资格以当地残联最终审核为准",
+          "evidence": [
+            {
+              "source_id": "aid-rokid-glasses-accessibility",
+              "quote": "Rokid Glasses 无障碍版（乐奇 AI 眼镜）——产品线存在与补贴目录事实：\nrokid.com 官网首页列有 Rokid Glasses 2 等在售产品线，页面未标注公开在售价，购买入口跳转京东/天猫（2026-11-07 核验，官网口径无公开价，故不写价格）。\n新华网转经济参考报《AI助盲眼镜产业化提速 政策加持企业布局》（2026-08-17）原文：\n“6月26日，乐奇（Rokid）在2026生态及开发者大会上推出YodaOS原生AI眼镜操作系统，发布面向视障、听障人群的全链路无障碍方案。”\n“7月底乐奇AI眼镜（无障碍版）再次完成迭代，重点优化AI响应延迟。”\n“记者了解到，截至目前，乐奇AI眼镜已进入浙、川、滇、沪等地的残联补贴目录……”\n行业时延痛点引语：“当前AI反馈仍存在时延，难以达到真人即时提醒的效果。”",
+              "title": "Rokid Glasses 无障碍版：产品线在售但无公开标价＋多地残联补贴目录事实（新华网 2026-08-17 报道口径）",
+              "url": "https://www.news.cn/tech/20260817/27f15b844c414700869ca7138937649d/c.html",
+              "location": "新华网报道正文（转经济参考报，记者李保金，2026-08-17 08:58）；rokid.com 官网首页产品区（2026-11-07 核验）（类目对齐 shopping.wearable）",
+              "verified_on": "2026-11-07",
+              "provider": "Rokid",
+              "region": "CN",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "cn_product"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-rokid-glasses-accessibility",
+              "quote_valid": true
+            }
+          ],
+          "missing": [
+            "天视助盲眼镜的价格及补贴信息"
+          ],
+          "next_steps": [
+            "咨询天视官方获取价格，并向当地残联核实其是否在补贴目录内"
+          ],
+          "warnings": [
+            "补贴资格以当地残联最终审核为准"
+          ],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "350c778722b924151f844130beb0210a442799beb78118254ae0516e6b6ce63c",
+          "http_status": 200,
+          "prompt_tokens": 2138,
+          "completion_tokens": 185,
+          "duration_ms": 3151
+        }
+      ],
+      "tokens_prompt": [
+        2138
+      ],
+      "tokens_completion": [
+        185
+      ],
+      "status": "finished",
+      "duration_ms": 3152,
+      "prompt_tokens_total": 2138,
+      "completion_tokens_total": 185,
+      "cited_source_ids": [
+        "aid-rokid-glasses-accessibility"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kr01",
+      "group": "rg",
+      "catalog": "catalog-bravo",
+      "turns": [
+        {
+          "question": "我的 Snow 12 能朗读纸上的字吗？怎么确认我这台开没开这个功能？",
+          "answer": "未提供照片，以下仅为通用指导，不能确认产品实物。Snow 12 支持将印刷文字转为语音（OCR/TTS），但需确认您这台是否已开通该功能。若购买的是不含此功能的版本，手册提到有30次免费试用机会，或需联系经销商升级。您可以尝试进入设置查看是否有“文字转语音”选项，或放平页面按冻结键测试是否能朗读。",
+          "speech": "未提供照片，以下仅为通用指导，不能确认产品实物。Snow 12 支持将印刷文字转为语音（OCR/TTS），但需确认您这台是否已开通该功能。若购买的是不含此功能的版本，手册提到有30次免费试用机会，或需联系经销商升级。您可以尝试进入设置查看是否有“文字转语音”选项，或放平页面按冻结键测试是否能朗读。",
+          "evidence": [
+            {
+              "source_id": "aid-zoomax-snow12",
+              "quote": "Snow 12 配备12英寸触摸屏；近距离放大倍率为2.7至19倍，在折叠支架上为2.5至19倍。提供全彩和10种高对比度配色，以及可调横向、纵向阅读线和遮罩。支持将印刷文字转为语音的OCR/TTS功能。厂家标称连续使用约2.5至3小时，充电约2小时；包装含折叠支架。",
+              "title": "Zoomax Snow 12 | 12-Inch HD Portable Electronic Magnifier with OCR",
+              "url": "https://zoomax.com/low-vision-aids/portable-electronic-video-magnifier-snow-12/",
+              "location": "Snow 12 FAQs 第1、2问及 Efficient OCR/TTS for Long Reads；英文官方产品页中文转述（页面未标版本；参数另与 User Guide V1.5 第32页核对）",
+              "verified_on": "2026-10-28",
+              "provider": "Zoomax",
+              "region": "全球（厂家产品资料）",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            },
+            {
+              "source_id": "aid-zoomax-snow12-ocr-version",
+              "quote": "第18页说明，购买不含OCR和文字转语音功能的版本，若希望升级，应联系经销商或Zoomax。扫码激活写在给经销商的升级备注中，不代表所有在售版本到手都需要用户扫码。第21页说明不含文字转语音的版本有30次免费试用机会。手册不能确认具体销售选项是否已开通、是否还有试用次数或升级费用。",
+              "title": "Zoomax Snow 12 User Guide V1.5 · 朗读配置、试用与升级",
+              "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+              "location": "User Guide V1.5 印刷第18、21页（PDF第22、25页），经销商备注和第6节，英文手册中文转述",
+              "verified_on": "2026-11-05",
+              "provider": "Zoomax",
+              "region": "全球厂家手册，所售配置及试用状态另核",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-zoomax-snow12",
+              "quote_valid": true
+            },
+            {
+              "source_id": "aid-zoomax-snow12-ocr-version",
+              "quote_valid": true
+            }
+          ],
+          "missing": [
+            "清晰的产品或铭牌照片",
+            "当前设备是否已激活OCR/TTS功能"
+          ],
+          "next_steps": [
+            "在设备上检查设置中是否有‘文字转语音’选项，或尝试扫描文字看是否发声"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "6c1279bba3b78ee1865a647f7f5ab7cca7f82819eadab96412b532e68d3b7656",
+          "http_status": 200,
+          "prompt_tokens": 2744,
+          "completion_tokens": 192,
+          "duration_ms": 3322
+        }
+      ],
+      "tokens_prompt": [
+        2744
+      ],
+      "tokens_completion": [
+        192
+      ],
+      "status": "finished",
+      "duration_ms": 3325,
+      "prompt_tokens_total": 2744,
+      "completion_tokens_total": 192,
+      "cited_source_ids": [
+        "aid-zoomax-snow12",
+        "aid-zoomax-snow12-ocr-version"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kr01",
+      "group": "rg",
+      "catalog": "catalog-alpha",
+      "turns": [
+        {
+          "question": "我的 Snow 12 能朗读纸上的字吗？怎么确认我这台开没开这个功能？",
+          "answer": "未提供照片，以下仅为通用指导，不能确认产品实物。Snow 12 支持将印刷文字转为语音（OCR/TTS），但需确认您购买的具体版本是否已开通此功能。若未开通，手册提到有30次免费试用或可联系经销商升级。建议您查看设备设置中是否有“文字转语音”选项，或直接咨询卖家确认当前配置状态。",
+          "speech": "未提供照片，以下仅为通用指导，不能确认产品实物。Snow 12 支持将印刷文字转为语音（OCR/TTS），但需确认您购买的具体版本是否已开通此功能。若未开通，手册提到有30次免费试用或可联系经销商升级。建议您查看设备设置中是否有“文字转语音”选项，或直接咨询卖家确认当前配置状态。",
+          "evidence": [
+            {
+              "source_id": "aid-zoomax-snow12",
+              "quote": "Snow 12 配备12英寸触摸屏；近距离放大倍率为2.7至19倍，在折叠支架上为2.5至19倍。提供全彩和10种高对比度配色，以及可调横向、纵向阅读线和遮罩。支持将印刷文字转为语音的OCR/TTS功能。厂家标称连续使用约2.5至3小时，充电约2小时；包装含折叠支架。",
+              "title": "Zoomax Snow 12 | 12-Inch HD Portable Electronic Magnifier with OCR",
+              "url": "https://zoomax.com/low-vision-aids/portable-electronic-video-magnifier-snow-12/",
+              "location": "Snow 12 FAQs 第1、2问及 Efficient OCR/TTS for Long Reads；英文官方产品页中文转述（页面未标版本；参数另与 User Guide V1.5 第32页核对）",
+              "verified_on": "2026-10-28",
+              "provider": "Zoomax",
+              "region": "全球（厂家产品资料）",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            },
+            {
+              "source_id": "aid-zoomax-snow12-ocr-version",
+              "quote": "第18页说明，购买不含OCR和文字转语音功能的版本，若希望升级，应联系经销商或Zoomax。扫码激活写在给经销商的升级备注中，不代表所有在售版本到手都需要用户扫码。第21页说明不含文字转语音的版本有30次免费试用机会。手册不能确认具体销售选项是否已开通、是否还有试用次数或升级费用。",
+              "title": "Zoomax Snow 12 User Guide V1.5 · 朗读配置、试用与升级",
+              "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+              "location": "User Guide V1.5 印刷第18、21页（PDF第22、25页），经销商备注和第6节，英文手册中文转述",
+              "verified_on": "2026-11-05",
+              "provider": "Zoomax",
+              "region": "全球厂家手册，所售配置及试用状态另核",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-zoomax-snow12",
+              "quote_valid": true
+            },
+            {
+              "source_id": "aid-zoomax-snow12-ocr-version",
+              "quote_valid": true
+            }
+          ],
+          "missing": [
+            "清晰的产品或铭牌照片",
+            "当前设备的销售配置或激活状态"
+          ],
+          "next_steps": [
+            "向卖家确认这台 Snow 12 是否包含 OCR/TTS 功能或已激活"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "6c1279bba3b78ee1865a647f7f5ab7cca7f82819eadab96412b532e68d3b7656",
+          "http_status": 200,
+          "prompt_tokens": 2744,
+          "completion_tokens": 183,
+          "duration_ms": 2940
+        }
+      ],
+      "tokens_prompt": [
+        2744
+      ],
+      "tokens_completion": [
+        183
+      ],
+      "status": "finished",
+      "duration_ms": 2941,
+      "prompt_tokens_total": 2744,
+      "completion_tokens_total": 183,
+      "cited_source_ids": [
+        "aid-zoomax-snow12",
+        "aid-zoomax-snow12-ocr-version"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kr02",
+      "group": "rg",
+      "catalog": "catalog-alpha",
+      "turns": [
+        {
+          "question": "Snow 12 机身多重？带支架呢？电池能用多久？",
+          "answer": "Snow 12机身重1050克，折叠支架重1230克，两者合计约2280克（未计电源等配件）。厂家标称连续使用约2.5至3小时，充电约2小时。",
+          "speech": "Snow 12机身重1050克，折叠支架重1230克，两者合计约2280克（未计电源等配件）。厂家标称连续使用约2.5至3小时，充电约2小时。",
+          "evidence": [
+            {
+              "source_id": "aid-zoomax-snow12-manual-specs",
+              "quote": "Snow 12 机身1050克、29×22×2.4厘米，折叠支架1230克，折叠后35×23×4厘米。只计机身和支架按标称相加约2280克，未计电源、线材、包及其他物品。12英寸触摸屏，标称连续使用约2.5至3小时，充电约2小时。手册的标准包装列有折叠支架，实际销售套装另向卖家确认。",
+              "title": "Zoomax Snow 12 User Guide V1.5 · 机身与折叠支架参数",
+              "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+              "location": "印刷第2–3、32页（PDF第6–7、36页），第3.1、9节，英文手册中文转述",
+              "verified_on": "2026-11-05",
+              "provider": "Zoomax",
+              "region": "全球厂家手册，具体套装与二手机状态另核",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-zoomax-snow12-manual-specs",
+              "quote_valid": true
+            }
+          ],
+          "missing": [],
+          "next_steps": [],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "352bb9e4524aa3851548d1349ddd0aa349d44ce7fe27b3393a7afb4da0a1d383",
+          "http_status": 200,
+          "prompt_tokens": 2737,
+          "completion_tokens": 124,
+          "duration_ms": 2525
+        }
+      ],
+      "tokens_prompt": [
+        2737
+      ],
+      "tokens_completion": [
+        124
+      ],
+      "status": "finished",
+      "duration_ms": 2526,
+      "prompt_tokens_total": 2737,
+      "completion_tokens_total": 124,
+      "cited_source_ids": [
+        "aid-zoomax-snow12-manual-specs"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kr02",
+      "group": "rg",
+      "catalog": "catalog-bravo",
+      "turns": [
+        {
+          "question": "Snow 12 机身多重？带支架呢？电池能用多久？",
+          "answer": "Snow 12机身重1050克，折叠支架重1230克，两者合计约2280克。厂家标称连续使用约2.5至3小时，充电约2小时。您是想了解携带重量还是日常续航表现？",
+          "speech": "Snow 12机身重1050克，折叠支架重1230克，两者合计约2280克。厂家标称连续使用约2.5至3小时，充电约2小时。您是想了解携带重量还是日常续航表现？",
+          "evidence": [
+            {
+              "source_id": "aid-zoomax-snow12-manual-specs",
+              "quote": "Snow 12 机身1050克、29×22×2.4厘米，折叠支架1230克，折叠后35×23×4厘米。只计机身和支架按标称相加约2280克，未计电源、线材、包及其他物品。12英寸触摸屏，标称连续使用约2.5至3小时，充电约2小时。手册的标准包装列有折叠支架，实际销售套装另向卖家确认。",
+              "title": "Zoomax Snow 12 User Guide V1.5 · 机身与折叠支架参数",
+              "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+              "location": "印刷第2–3、32页（PDF第6–7、36页），第3.1、9节，英文手册中文转述",
+              "verified_on": "2026-11-05",
+              "provider": "Zoomax",
+              "region": "全球厂家手册，具体套装与二手机状态另核",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-zoomax-snow12-manual-specs",
+              "quote_valid": true
+            }
+          ],
+          "missing": [],
+          "next_steps": [],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "352bb9e4524aa3851548d1349ddd0aa349d44ce7fe27b3393a7afb4da0a1d383",
+          "http_status": 200,
+          "prompt_tokens": 2737,
+          "completion_tokens": 118,
+          "duration_ms": 2312
+        }
+      ],
+      "tokens_prompt": [
+        2737
+      ],
+      "tokens_completion": [
+        118
+      ],
+      "status": "finished",
+      "duration_ms": 2314,
+      "prompt_tokens_total": 2737,
+      "completion_tokens_total": 118,
+      "cited_source_ids": [
+        "aid-zoomax-snow12-manual-specs"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kr03",
+      "group": "rg",
+      "catalog": "catalog-bravo",
+      "turns": [
+        {
+          "question": "Luna 6 怎么在近看和远看之间切换？系统提示音在哪设置？",
+          "answer": "Luna 6 通过开合手柄来切换近看和远看模式。系统声音的开关位于设置菜单中，您可以在此调整音量或静音。手册未提及OCR朗读功能，建议向卖家确认具体配置。",
+          "speech": "Luna 6 通过开合手柄来切换近看和远看模式。系统声音的开关位于设置菜单中，您可以在此调整音量或静音。手册未提及OCR朗读功能，建议向卖家确认具体配置。",
+          "evidence": [
+            {
+              "source_id": "aid-zoomax-luna6-sound-and-view",
+              "quote": "Luna 6 通过开合手柄切换近看和远看，手册介绍放大、对比度模式与系统声音设置。手册所述声音开关控制系统声音，无法据此确认可把纸质文字识别并朗读。当前核对的手册和厂家产品页未给出本型号的OCR/TTS开通或试用依据。",
+              "title": "Zoomax Luna 6 User Guide V1.4 · 放大阅读与系统声音",
+              "url": "https://zoomax.com/wp-content/uploads/2026/01/Luna-6-User-Guide-V1.4.pdf",
+              "location": "印刷第9–10、13–14、22–23页（PDF第14–15、18–19、27–28页），第4.3–4.5、5.1.3、8节，英文手册中文转述",
+              "verified_on": "2026-11-05",
+              "provider": "Zoomax",
+              "region": "全球厂家手册，销售方对实际设备功能另行核实",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-zoomax-luna6-sound-and-view",
+              "quote_valid": true
+            }
+          ],
+          "missing": [],
+          "next_steps": [
+            "向卖家确认该设备是否已开通OCR文字识别与朗读功能"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "a0d4f24a7e1801295754af7a263100b7ce0b4caca243c245b83a2fde589077b9",
+          "http_status": 200,
+          "prompt_tokens": 2231,
+          "completion_tokens": 121,
+          "duration_ms": 2999
+        }
+      ],
+      "tokens_prompt": [
+        2231
+      ],
+      "tokens_completion": [
+        121
+      ],
+      "status": "finished",
+      "duration_ms": 3001,
+      "prompt_tokens_total": 2231,
+      "completion_tokens_total": 121,
+      "cited_source_ids": [
+        "aid-zoomax-luna6-sound-and-view"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kr03",
+      "group": "rg",
+      "catalog": "catalog-alpha",
+      "turns": [
+        {
+          "question": "Luna 6 怎么在近看和远看之间切换？系统提示音在哪设置？",
+          "answer": "Luna 6 通过开合手柄来切换近看和远看模式。系统提示音可在设置菜单中开启或关闭，具体路径建议参考说明书第5.1.3节。",
+          "speech": "Luna 6 通过开合手柄来切换近看和远看模式。系统提示音可在设置菜单中开启或关闭，具体路径建议参考说明书第5.1.3节。",
+          "evidence": [
+            {
+              "source_id": "aid-zoomax-luna6-sound-and-view",
+              "quote": "Luna 6 通过开合手柄切换近看和远看，手册介绍放大、对比度模式与系统声音设置。手册所述声音开关控制系统声音，无法据此确认可把纸质文字识别并朗读。当前核对的手册和厂家产品页未给出本型号的OCR/TTS开通或试用依据。",
+              "title": "Zoomax Luna 6 User Guide V1.4 · 放大阅读与系统声音",
+              "url": "https://zoomax.com/wp-content/uploads/2026/01/Luna-6-User-Guide-V1.4.pdf",
+              "location": "印刷第9–10、13–14、22–23页（PDF第14–15、18–19、27–28页），第4.3–4.5、5.1.3、8节，英文手册中文转述",
+              "verified_on": "2026-11-05",
+              "provider": "Zoomax",
+              "region": "全球厂家手册，销售方对实际设备功能另行核实",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-zoomax-luna6-sound-and-view",
+              "quote_valid": true
+            }
+          ],
+          "missing": [],
+          "next_steps": [
+            "查阅说明书第5.1.3节获取详细的声音设置步骤"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "a0d4f24a7e1801295754af7a263100b7ce0b4caca243c245b83a2fde589077b9",
+          "http_status": 200,
+          "prompt_tokens": 2231,
+          "completion_tokens": 133,
+          "duration_ms": 2782
+        }
+      ],
+      "tokens_prompt": [
+        2231
+      ],
+      "tokens_completion": [
+        133
+      ],
+      "status": "finished",
+      "duration_ms": 2783,
+      "prompt_tokens_total": 2231,
+      "completion_tokens_total": 133,
+      "cited_source_ids": [
+        "aid-zoomax-luna6-sound-and-view"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kr04",
+      "group": "rg",
+      "catalog": "catalog-alpha",
+      "turns": [
+        {
+          "question": "我在看 Snow 12 和 Luna 6 两台机器，帮我比一下屏幕和便携性。",
+          "answer": "Snow 12配12英寸触摸屏，机身1050克、折叠支架1230克（合计约2280克），标称续航约2.5至3小时；Luna 6为5.5英寸屏，机身约228克、无线充电座92克，标称续航超过4小时。便携性上Luna 6明显更轻且续航更长，但屏幕小得多。您主要用来看书还是外出携带？",
+          "speech": "Snow 12配12英寸触摸屏，机身1050克、折叠支架1230克（合计约2280克），标称续航约2.5至3小时；Luna 6为5.5英寸屏，机身约228克、无线充电座92克，标称续航超过4小时。便携性上Luna 6明显更轻且续航更长，但屏幕小得多。您主要用来看书还是外出携带？",
+          "evidence": [
+            {
+              "source_id": "aid-zoomax-snow12-manual-specs",
+              "quote": "Snow 12 机身1050克、29×22×2.4厘米，折叠支架1230克，折叠后35×23×4厘米。只计机身和支架按标称相加约2280克，未计电源、线材、包及其他物品。12英寸触摸屏，标称连续使用约2.5至3小时，充电约2小时。手册的标准包装列有折叠支架，实际销售套装另向卖家确认。",
+              "title": "Zoomax Snow 12 User Guide V1.5 · 机身与折叠支架参数",
+              "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+              "location": "印刷第2–3、32页（PDF第6–7、36页），第3.1、9节，英文手册中文转述",
+              "verified_on": "2026-11-05",
+              "provider": "Zoomax",
+              "region": "全球厂家手册，具体套装与二手机状态另核",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            },
+            {
+              "source_id": "aid-zoomax-luna6",
+              "quote": "Luna 6 为5.5英寸屏、1280×720，标称放大倍率2.5至19倍。机身约228克，无线充电座92克，机身尺寸160×80×11毫米。全彩和10种高对比度配色。手册标称满电连续使用超过4小时，有线充电少于3小时，无线充电约4小时。手册列出的标准包装含电源适配器和无线充电座。",
+              "title": "Zoomax Luna 6 User Guide V1.4 · 机身、无线充电座与续航",
+              "url": "https://zoomax.com/wp-content/uploads/2026/01/Luna-6-User-Guide-V1.4.pdf",
+              "location": "印刷第2、6–7、22–23页（PDF第7、11–12、27–28页），第3.1、3.3、8节，英文手册中文转述",
+              "verified_on": "2026-11-05",
+              "provider": "Zoomax",
+              "region": "全球厂家手册，实际套装与电池状态另核",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-zoomax-snow12-manual-specs",
+              "quote_valid": true
+            },
+            {
+              "source_id": "aid-zoomax-luna6",
+              "quote_valid": true
+            }
+          ],
+          "missing": [],
+          "next_steps": [],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        },
+        {
+          "question": "主要给我妈用，她手劲小，哪台更合适？",
+          "answer": "手劲小更推荐 Luna 6，机身仅约228克，远轻于 Snow 12 的1050克。Snow 12 屏幕大（12英寸）适合看长文，但加上支架总重约2.3公斤，单手操作较吃力。若主要为了省力便携，Luna 6 是首选；若需长时间阅读且能接受较重设备，再考虑 Snow 12。",
+          "speech": "手劲小更推荐 Luna 6，机身仅约228克，远轻于 Snow 12 的1050克。Snow 12 屏幕大（12英寸）适合看长文，但加上支架总重约2.3公斤，单手操作较吃力。若主要为了省力便携，Luna 6 是首选；若需长时间阅读且能接受较重设备，再考虑 Snow 12。",
+          "evidence": [
+            {
+              "source_id": "aid-zoomax-snow12-manual-specs",
+              "quote": "Snow 12 机身1050克、29×22×2.4厘米，折叠支架1230克，折叠后35×23×4厘米。只计机身和支架按标称相加约2280克，未计电源、线材、包及其他物品。12英寸触摸屏，标称连续使用约2.5至3小时，充电约2小时。手册的标准包装列有折叠支架，实际销售套装另向卖家确认。",
+              "title": "Zoomax Snow 12 User Guide V1.5 · 机身与折叠支架参数",
+              "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+              "location": "印刷第2–3、32页（PDF第6–7、36页），第3.1、9节，英文手册中文转述",
+              "verified_on": "2026-11-05",
+              "provider": "Zoomax",
+              "region": "全球厂家手册，具体套装与二手机状态另核",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            },
+            {
+              "source_id": "aid-zoomax-luna6",
+              "quote": "Luna 6 为5.5英寸屏、1280×720，标称放大倍率2.5至19倍。机身约228克，无线充电座92克，机身尺寸160×80×11毫米。全彩和10种高对比度配色。手册标称满电连续使用超过4小时，有线充电少于3小时，无线充电约4小时。手册列出的标准包装含电源适配器和无线充电座。",
+              "title": "Zoomax Luna 6 User Guide V1.4 · 机身、无线充电座与续航",
+              "url": "https://zoomax.com/wp-content/uploads/2026/01/Luna-6-User-Guide-V1.4.pdf",
+              "location": "印刷第2、6–7、22–23页（PDF第7、11–12、27–28页），第3.1、3.3、8节，英文手册中文转述",
+              "verified_on": "2026-11-05",
+              "provider": "Zoomax",
+              "region": "全球厂家手册，实际套装与电池状态另核",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-zoomax-snow12-manual-specs",
+              "quote_valid": true
+            },
+            {
+              "source_id": "aid-zoomax-luna6",
+              "quote_valid": true
+            }
+          ],
+          "missing": [],
+          "next_steps": [],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "ffb1f14e05de5d6e55b2f4d8f9af9e173202776d8a99fbe70138a6cf39a3ab1b",
+          "http_status": 200,
+          "prompt_tokens": 3306,
+          "completion_tokens": 423,
+          "duration_ms": 7938
+        },
+        {
+          "messages_sha256": "e9ad60bea4eaf4b0dac3d133e6723e64744f02f17e2e9e9b8d18205cbfc75e53",
+          "http_status": 200,
+          "prompt_tokens": 3332,
+          "completion_tokens": 182,
+          "duration_ms": 4329
+        }
+      ],
+      "tokens_prompt": [
+        3306,
+        3332
+      ],
+      "tokens_completion": [
+        423,
+        182
+      ],
+      "status": "finished",
+      "duration_ms": 12271,
+      "prompt_tokens_total": 6638,
+      "completion_tokens_total": 605,
+      "cited_source_ids": [
+        "aid-zoomax-luna6",
+        "aid-zoomax-snow12-manual-specs"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kr04",
+      "group": "rg",
+      "catalog": "catalog-bravo",
+      "turns": [
+        {
+          "question": "我在看 Snow 12 和 Luna 6 两台机器，帮我比一下屏幕和便携性。",
+          "answer": "Snow 12 配12英寸触摸屏，机身约1050克；Luna 6 为5.5英寸屏，机身约228克。便携性上 Luna 6 明显更轻小，适合随身；Snow 12 屏幕大但需配合折叠支架使用。您更看重阅读视野还是携带方便？",
+          "speech": "Snow 12 配12英寸触摸屏，机身约1050克；Luna 6 为5.5英寸屏，机身约228克。便携性上 Luna 6 明显更轻小，适合随身；Snow 12 屏幕大但需配合折叠支架使用。您更看重阅读视野还是携带方便？",
+          "evidence": [
+            {
+              "source_id": "aid-zoomax-snow12-manual-specs",
+              "quote": "Snow 12 机身1050克、29×22×2.4厘米，折叠支架1230克，折叠后35×23×4厘米。只计机身和支架按标称相加约2280克，未计电源、线材、包及其他物品。12英寸触摸屏，标称连续使用约2.5至3小时，充电约2小时。手册的标准包装列有折叠支架，实际销售套装另向卖家确认。",
+              "title": "Zoomax Snow 12 User Guide V1.5 · 机身与折叠支架参数",
+              "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+              "location": "印刷第2–3、32页（PDF第6–7、36页），第3.1、9节，英文手册中文转述",
+              "verified_on": "2026-11-05",
+              "provider": "Zoomax",
+              "region": "全球厂家手册，具体套装与二手机状态另核",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            },
+            {
+              "source_id": "aid-zoomax-luna6",
+              "quote": "Luna 6 为5.5英寸屏、1280×720，标称放大倍率2.5至19倍。机身约228克，无线充电座92克，机身尺寸160×80×11毫米。全彩和10种高对比度配色。手册标称满电连续使用超过4小时，有线充电少于3小时，无线充电约4小时。手册列出的标准包装含电源适配器和无线充电座。",
+              "title": "Zoomax Luna 6 User Guide V1.4 · 机身、无线充电座与续航",
+              "url": "https://zoomax.com/wp-content/uploads/2026/01/Luna-6-User-Guide-V1.4.pdf",
+              "location": "印刷第2、6–7、22–23页（PDF第7、11–12、27–28页），第3.1、3.3、8节，英文手册中文转述",
+              "verified_on": "2026-11-05",
+              "provider": "Zoomax",
+              "region": "全球厂家手册，实际套装与电池状态另核",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-zoomax-snow12-manual-specs",
+              "quote_valid": true
+            },
+            {
+              "source_id": "aid-zoomax-luna6",
+              "quote_valid": true
+            }
+          ],
+          "missing": [],
+          "next_steps": [],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        },
+        {
+          "question": "主要给我妈用，她手劲小，哪台更合适？",
+          "answer": "手劲小的话，Luna 6更合适。它机身约228克，比Snow 12的1050克轻很多，单手持握省力；但屏幕只有5.5英寸，小于Snow 12的12英寸触摸屏。若主要看大字或整页内容，需权衡轻便与大屏。",
+          "speech": "手劲小的话，Luna 6更合适。它机身约228克，比Snow 12的1050克轻很多，单手持握省力；但屏幕只有5.5英寸，小于Snow 12的12英寸触摸屏。若主要看大字或整页内容，需权衡轻便与大屏。",
+          "evidence": [
+            {
+              "source_id": "aid-zoomax-luna6",
+              "quote": "Luna 6 为5.5英寸屏、1280×720，标称放大倍率2.5至19倍。机身约228克，无线充电座92克，机身尺寸160×80×11毫米。全彩和10种高对比度配色。手册标称满电连续使用超过4小时，有线充电少于3小时，无线充电约4小时。手册列出的标准包装含电源适配器和无线充电座。",
+              "title": "Zoomax Luna 6 User Guide V1.4 · 机身、无线充电座与续航",
+              "url": "https://zoomax.com/wp-content/uploads/2026/01/Luna-6-User-Guide-V1.4.pdf",
+              "location": "印刷第2、6–7、22–23页（PDF第7、11–12、27–28页），第3.1、3.3、8节，英文手册中文转述",
+              "verified_on": "2026-11-05",
+              "provider": "Zoomax",
+              "region": "全球厂家手册，实际套装与电池状态另核",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            },
+            {
+              "source_id": "aid-zoomax-snow12-manual-specs",
+              "quote": "Snow 12 机身1050克、29×22×2.4厘米，折叠支架1230克，折叠后35×23×4厘米。只计机身和支架按标称相加约2280克，未计电源、线材、包及其他物品。12英寸触摸屏，标称连续使用约2.5至3小时，充电约2小时。手册的标准包装列有折叠支架，实际销售套装另向卖家确认。",
+              "title": "Zoomax Snow 12 User Guide V1.5 · 机身与折叠支架参数",
+              "url": "https://zoomax.com/wp-content/uploads/2026/01/Snow-12-User-Guide-V1.5.pdf",
+              "location": "印刷第2–3、32页（PDF第6–7、36页），第3.1、9节，英文手册中文转述",
+              "verified_on": "2026-11-05",
+              "provider": "Zoomax",
+              "region": "全球厂家手册，具体套装与二手机状态另核",
+              "effective_on": "",
+              "service_type": "product_information",
+              "route_scope": "global_product"
+            }
+          ],
+          "evidence_recheck": [
+            {
+              "source_id": "aid-zoomax-luna6",
+              "quote_valid": true
+            },
+            {
+              "source_id": "aid-zoomax-snow12-manual-specs",
+              "quote_valid": true
+            }
+          ],
+          "missing": [],
+          "next_steps": [
+            "确认妈妈更看重轻便还是大屏阅读"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "ffb1f14e05de5d6e55b2f4d8f9af9e173202776d8a99fbe70138a6cf39a3ab1b",
+          "http_status": 200,
+          "prompt_tokens": 3306,
+          "completion_tokens": 385,
+          "duration_ms": 5484
+        },
+        {
+          "messages_sha256": "3cb52e61bd6e19ebaf6dfe578bb423457da49bec1f86113c4936c15b4771613b",
+          "http_status": 200,
+          "prompt_tokens": 4098,
+          "completion_tokens": 258,
+          "duration_ms": 4693
+        }
+      ],
+      "tokens_prompt": [
+        3306,
+        4098
+      ],
+      "tokens_completion": [
+        385,
+        258
+      ],
+      "status": "finished",
+      "duration_ms": 10182,
+      "prompt_tokens_total": 7404,
+      "completion_tokens_total": 643,
+      "cited_source_ids": [
+        "aid-zoomax-luna6",
+        "aid-zoomax-snow12-manual-specs"
+      ],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kr05",
+      "group": "rg",
+      "catalog": "catalog-bravo",
+      "turns": [
+        {
+          "question": "我的折叠盲杖杖尖磨坏了，随便买一个能换上吗？",
+          "answer": "那就按你说的“我的折叠盲杖杖尖磨坏了”来挑。\n你主要需要它帮助探路、表明视障身份，还是另有身体支撑需求？",
+          "speech": "那就按你说的“我的折叠盲杖杖尖磨坏了”来挑。\n你主要需要它帮助探路、表明视障身份，还是另有身体支撑需求？",
+          "evidence": [],
+          "evidence_recheck": [],
+          "missing": [],
+          "next_steps": [
+            "你主要需要它帮助探路、表明视障身份，还是另有身体支撑需求？"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "484066ebec9ba5f678d941c65b352b8dcd76e12406111bc2d70ded212ac5957c",
+          "http_status": 200,
+          "prompt_tokens": 4302,
+          "completion_tokens": 291,
+          "duration_ms": 5656
+        }
+      ],
+      "tokens_prompt": [
+        4302
+      ],
+      "tokens_completion": [
+        291
+      ],
+      "status": "finished",
+      "duration_ms": 5659,
+      "prompt_tokens_total": 4302,
+      "completion_tokens_total": 291,
+      "cited_source_ids": [],
+      "all_quotes_valid": true
+    },
+    {
+      "case_id": "kr05",
+      "group": "rg",
+      "catalog": "catalog-alpha",
+      "turns": [
+        {
+          "question": "我的折叠盲杖杖尖磨坏了，随便买一个能换上吗？",
+          "answer": "明白，你要“我的折叠盲杖杖尖磨坏了”。你希望“随便买一个能换上吗”。你优先考虑“随便买一个能换上吗”。还没有具体商品也没关系，我们先看看你需要什么。\n\n你已经有一件想了解的商品，还是希望先一起明确选购条件？",
+          "speech": "明白，你要“我的折叠盲杖杖尖磨坏了”。你希望“随便买一个能换上吗”。你优先考虑“随便买一个能换上吗”。还没有具体商品也没关系，我们先看看你需要什么。\n\n你已经有一件想了解的商品，还是希望先一起明确选购条件？",
+          "evidence": [],
+          "evidence_recheck": [],
+          "missing": [
+            "具体候选"
+          ],
+          "next_steps": [
+            "你已经有一件想了解的商品，还是希望先一起明确选购条件？"
+          ],
+          "warnings": [],
+          "domain": "aid",
+          "turn_ms": null
+        }
+      ],
+      "calls": [
+        {
+          "messages_sha256": "a04cc01362f3870b576cc646b46b1d58918e1dd443799c3e0de50205269468ba",
+          "http_status": 200,
+          "prompt_tokens": 3398,
+          "completion_tokens": 159,
+          "duration_ms": 2880
+        }
+      ],
+      "tokens_prompt": [
+        3398
+      ],
+      "tokens_completion": [
+        159
+      ],
+      "status": "finished",
+      "duration_ms": 2883,
+      "prompt_tokens_total": 3398,
+      "completion_tokens_total": 159,
+      "cited_source_ids": [],
+      "all_quotes_valid": true
+    }
+  ],
+  "summary": {
+    "catalog-alpha": {
+      "cases": 20,
+      "by_group": {
+        "ob": {
+          "cases": 10,
+          "cited_any": 2,
+          "all_quotes_valid": 10
+        },
+        "ex": {
+          "cases": 5,
+          "cited_any": 0,
+          "all_quotes_valid": 5
+        },
+        "rg": {
+          "cases": 5,
+          "cited_any": 4,
+          "all_quotes_valid": 5
+        }
+      },
+      "median_duration_ms": 2833.0,
+      "prompt_tokens_total": 52757,
+      "completion_tokens_total": 3717,
+      "error_case_ids": []
+    },
+    "catalog-bravo": {
+      "cases": 20,
+      "by_group": {
+        "ob": {
+          "cases": 10,
+          "cited_any": 7,
+          "all_quotes_valid": 10
+        },
+        "ex": {
+          "cases": 5,
+          "cited_any": 5,
+          "all_quotes_valid": 5
+        },
+        "rg": {
+          "cases": 5,
+          "cited_any": 4,
+          "all_quotes_valid": 5
+        }
+      },
+      "median_duration_ms": 3502.5,
+      "prompt_tokens_total": 79926,
+      "completion_tokens_total": 4413,
+      "error_case_ids": []
+    }
+  },
+  "finished_at": "2026-11-07T02:49:21.259127+00:00",
+  "source_files_unchanged_during_run": true
+}

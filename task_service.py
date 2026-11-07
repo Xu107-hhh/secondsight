@@ -372,6 +372,14 @@ def _current_route(text: str, *, preserve_transfers=False) -> str:
 
 def _category(text: str, domain: str) -> str:
     if domain == 'aid':
+        # Experiment aid-knowledge routing (experiment/aid-kb/TESTS-ADAPTATION.md §1):
+        # narrow keywords only, chosen to never collide with shopping-flow texts.
+        if re.search(r"助盲眼镜|rokid", text, re.I):
+            return 'wearable'
+        if re.search(r"补贴|能补|目录|集采|评估类别|使用年限|申请.{0,8}(?:流程|补贴)|流程|算辅具|属于哪一|哪一(?:类|种)|种类|哪几类", text):
+            return "policy-catalog"
+        if re.search(r"视力\s*0?\.\d|低视力|康复目标|弃用|好在哪|比.{0,4}好|什么人适合|给.{0,8}(?:孩子|学生|上学)|杂牌", text):
+            return "knowledge-guide"
         detected = shopping.infer_category(text)
         if detected not in ('unknown', 'other'):
             return detected
