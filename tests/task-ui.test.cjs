@@ -2697,3 +2697,39 @@ test('checked visual failure retries the same turn and frame without replacing a
   assert.equal(sent.length, 2); assert.deepEqual(sent[1], sent[0]);
   assert.equal(ui.get('question').value, '尚未发送的文字');
 });
+
+test('a semantic end in a checked look exchange stops realtime while preserving the final answer and speech', async () => {
+  for (const autoSpeak of [false, true]) {
+    const sent = [], spoken = []; const final = '这次对话已结束，需要时可以开始新对话。';
+    const ui = page({ autoSpeak, speech: { preparePlayback() {}, speak: async (text, options) => { spoken.push(text); options.onStart(); } },
+      api: { turn: async body => {
+        sent.push(body); return { ...result(), answer: sent.length === 2 ? final : '左边是一个蓝色盒子。',
+          state: { ...result().state, status: sent.length === 2 ? 'ended' : 'active' } };
+      } } });
+    ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+    Object.assign(ui.get('camera-video'), { videoWidth: 640, videoHeight: 480, readyState: 4 });
+    const rt = ui.realtimeOptions();
+    for (const [itemId, text] of [['look', '这是什么颜色'], ['end', '好了，这次对话结束']]) {
+      rt.onSpeechStart({ itemId }); rt.onSpeechEnd({ itemId });
+      assert.equal(rt.onTranscript('user', text, true, { itemId }), false); await tick();
+    }
+    assert.equal(sent.length, 2); assert.equal(sent[1].action, 'turn'); assert.equal(sent[1].text, '好了，这次对话结束');
+    assert.equal(ui.realtime.active, false);
+    assert.equal(ui.realtimeCalls.findLast(([type]) => type === 'stop')[1].keepCamera, true);
+    assert.ok(descendants(ui.get('desktop-chat')).some(e => e.textContent === final));
+    assert.equal(ui.get('answer').hidden, false); assert.equal(ui.get('send').disabled, true);
+    assert.match(ui.get('status').textContent, /已结束/);
+    assert.equal(spoken.includes(final), autoSpeak);
+  }
+});
+
+test('an ordinary look turn inferred as end closes the current interaction and displays its final reply', async () => {
+  const sent = [], final = '已结束当前对话。';
+  const ui = page({ api: { turn: async body => { sent.push(body); return { ...result(), answer: final, state: { ...result().state, status: 'ended' } }; } } });
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  ui.get('question').value = '结束这次对话'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.equal(sent[0].action, 'turn'); assert.equal(sent[0].scene, 'look');
+  assert.equal(ui.realtime.active, false); assert.equal(ui.get('send').disabled, true);
+  assert.ok(descendants(ui.get('desktop-chat')).some(e => e.textContent === final));
+  assert.match(ui.get('status').textContent, /已结束/);
+});

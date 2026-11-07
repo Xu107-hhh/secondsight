@@ -275,6 +275,13 @@
       $('realtime-answer').textContent = text;
       desktopChat.complete(chatTurn, result);
       if (!image && kind !== 'task') client.rememberExchange({ question, answer: text, id: `checked-${chatTurn}` });
+      if (result.state?.status === 'ended') {
+        realtime.stop({ keepCamera: true });
+        showPresentation('task'); presentAnswer(result, false);
+        status('任务已结束。可以新建任务。');
+        if (prefs.autoSpeak) await speak(text, { quiet: true, preferLocal: true });
+        return;
+      }
       status('可以继续说话');
       if (prefs.autoSpeak) await speak(text, { quiet: true, stillCurrent: current, preferLocal: true, keepRealtime: true, control: $('realtime-replay') });
     } catch (error) {
@@ -655,9 +662,9 @@
     const returnToViewfinder = fromEditor && editorOpen && phoneLayout.matches && usesConversationView();
     const returnFocus = returnToViewfinder && [$('question'), $('send')].includes(document.activeElement);
     if (!preserveDraft) { $('question').value = ''; clearVoiceDraft(); showEditor(false); renderVoiceReview(); }
-    if (result.state.status === 'ended') { if (scene === 'aid') realtime.stop({ keepCamera: true }); pendingRealtimeFrame = null; photos = []; renderPhotos(); $('reuse-aid').checked = false; }
+    if (result.state.status === 'ended') { realtime.stop({ keepCamera: true }); pendingRealtimeFrame = null; photos = []; renderPhotos(); $('reuse-aid').checked = false; }
     if (frame) $('answer-indicator').textContent = '刚才画面的回答';
-    status(action === 'end' ? '任务已结束。可以新建任务。' : phoneLayout.matches && usesConversationView() ? '' : scene === 'aid' ? '' : frame ? '已回答刚才定格的画面。可以继续提问或重听。' : '回答已更新。可以重听、补充信息或查看依据。');
+    status(result.state.status === 'ended' ? '任务已结束。可以新建任务。' : phoneLayout.matches && usesConversationView() ? '' : scene === 'aid' ? '' : frame ? '已回答刚才定格的画面。可以继续提问或重听。' : '回答已更新。可以重听、补充信息或查看依据。');
     if (action === 'evidence') $('evidence-details').open = true;
     presentAnswer(result, prefs.autoSpeak || action === 'evidence' || action === 'next');
     if (returnToViewfinder) {
@@ -2029,8 +2036,8 @@
     finishChatTurn(chatTurn, result); if (!result) return;
     followUp = null;
     if (!keepDraftOnRetry) { $('question').value = ''; clearVoiceDraft(); showEditor(false); renderVoiceReview(); }
-    if (result.state.status === 'ended') { if (scene === 'aid') realtime.stop({ keepCamera: true }); pendingRealtimeFrame = null; photos = []; renderPhotos(); $('reuse-aid').checked = false; }
-    status(phoneLayout.matches && usesConversationView() || scene === 'aid' ? '' : '重试成功，回答已更新。');
+    if (result.state.status === 'ended') { realtime.stop({ keepCamera: true }); pendingRealtimeFrame = null; photos = []; renderPhotos(); $('reuse-aid').checked = false; }
+    status(result.state.status === 'ended' ? '任务已结束。可以新建任务。' : phoneLayout.matches && usesConversationView() || scene === 'aid' ? '' : '重试成功，回答已更新。');
     presentAnswer(result, prefs.autoSpeak);
     if (returnToInput) focusQuestion();
   });

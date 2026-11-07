@@ -139,16 +139,17 @@ class UnifiedDialogueTests(unittest.IsolatedAsyncioTestCase):
         verified_state = self.service._state(None)
         verified_state["answer"] = "所选版本的朗读功能尚未核实。"
         verified = self.service._response(verified_state, verified_state["answer"], [], time.monotonic(), 1)
-        self.service._process_turn = AsyncMock(return_value=verified)
+        self.service._verify_dialogue_product = AsyncMock(return_value=verified)
         result = await self.turn("所选版本能读文字吗", scene="aid")
         self.assertEqual(result["answer"], "所选版本的朗读功能尚未核实。")
         self.assertEqual(result["answer"], result["speech"])
         self.assertEqual(result["meta"]["llm_calls"], 2)
-        self.assertEqual(self.service._process_turn.await_args.args[0].text, "所选版本能读文字吗")
+        self.assertEqual(self.service._verify_dialogue_product.await_args.args[0].text, "所选版本能读文字吗")
 
     async def test_look_pairs_survive_image_replacement_without_old_visual_facts(self):
         from test_task_service import image
-        self.setup_engine(plan(lane="look", goal="辨认物品", answer="你要看左边还是右边？", pending=dict(text="左边还是右边？", kind="clarification")),
+        self.setup_engine(plan(lane="look", goal="辨认物品", answer="你要看左边还是右边？", pending=dict(text="左边还是右边？", kind="clarification"),
+                               look_observation=dict(status="conversation", visible=False, image_ids=[])),
                           plan(lane="look", goal="辨认物品", answer="当前这张图还看不清标签。"))
         first = await self.turn("帮我看一下", scene="look", images=[image("old")])
         second = await self.turn("左边那个", first["state"], scene="look", images=[image("new")])
@@ -180,7 +181,7 @@ class UnifiedDialogueTests(unittest.IsolatedAsyncioTestCase):
     async def test_invalid_product_extraction_preserves_old_memory_with_clarification(self):
         from task_service import UnverifiedAnswer
         self.setup_engine(plan(lane="product", answer="已经核实。"))
-        self.service._process_turn = AsyncMock(side_effect=UnverifiedAnswer("unknown product"))
+        self.service._verify_dialogue_product = AsyncMock(side_effect=UnverifiedAnswer("unknown product"))
         result = await self.turn("这一款是什么型号", scene="aid")
         self.assertIn("核实", result["answer"])
         self.assertEqual(result["evidence"], [])
@@ -215,12 +216,12 @@ class UnifiedDialogueTests(unittest.IsolatedAsyncioTestCase):
         verified_state = copy.deepcopy(first["state"])
         verified_state["revision"] += 1
         verified = self.service._response(verified_state, "型号还需核实。", [], time.monotonic(), 1)
-        self.service._process_turn = AsyncMock(return_value=verified)
+        self.service._verify_dialogue_product = AsyncMock(return_value=verified)
         second = await self.turn("这根具体型号如何", first["state"], scene="aid")
         self.assertEqual(second["state"]["dialogue"]["goal"], first["state"]["dialogue"]["goal"])
         self.assertEqual(second["state"]["dialogue"]["facts"][0]["value"], "三百元")
         self.assertEqual(second["state"]["revision"], first["state"]["revision"] + 1)
-        passed = self.service._process_turn.await_args.args[0]
+        passed = self.service._verify_dialogue_product.await_args.args[0]
         self.assertEqual(passed.state["shopping"]["needs"][0]["value"], "三百元")
         self.assertEqual(second["state"]["shopping"]["needs"], [])
 
@@ -234,10 +235,11 @@ class UnifiedDialogueTests(unittest.IsolatedAsyncioTestCase):
             for text in required:
                 self.assertIn(text, result["answer"])
 
-    async def test_pending_question_is_actually_visible_in_answer(self):
+    async def test_unasked_pending_question_does_not_create_an_extra_question(self):
         self.setup_engine(plan(answer="先比较材质与折叠体积。", pending=dict(text="主要用于方向指引吗？", kind="clarification")))
         result = await self.turn("想要轻便盲杖", scene="aid")
-        self.assertIn(result["state"]["dialogue"]["pending"]["text"], result["answer"])
+        self.assertEqual(result["answer"], "先比较材质与折叠体积。")
+        self.assertIsNone(result["state"]["dialogue"]["pending"])
 
     async def test_spontaneous_missing_material_is_not_a_confirmation(self):
         self.setup_engine()
@@ -300,3 +302,161 @@ class UnifiedDialogueTests(unittest.IsolatedAsyncioTestCase):
         second = await self.turn("不买盲杖了，改看听书机", first["state"], scene="aid")
         self.assertEqual(second["state"]["dialogue"]["goal"], "挑选操作简单的听书机")
         self.assertEqual(second["state"]["dialogue"]["facts"], [])
+
+    async def test_remove_null_and_replacement_are_one_correction_transaction(self):
+        self.setup_engine()
+        first = await self.turn("", scene="travel", action="travel_info", travel_info=dict(mode="rail", service="guide_dog"))
+        memory = first["state"]["dialogue"]
+        memory["facts"] = [dict(id="ready-id", key="materials_status", value="ready", quote="准备好了", kind="completion", topic_id=memory["topic"]["id"], turn_id="old")]
+        first["state"] = self.service._sign(first["state"])
+        self.model.answers.extend([plan(act="correct", lane="travel", deltas=[
+            dict(op="remove", key="materials_status", value=None, quote="免疫证明还没拿到", ref_id="ready-id", kind="completion"),
+            dict(op="set", key="materials_status", value="missing", quote="免疫证明还没拿到", ref_id=None, kind="completion")]),
+            json.dumps(dict(acknowledgement="corrected", step_ids=[], next_action="check_materials"))])
+        result = await self.turn("等一下，免疫证明还没拿到", first["state"], scene="travel")
+        self.assertEqual([f["value"] for f in result["state"]["dialogue"]["facts"]], ["missing"])
+        self.assertNotIn("dialogue_issue", result["meta"])
+
+    async def test_correction_can_add_actual_user_budget_without_a_prior_budget_fact(self):
+        self.setup_engine(plan(act="correct", deltas=[dict(key="budget", value="500", quote="预算最多500", kind="condition")], answer="按你最多500的预算继续比较。"))
+        result = await self.turn("我的预算最多500，不是卖家标价899", scene="aid")
+        self.assertEqual([f["value"] for f in result["state"]["dialogue"]["facts"]], ["500"])
+
+    async def test_invalid_replacement_rolls_back_whole_transaction(self):
+        self.setup_engine(plan(deltas=[dict(key="budget", value="300", quote="300", kind="condition")]))
+        first = await self.turn("预算300", scene="aid")
+        fact_id = first["state"]["dialogue"]["facts"][0]["id"]
+        self.model.answers.append(plan(act="correct", deltas=[
+            dict(op="remove", key="budget", value=None, quote="改成500", ref_id=fact_id, kind="condition"),
+            dict(key="budget", value="900", quote="改成900", kind="condition")]))
+        result = await self.turn("改成500", first["state"], scene="aid")
+        self.assertEqual(result["state"]["dialogue"]["facts"], first["state"]["dialogue"]["facts"])
+
+    async def test_null_optional_fields_keep_a_safe_core_answer(self):
+        self.setup_engine(plan(goal=None, question=None, topic=dict(label=None, changed=False, quote=None), deltas=None,
+                               answer="先比较实际折叠体积，再核对重量。"))
+        result = await self.turn("怎样方便放进包里", scene="aid")
+        self.assertEqual(result["answer"], "先比较实际折叠体积，再核对重量。")
+
+    async def test_focus_image_is_passed_and_other_image_cannot_ground_answer(self):
+        from test_task_service import image
+        self.setup_engine(plan(lane="look", answer="选中照片是白糖。", look_observation=dict(status="clear", visible=True, image_ids=["a"])))
+        result = await self.turn("看选中的照片", scene="look", images=[image("a"), image("b")], focus_image_id="b")
+        self.assertEqual(self.context()["focus_image_id"], "b")
+        self.assertNotIn("白糖", result["answer"])
+
+    async def test_failed_scope_patch_does_not_show_previous_policy(self):
+        self.setup_engine()
+        first = await self.turn("", scene="travel", action="travel_info", travel_info=dict(mode="rail", service="guide_dog"))
+        self.model.answers.append(plan(lane="travel", query=dict(mode="rail", service="guide_dog", operator="CA", scope="other", quote="日本")))
+        result = await self.turn("改坐日本铁路", first["state"], scene="travel")
+        self.assertEqual(result["evidence"], [])
+        self.assertEqual(result["next_steps"], [])
+        self.assertNotIn("travel_info", result)
+        self.assertEqual(result["state"]["dialogue"]["query"], first["state"]["dialogue"]["query"])
+
+    async def test_operator_enrichment_keeps_user_conditions_but_invalidates_completion(self):
+        self.setup_engine(plan(lane="travel", query=dict(mode="air", operator=None, service="guide_dog", scope="unknown", quote="飞机"),
+                               deltas=[dict(key="need", value="需要引导", quote="需要引导", kind="condition")]))
+        first = await self.turn("坐飞机，需要引导", scene="travel")
+        memory = first["state"]["dialogue"]
+        memory["facts"].append(dict(id="ready-id", key="materials", value="ready", quote="准备好了", kind="completion", topic_id=memory["topic"]["id"], turn_id="old"))
+        first["state"] = self.service._sign(first["state"])
+        self.model.answers.extend([plan(lane="travel", query=dict(mode="air", operator="MU", service="guide_dog", scope="mainland_domestic", quote="东航国内")),
+                                   json.dumps(dict(step_ids=[], question="none"))])
+        result = await self.turn("实际承运是东航国内", first["state"], scene="travel")
+        self.assertEqual([f["value"] for f in result["state"]["dialogue"]["facts"]], ["需要引导"])
+
+    async def test_semantically_same_pending_question_is_not_appended_twice(self):
+        self.setup_engine(plan(answer="你主要想用来指引方向，还是支撑身体？",
+                               pending=dict(text="是为方向引导还是身体支撑？", kind="clarification")))
+        result = await self.turn("怎么选盲杖", scene="aid")
+        self.assertEqual(result["answer"].count("？"), 1)
+        self.assertIn(result["state"]["dialogue"]["pending"]["text"], result["answer"])
+
+    async def test_normalized_preference_value_is_preserved_as_current_user_quote(self):
+        self.setup_engine(plan(deltas=[dict(key="priority", value="high", quote="我更在意接头牢靠", kind="preference")]))
+        result = await self.turn("我更在意接头牢靠", scene="aid")
+        self.assertEqual(result["state"]["dialogue"]["facts"][0]["value"], "我更在意接头牢靠")
+
+    async def test_format_diagnostics_only_expose_field_location_and_type(self):
+        self.setup_engine(plan(lane="private-body-value"))
+        result = await self.turn("未公开的个人内容", scene="aid")
+        fields = result["meta"]["dialogue_issue_fields"]
+        self.assertEqual(fields[0]["loc"], ["lane"])
+        self.assertEqual(set(fields[0]), {"loc", "type"})
+        self.assertNotIn("private-body-value", json.dumps(fields))
+
+    async def test_advice_does_not_invent_product_dimensions_from_material(self):
+        self.setup_engine(plan(answer="碳纤维折叠后通常25–30cm，可以放小包。"),
+                          json.dumps(dict(answer="收纳尺寸要核对这款的具体规格，不能仅凭材质判断。", pending=None), ensure_ascii=False))
+        result = await self.turn("哪种材质方便放小包", scene="aid")
+        self.assertNotIn("30cm", result["answer"])
+        self.assertIn("规格", result["answer"])
+        self.assertEqual(result["meta"]["llm_calls"], 2)
+
+    async def test_previous_assistant_number_does_not_authorize_advice_quantity(self):
+        self.setup_engine(plan(answer="它折叠后30cm。"), json.dumps(dict(answer="它还是30cm。"), ensure_ascii=False))
+        result = await self.turn("这材质折叠能放包吗", scene="aid", conversation_context=[
+            dict(role="user", text="说说折叠盲杖"), dict(role="assistant", text="折叠后30cm")])
+        self.assertNotIn("30cm", result["answer"])
+
+    async def test_user_measurement_condition_can_be_repeated_without_extra_call(self):
+        self.setup_engine(plan(answer="需要核对折好后的最长尺寸是否小于30厘米。"))
+        result = await self.turn("包里面长30厘米，怎么确认放得下", scene="aid")
+        self.assertIn("30厘米", result["answer"])
+        self.assertEqual(result["meta"]["llm_calls"], 1)
+
+    async def test_money_amount_cannot_authorize_a_length(self):
+        self.setup_engine(plan(answer="预算300元可以买折好300cm的。"), json.dumps(dict(answer="先核对具体型号的收纳尺寸，再判断预算。"), ensure_ascii=False))
+        result = await self.turn("预算300元", scene="aid")
+        self.assertNotIn("300cm", result["answer"])
+
+    async def test_spontaneous_prepared_statement_is_self_report_not_checklist_completion(self):
+        self.setup_engine(plan(lane="travel", goal="核对国航携犬要求",
+                               query=dict(mode="air", service="guide_dog", operator="CA", scope="mainland_domestic", quote="国航"),
+                               deltas=[dict(key="materials_status", value="ready", quote="相关证件已经在手里", target_quote="相关证件", kind="completion")]),
+                          json.dumps(dict(acknowledgement="noted", step_ids=[], question="none")))
+        result = await self.turn("我带导盲犬坐国内飞机，相关证件已经在手里，想核对国航要求", scene="travel")
+        fact = result["state"]["dialogue"]["facts"][0]
+        self.assertEqual(fact["kind"], "condition")
+        self.assertEqual(fact["value"], "相关证件已经在手里")
+        self.assertNotIn("dialogue_issue", result["meta"])
+        self.assertIsNone(self.context()["current_completion"])
+
+    async def test_ready_auxiliary_patch_without_target_does_not_block_policy_question(self):
+        self.setup_engine(plan(lane="travel", query=dict(mode="air", service="guide_dog", operator="CA", scope="mainland_domestic", quote="国航"),
+                               deltas=[dict(key="materials_status", value="ready", quote="相关证件已经在手里", kind="completion")]),
+                          json.dumps(dict(step_ids=["air-airchina-guide-dog:0"])))
+        result = await self.turn("相关证件已经在手里，想核对国航携犬要求", scene="travel")
+        self.assertNotIn("dialogue_issue", result["meta"])
+        self.assertEqual(result["state"]["dialogue"]["facts"], [])
+        self.assertIn("48小时", result["answer"])
+
+    async def test_natural_source_question_uses_current_verified_evidence(self):
+        self.setup_engine()
+        first = await self.turn("", scene="travel", action="travel_info", travel_info=dict(mode="rail", service="guide_dog"))
+        self.model.answers.append(plan(act="details", lane="travel", view="evidence", answer="凭记忆回答。"))
+        result = await self.turn("刚才的依据在哪能查", first["state"], scene="travel")
+        self.assertIn("rail-12306-guide-dog-boarding", [item["source_id"] for item in result["evidence"]])
+        self.assertNotIn("凭记忆", result["answer"])
+        self.assertEqual(result["meta"]["llm_calls"], 1)
+        self.assertTrue(self.context()["verified_sources"])
+
+    async def test_reported_object_survives_history_window_without_becoming_verified(self):
+        self.setup_engine(plan(object_ref=dict(model="Audio-R", quote="卖家说Audio-R有凸起按键", attribution="seller")),
+                          plan(), plan(), plan(), plan(lane="product", product_query=dict(attributes=["operation"], intent="attribute")))
+        result = await self.turn("卖家说Audio-R有凸起按键，这就一定好用吗", scene="aid")
+        for text in ("先谈试用", "我想实际试试", "先关注操作"):
+            result = await self.turn(text, result["state"], scene="aid")
+        memory = result["state"]["dialogue"]
+        self.assertNotIn("Audio-R", json.dumps(memory["history"], ensure_ascii=False))
+        self.assertEqual(memory["object_ref"]["model"], "Audio-R")
+        self.assertEqual(memory["object_ref"]["status"], "reported")
+        self.assertEqual(memory["facts"], [])
+        verified = self.service._response(copy.deepcopy(result["state"]), "操作说明尚未核实。", [], time.monotonic(), 1)
+        self.service._verify_dialogue_product = AsyncMock(return_value=verified)
+        await self.turn("这台的操作方式有厂家资料吗", result["state"], scene="aid")
+        semantic = self.service._verify_dialogue_product.await_args.args[2]
+        self.assertEqual(semantic["object_ref"]["model"], "Audio-R")
+        self.assertEqual(semantic["object_ref"]["attribution"], "seller")
