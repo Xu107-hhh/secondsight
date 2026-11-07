@@ -15,6 +15,7 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from aid_dialogue import is_personal_quote
 from travel_rules import GENERAL_MODES, source_evidence, source_preparation_steps, travel_information
 
 
@@ -72,7 +73,7 @@ class Query(ProtocolModel):
 
 
 class Plan(ProtocolModel):
-    empty_values = dict(goal="", question="", answer="", view="answer")
+    empty_values = dict(goal="", question="", answer="", view="answer", answer_basis="general")
     act: Literal["ask", "reply", "update", "correct", "switch", "details", "end"]
     lane: Literal["advice", "product", "travel", "look"]
     goal: str = Field(default="", max_length=200)
@@ -87,6 +88,7 @@ class Plan(ProtocolModel):
     product_query: Any = None
     view: Literal["answer", "evidence", "steps"] = "answer"
     object_ref: Any = None
+    answer_basis: str = Field(default="general", max_length=40)
 
 
 class ObjectReference(ProtocolModel):
@@ -106,11 +108,12 @@ class LookObservation(ProtocolModel):
 
 
 class TravelReply(ProtocolModel):
-    empty_values = dict(acknowledgement="none", step_ids=[], next_action="none", question="none")
+    empty_values = dict(acknowledgement="none", step_ids=[], next_action="none", question="none", missing_info="none")
     acknowledgement: Literal["none", "noted", "ready", "corrected", "scope_changed"] = "none"
     step_ids: list[str] = Field(default_factory=list, max_length=16)
     next_action: Literal["none", "contact_operator", "check_materials"] = "none"
     question: Literal["none", "materials", "operator", "scope"] = "none"
+    missing_info: Literal["none", "local_contact", "uncovered_question"] = "none"
 
 
 TURN_PROMPT = """你是帮助视障用户的连续对话助手。只输出JSON，不输出markdown围栏。
@@ -124,8 +127,12 @@ operator:null/CR/MU/FM/CA/OTHER,scope:mainland_domestic/other/unknown,quote:本�
 look_observation=null或{status:clear/unclear/not_visible/conversation,visible:false,image_ids:[]}。
 product_query=null或{attributes:[需核实的产品属性],intent:attribute/compare,category:可选品类}。
 view=answer/evidence/steps，要求刚才依据/来源用evidence，完整准备步骤用steps，保持当前topic。
+view仅是复用旧输出的辅助信息；只有act=details且无新条件/更正/范围变化时使用。
+新的试用方法、确认准备情况和切换行程都要正常回答，不因出现步骤相关意图就复用旧清单。
 object_ref=null或{model:用户本轮明确提到的型号,quote:包含该型号的本轮原话,attribution:user/seller}。
 明确提到候选型号即使走advice也记object_ref，只归因于用户自述或用户转述卖家，不证明实物或配置。
+answer_basis=general/reported_object；依据具体商品的用户自述或卖家说法作条件判断时用reported_object。
+这种判断始终保留‘按你转述的卖家说明/若这项说明属实’的归因，不能把口述改写成厂家已确认。
 按语义理解当前输入与成对问答，scene只是提示。先回答用户当前问题，持续推进goal；
 回答上一问后回到原问题，不重复问已知条件、不按固定档案提问，不必每轮提问。
 按当轮要完成的判断选择lane，不能因历史中有商品、当前提到卖家、价格或型号就走product。
@@ -172,7 +179,7 @@ focus_image_id指定的照片是本轮目标，clear必须以该照片为依据�
 
 TRAVEL_PROMPT = """只输出JSON：{acknowledgement:none/noted/ready/corrected/scope_changed,
 step_ids:[登记资料段落ID],next_action:none/contact_operator/check_materials,
-question:none/materials/operator/scope}。
+question:none/materials/operator/scope,missing_info:none/local_contact/uncovered_question}。
 按current_text、goal、pending、成对history理解本轮问题，选择最相关的登记资料段落。
 这些ID对应的原文由程序输出，你不能另写政策、时限、材料或受理结论。
 一般只选回答本轮问题必要的1至3段；用户明确要全部详情时可选全部。
@@ -181,6 +188,9 @@ question:none/materials/operator/scope}。
 缺材料时针对当前缺口选段，不重复整份清单。已更正/切换范围不能沿用旧完成状态。
 只有当前问题确需补充才选question；不强制每轮问材料，不要求先填完整行程。
 步骤须保持整体，不能截掉时限例外、条件与适用范围。资料不覆盖时step_ids=[]。
+shown_step_ids是已经展示的段落，材料确认或补缺时不要重复它们，仅选择新下一步。
+用户问具体车站/服务点如何联系而登记资料没有该地点电话或入口时，missing_info=local_contact；
+不能只复述‘联系运营方’，不编造电话。其他当前问题没有资料覆盖时用uncovered_question。
 """
 
 # Registered policy clauses that must never be separated by relevance selection.
@@ -223,6 +233,7 @@ class UnifiedDialogue:
         memory = copy.deepcopy(state.get("dialogue") or dict(version=1, goal="", topic=None,
                                   facts=[], pending=None, history=[], query=None, object_ref=None))
         memory.setdefault("object_ref", None)
+        memory.setdefault("shown_step_ids", [])
         memory["history"] = _pairs(memory["history"] + list(getattr(request, "conversation_context", []) or []))
         turn_id = getattr(request, "turn_id", None) or _id("turn")
         images = [dict(id=i.id, digest=hashlib.sha256(base64.b64decode(i.data_url.split(",", 1)[1])).hexdigest())
@@ -271,7 +282,7 @@ class UnifiedDialogue:
         if memory["topic"] is None or changed:
             carried = [fact for fact in memory["facts"] if fact["kind"] != "completion"] if aid_continuation else []
             memory.update(topic=dict(id=_id("topic"), label=topic.label or plan.goal, lane=plan.lane),
-                          pending=None, facts=carried, query=query)
+                          pending=None, facts=carried, query=query, shown_step_ids=[])
             if not aid_continuation:
                 memory["object_ref"] = None
         else:
@@ -280,6 +291,7 @@ class UnifiedDialogue:
             if enriched:
                 memory["facts"] = [fact for fact in memory["facts"] if fact["kind"] != "completion"]
                 memory["pending"] = None
+                memory["shown_step_ids"] = []
         if not memory["goal"] or changed and not aid_continuation:
             memory["goal"] = plan.goal or plan.question or request.text[:200]
         if plan.object_ref is not None and plan.lane in ("advice", "product"):
@@ -298,10 +310,10 @@ class UnifiedDialogue:
         if hard_failure:
             return self._finish(state, original, request, turn_id, images,
                                 "需要确认你这次更正或确认的是哪一项；原有记录暂时保留。", started, 1, reason="fact_patch")
-        if plan.view != "answer":
-            if changed or enriched or context["images_changed"]:
-                return self._finish(state, original, request, turn_id, images,
-                                    "对象或适用范围已变化，需要先确认要查看哪一次回答的依据或步骤。", started, 1, reason="view_scope")
+        has_view_data = bool(state["evidence"] if plan.view == "evidence" else state["next_steps"])
+        if (plan.view != "answer" and plan.act == "details" and not plan.deltas and has_view_data
+                and not changed and not enriched and not context["images_changed"]
+                and memory["facts"] == original["facts"]):
             action_request = request.model_copy(update=dict(action="evidence" if plan.view == "evidence" else "next"))
             return self._action(action_request, state, memory, turn_id, images, started, calls=1)
         if plan.lane == "product":
@@ -349,6 +361,9 @@ class UnifiedDialogue:
                 answer = self._look_answer(plan, images, request.focus_image_id)
             elif plan.lane == "advice":
                 answer, plan.pending, calls = await self._advice(plan, request, memory)
+                reference = memory["object_ref"]
+                if reference and (plan.answer_basis == "reported_object" or reference["model"].casefold() in answer.casefold()):
+                    answer = ("按你转述的卖家说明，" if reference["attribution"] == "seller" else "按你提供的商品说明，") + answer
             if not answer.strip():
                 answer = "请说明这次最想了解哪一点。"
             memory["pending"] = self._pending(plan.pending, memory)
@@ -397,6 +412,15 @@ class UnifiedDialogue:
         by_id = {f["id"]: f for f in existing}
         operations = []
         for raw in plan.deltas or []:
+            if (isinstance(raw, dict) and raw.get("op") == "remove" and not raw.get("quote")
+                    and raw.get("ref_id") in by_id):
+                previous = by_id[raw["ref_id"]]
+                replacements = [entry["quote"] for entry in plan.deltas or [] if isinstance(entry, dict)
+                    and entry.get("op", "set") == "set" and entry.get("key") == previous["key"]
+                    and isinstance(entry.get("quote"), str) and entry["quote"].strip() and entry["quote"] in text]
+                anchor = replacements[0] if replacements else text[:600] if plan.act == "correct" else ""
+                if anchor:
+                    raw = dict(raw, quote=anchor)
             try:
                 delta = Delta.model_validate(raw)
             except (ValidationError, TypeError):
@@ -426,6 +450,10 @@ class UnifiedDialogue:
             if delta.key in written or (plan.act == "correct" and not prior
                                        and any(fact["key"] == delta.key for fact in existing)):
                 return True, None
+            if not is_personal_quote(delta.quote, text):
+                if prior:
+                    return True, None
+                continue
             if delta.kind != "completion" and (not delta.value or delta.value not in delta.quote):
                 # Keep the user's actual statement, not a model's unsupported interpretation.
                 delta = delta.model_copy(update=dict(value=delta.quote))
@@ -547,7 +575,7 @@ class UnifiedDialogue:
                 steps[f"{entry['source_id']}:{index}"] = dict(text=text, source_id=entry["source_id"], scope=source.get("region", ""))
         context.update(goal=memory["goal"], topic=memory["topic"], query=memory["query"],
                        facts=memory["facts"], registered_steps=steps, current_completion=completion,
-                       topic_changed=changed, act=plan.act)
+                       topic_changed=changed, act=plan.act, shown_step_ids=memory["shown_step_ids"])
         raw = await self.service._complete_turn([dict(role="system", content=TRAVEL_PROMPT),
                     dict(role="user", content=[dict(type="text", text=json.dumps(context, ensure_ascii=False))])])
         try:
@@ -566,11 +594,14 @@ class UnifiedDialogue:
                     ids.extend(key for key in linked if key not in ids)
         # Registry ordering keeps linked clauses in their intended reading order.
         ids = [key for key in steps if key in ids]
+        if completion in ("ready", "missing"):
+            ids = [key for key in ids if key not in memory["shown_step_ids"]]
+        memory["shown_step_ids"] = list(dict.fromkeys(memory["shown_step_ids"] + ids))[-24:]
         parts = []
         if completion == "missing":
             missing = next(f for f in reversed(memory["facts"]) if f["kind"] == "completion" and f["value"] == "missing")
             parts.append("已记下你补充的情况：“" + missing["quote"] + "”。先处理这个缺口。")
-        if reply.acknowledgement == "ready" and completion == "ready":
+        if completion == "ready":
             parts.append("已记下你自述材料已准备好；这不代表证件已核验或服务已受理。")
         elif reply.acknowledgement == "noted" and completion != "missing":
             quotes = [fact["quote"] for fact in memory["facts"] if fact["kind"] != "completion" and fact["quote"] in request.text]
@@ -584,7 +615,12 @@ class UnifiedDialogue:
             scope = list(dict.fromkeys(steps[key]["scope"] for key in ids if steps[key]["scope"]))
             parts.append("适用范围：" + "；".join(scope) + "。")
             parts.extend(steps[key]["text"] for key in ids)
-        if reply.next_action == "contact_operator":
+        if reply.missing_info == "local_contact":
+            parts.append("当前资料没有具体车站或服务点的联系方式，需要到实际运营方或该站的官方页面查询。")
+            state["missing"] = list(dict.fromkeys(state["missing"] + ["具体车站或服务点的联系方式"]))
+        elif reply.missing_info == "uncovered_question":
+            parts.append("当前登记资料没有直接回答这一点，需要向实际运营方核实。")
+        if reply.next_action == "contact_operator" and reply.missing_info != "local_contact":
             parts.append("下一步联系实际运营方，确认办理渠道、现场核验和接应安排。")
         elif reply.next_action == "check_materials":
             parts.append("下一步对照已列材料逐项核对尚缺的部分。")
@@ -615,7 +651,7 @@ class UnifiedDialogue:
                 from task_service import TaskError
                 raise TaskError(422, "交通方式与实际运营方或查询输入不匹配。")
             if query != memory.get("query"):
-                memory.update(topic=dict(id=_id("topic"), label="出行准备", lane="travel"), facts=[], pending=None, query=query)
+                memory.update(topic=dict(id=_id("topic"), label="出行准备", lane="travel"), facts=[], pending=None, query=query, shown_step_ids=[])
             data = self._travel_data(query)
             self._clear_output(state)
             state.update(evidence=data["evidence"], missing=data["missing"], next_steps=data["next_steps"],
@@ -638,6 +674,14 @@ class UnifiedDialogue:
                 state.update(evidence=data["evidence"], missing=data["missing"], next_steps=data["next_steps"],
                              selected_source_ids=[e["source_id"] for e in data["evidence"]])
             answer = "\n".join(state["next_steps"]) or "当前没有额外的准备步骤，可以继续提问。"
+        if memory.get("query"):
+            visible = []
+            for entry in state["evidence"]:
+                source = self.service.sources.get(entry["source_id"])
+                if source:
+                    visible.extend(f"{entry['source_id']}:{index}" for index, step in enumerate(source_preparation_steps(source))
+                                   if step in answer or entry["quote"] in answer)
+            memory["shown_step_ids"] = list(dict.fromkeys(memory["shown_step_ids"] + visible))[-24:]
         return self._finish(state, memory, request, turn_id, images, answer, started, calls, preserve=True)
 
     def _finish(self, state, memory, request, turn_id, images, answer, started, calls, preserve=False, reason=None, issue_fields=None):

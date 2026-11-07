@@ -8,6 +8,17 @@ from test_generic_shopping_tasks import Complete
 
 
 class ProductToolTests(unittest.IsolatedAsyncioTestCase):
+    async def test_auxiliary_product_query_shape_cannot_raise_unhandled_error(self):
+        for query in ('material', dict(category='盲杖', attributes=['material'], intent='attribute')):
+            with self.subTest(query=query):
+                complete = Complete(json.dumps(dict(shopping_update=dict(category='cane', candidate_present=True,
+                    identity=dict(model='PAS', origin='user', quote='PAS'), question_attribute='material'))))
+                service = TaskService(complete)
+                result = await service._verify_dialogue_product(TaskTurnRequest(scene='aid', text='PAS是什么材质？'),
+                    service._state(None), dict(product_query=query,
+                    object_ref=dict(model='PAS', quote='PAS', attribution='user')), time.monotonic())
+                self.assertIn('铝', result['answer'])
+
     async def tool(self, text, extraction, attributes):
         complete = Complete(json.dumps(dict(shopping_update=extraction), ensure_ascii=False))
         service = TaskService(complete)

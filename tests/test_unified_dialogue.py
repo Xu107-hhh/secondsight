@@ -460,3 +460,88 @@ class UnifiedDialogueTests(unittest.IsolatedAsyncioTestCase):
         semantic = self.service._verify_dialogue_product.await_args.args[2]
         self.assertEqual(semantic["object_ref"]["model"], "Audio-R")
         self.assertEqual(semantic["object_ref"]["attribution"], "seller")
+
+    async def test_remove_without_quote_uses_same_transaction_replacement(self):
+        self.setup_engine(plan(deltas=[dict(key="budget", value="300", quote="300", kind="condition")]))
+        first = await self.turn("预算300", scene="aid")
+        fact_id = first["state"]["dialogue"]["facts"][0]["id"]
+        self.model.answers.append(plan(act="correct", deltas=[dict(op="remove", key="budget", ref_id=fact_id),
+            dict(key="budget", value="500", quote="预算改成500", kind="condition")]))
+        result = await self.turn("预算改成500", first["state"], scene="aid")
+        self.assertEqual([fact["value"] for fact in result["state"]["dialogue"]["facts"]], ["500"])
+
+    async def test_standalone_remove_without_quote_is_bound_to_current_correction(self):
+        self.setup_engine(plan(deltas=[dict(key="budget", value="300", quote="300", kind="condition")]))
+        first = await self.turn("预算300", scene="aid")
+        fact_id = first["state"]["dialogue"]["facts"][0]["id"]
+        self.model.answers.append(plan(act="correct", deltas=[dict(op="remove", key="budget", ref_id=fact_id)]))
+        result = await self.turn("预算先不设上限了", first["state"], scene="aid")
+        self.assertEqual(result["state"]["dialogue"]["facts"], [])
+        self.assertNotIn("dialogue_issue", result["meta"])
+
+    async def test_missing_quote_does_not_make_unknown_removal_reference_valid(self):
+        self.setup_engine(plan(act="correct", deltas=[dict(op="remove", key="budget", ref_id="invented")]))
+        result = await self.turn("预算取消", scene="aid")
+        self.assertEqual(result["meta"]["dialogue_issue"], "fact_patch")
+
+    async def test_view_steps_cannot_override_a_material_confirmation(self):
+        self.setup_engine(plan(lane="travel", query=dict(mode="rail", service="guide_dog", operator="CR", scope="mainland_domestic", quote="导盲犬高铁")),
+                          json.dumps(dict(step_ids=["rail-12306-guide-dog-boarding:0"], question="materials")),
+                          plan(act="reply", lane="travel", view="steps", deltas=[dict(key="materials", value="ready", quote="准备好了", kind="completion")]),
+                          json.dumps(dict(acknowledgement="ready", step_ids=[], next_action="contact_operator")))
+        first = await self.turn("导盲犬高铁", scene="travel")
+        result = await self.turn("准备好了", first["state"], scene="travel")
+        self.assertIn("自述", result["answer"])
+        self.assertNotIn("残疾人证", result["answer"])
+
+    async def test_view_steps_without_previous_steps_answers_new_method_question(self):
+        self.setup_engine(plan(act="details", view="steps", answer="试用时按说明正常操作，留意能否顺手完成开关和收放。"))
+        result = await self.turn("试用时怎么检查", scene="aid")
+        self.assertIn("正常操作", result["answer"])
+        self.assertNotIn("没有额外", result["answer"])
+
+    async def test_view_cannot_block_new_scope_query(self):
+        self.setup_engine()
+        first = await self.turn("", scene="travel", action="travel_info", travel_info=dict(mode="rail", service="guide_dog"))
+        self.model.answers.append(plan(act="switch", lane="travel", view="steps", topic=dict(changed=True, label="国外飞行", quote="要飞国外"),
+                                       query=dict(mode="air", service="guide_dog", operator=None, scope="other", quote="要飞国外")))
+        result = await self.turn("现在要飞国外", first["state"], scene="travel")
+        self.assertEqual(result["state"]["dialogue"]["query"]["scope"], "other")
+        self.assertNotIn("dialogue_issue", result["meta"])
+        self.assertEqual(result["evidence"], [])
+
+    async def test_material_update_omits_shown_steps_and_keeps_new_step(self):
+        source = "rail-12306-guide-dog-boarding"
+        self.setup_engine(plan(lane="travel", query=dict(mode="rail", service="guide_dog", operator="CR", scope="mainland_domestic", quote="导盲犬高铁")),
+                          json.dumps(dict(step_ids=[source + ":0", source + ":1"], question="materials")),
+                          plan(act="update", lane="travel", deltas=[dict(key="materials", value="missing", quote="还缺免疫证明", kind="completion")]),
+                          json.dumps(dict(acknowledgement="noted", step_ids=[source + ":0", source + ":1", source + ":2"], next_action="check_materials")))
+        first = await self.turn("导盲犬高铁", scene="travel")
+        result = await self.turn("还缺免疫证明", first["state"], scene="travel")
+        self.assertNotIn("残疾人证", result["answer"])
+        self.assertNotIn("IGDF", result["answer"])
+        self.assertIn("安全检查", result["answer"])
+        self.assertEqual(result["state"]["dialogue"]["shown_step_ids"], [source + ":0", source + ":1", source + ":2"])
+        self.model.answers.append(plan(act="details", lane="travel", view="steps"))
+        details = await self.turn("完整步骤再读一次", result["state"], scene="travel")
+        self.assertIn("残疾人证", details["answer"])
+
+    async def test_unknown_station_contact_is_an_explicit_information_gap(self):
+        self.setup_engine(plan(lane="travel", query=dict(mode="rail", service="guide_dog", operator="CR", scope="mainland_domestic", quote="高铁")),
+                          json.dumps(dict(step_ids=[], missing_info="local_contact", next_action="contact_operator")))
+        result = await self.turn("坐高铁，怎么联系具体车站", scene="travel")
+        self.assertIn("联系方式", result["answer"])
+        self.assertIn("没有", result["answer"])
+        self.assertFalse(any(character.isdigit() for character in result["answer"]))
+
+    async def test_reported_product_statement_keeps_seller_attribution(self):
+        self.setup_engine(plan(answer="Audio-B只能联网下载，所以先确认你能否接受这个使用方式。", answer_basis="reported_object",
+                               object_ref=dict(model="Audio-B", quote="卖家说Audio-B只能联网下载", attribution="seller")))
+        result = await self.turn("卖家说Audio-B只能联网下载，适合我吗", scene="aid")
+        self.assertIn("卖家", result["answer"])
+        self.assertIn("转述", result["answer"])
+
+    async def test_clipped_seller_price_is_not_a_personal_budget(self):
+        self.setup_engine(plan(deltas=[dict(key="budget", value="899元", quote="899元", kind="condition")]))
+        result = await self.turn("卖家标价899元，我先想知道按键好不好找", scene="aid")
+        self.assertEqual(result["state"]["dialogue"]["facts"], [])

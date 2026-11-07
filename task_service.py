@@ -1264,7 +1264,14 @@ class TaskService:
         query = semantic.get('product_query') or {}
         if hasattr(query, 'model_dump'):
             query = query.model_dump()
-        category = query.get('category') or shopping.infer_category(request.text)
+        if not isinstance(query, dict):
+            query = {}
+        try:
+            category = shopping.ShoppingUpdate(category=query.get('category') or 'unknown').category
+        except ValidationError:
+            category = 'unknown'
+        if category == 'unknown':
+            category = shopping.infer_category(request.text)
         if category == 'unknown':
             category = state['shopping'].get('category', 'unknown')
         reported = semantic.get('object_ref')
