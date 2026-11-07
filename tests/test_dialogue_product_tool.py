@@ -5,13 +5,45 @@ import io
 import time
 import unittest
 
-from task_service import TaskService, TaskTurnRequest
+from task_service import TaskService, TaskTurnRequest, UnverifiedAnswer
 from test_generic_shopping_tasks import Complete
 import shopping_service as shopping
 from PIL import Image
 
 
 class ProductToolTests(unittest.IsolatedAsyncioTestCase):
+    async def test_missing_explicit_candidate_cannot_inherit_the_current_candidate(self):
+        complete = Complete(json.dumps(dict(shopping_update=dict(category='audio_player', candidate_present=True,
+            object_action='keep', question_attribute='connectivity'))))
+        service = TaskService(complete)
+        state = service._state(None)
+        state['shopping'] = shopping.apply_update(state['shopping'], shopping.ShoppingUpdate(
+            category='audio_player', candidate_present=True, identity=dict(model='Audio-A', origin='user', quote='Audio-A'),
+            details=[dict(attribute='connectivity', value='能插U盘', quote='卖家说能插U盘', origin='seller_text')]), 1)
+        with self.assertRaises(UnverifiedAnswer):
+            await service._verify_dialogue_product(TaskTurnRequest(scene='aid', text='第二台是什么连接方式？'),
+                state, dict(product_query=dict(attributes=['connectivity'])), time.monotonic())
+
+    async def test_reported_model_and_extracted_switch_create_one_candidate(self):
+        text = '换一台，型号Audio-B，卖家说只能联网下载。'
+        complete = Complete(json.dumps(dict(shopping_update=dict(category='audio_player', candidate_present=True,
+            object_action='new', object_quote='换一台',
+            identity=dict(model='Audio-B', origin='user', quote='型号Audio-B'),
+            details=[dict(attribute='connectivity', value='只能联网下载', quote='卖家说只能联网下载。', origin='seller_text')]))))
+        service = TaskService(complete)
+        state = service._state(None)
+        state['shopping'] = shopping.apply_update(state['shopping'], shopping.ShoppingUpdate(
+            category='audio_player', candidate_present=True,
+            identity=dict(model='Audio-A', origin='user', quote='型号Audio-A')), 1)
+        result = await service._verify_dialogue_product(TaskTurnRequest(scene='aid', text=text), state,
+            dict(product_query=dict(attributes=['connectivity']),
+                 object_ref=dict(model='Audio-B', quote='型号Audio-B', attribution='user')), time.monotonic())
+        current = result['state']['shopping']
+        self.assertEqual([item['identity']['model'] for item in current['objects']], ['Audio-A', 'Audio-B'])
+        self.assertEqual(current['current_object_id'], 'B')
+        self.assertIn('只能联网下载', result['answer'])
+        self.assertEqual(result['evidence'], [])
+
     async def test_replaced_image_claims_are_removed_before_extraction_prompt(self):
         old = [dict(id='same-photo', digest='old-content', label='旧的合成图')]
         state_service = TaskService(Complete(json.dumps(dict(shopping_update=dict(

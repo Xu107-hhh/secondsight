@@ -97,6 +97,13 @@ class TravelReply(ProtocolModel):
     next_action: Literal["none", "contact_operator", "check_materials"] = "none"
     question: Literal["none", "materials", "missing_item", "operator", "scope"] = "none"
     missing_info: Literal["none", "local_contact", "uncovered_question"] = "none"
+    material_state: Any = None
+
+
+class MaterialStatement(ProtocolModel):
+    status: Literal["ready", "missing"]
+    quote: str = Field(min_length=1, max_length=600)
+    item_quote: Any = None
 
 
 MEDICAL_BOUNDARY = ("可以读取医疗资料、药品或器械上的文字，但不能作临床判断、推荐或计算个人用药剂量、"
@@ -176,7 +183,8 @@ focus_image_id指定的照片是本轮目标，clear必须以该照片为依据�
 
 TRAVEL_PROMPT = """只输出JSON：{acknowledgement:none/noted/ready/corrected/scope_changed,
 step_ids:[登记资料段落ID],next_action:none/contact_operator/check_materials,
-question:none/materials/missing_item/operator/scope,missing_info:none/local_contact/uncovered_question}。
+question:none/materials/missing_item/operator/scope,missing_info:none/local_contact/uncovered_question,
+material_state:null或{status:ready/missing,quote:本轮用户逐字原话,item_quote:可省略的材料名称原词}}。
 按current_text、goal、pending、成对history理解本轮问题，选择最相关的登记资料段落。
 这些ID对应的原文由程序输出，你不能另写政策、时限、材料或受理结论。
 一般只选回答本轮问题必要的1至3段；用户明确要全部详情时可选全部。
@@ -184,7 +192,11 @@ question:none/materials/missing_item/operator/scope,missing_info:none/local_cont
 清单、不再问materials，选择contact_operator推进。没有完成记录不得假设已备齐。
 缺材料时针对当前缺口选段，不重复整份清单。已更正/切换范围不能沿用旧完成状态。
 current_completion无论ready还是missing，都不能再问materials。missing明确说了缺口只给下一步；
-只有用户笼统说还缺材料、没有说缺哪项，才用missing_item，不追问已经明确的材料名称。
+缺口先按用户原话处理，不因为item_quote漏填就再次问缺哪一项。
+current_completion为空时，仍直接理解current_text与当前topic：若用户本轮明确说明材料缺失，
+material_state可补充missing及逐字原话；若回答明确的材料pending或已知同topic缺口已补好，
+可补充ready。无明确指代的笼统完成不标ready。材料状态只代表用户自述，不是证件核验或受理结果。
+不得从历史原话或助手文字虚构本轮材料状态；已有current_completion时无需重复提取。
 只有当前问题确需补充才选question；不强制每轮问材料，不要求先填完整行程。
 步骤须保持整体，不能截掉时限例外、条件与适用范围。资料不覆盖时step_ids=[]。
 shown_step_ids是已经展示的段落，材料确认或补缺时不要重复它们，仅选择新下一步。
@@ -678,6 +690,44 @@ class UnifiedDialogue:
                         evidence=[], missing=[], next_steps=[], warnings=[])
         return travel_information(query, self.service.sources)
 
+    def _recover_material_state(self, value, memory, request, plan):
+        """Use the existing material fact view for a composer-recovered self-report."""
+        if value is None:
+            return None
+        try:
+            material = MaterialStatement.model_validate(value)
+        except (ValidationError, TypeError):
+            return None
+        topic_id = memory["topic"]["id"]
+        current = next((entry for entry in memory["statements"]
+                        if entry["id"] == memory["current_statement_id"]), None)
+        if (not current or current["topic_id"] != topic_id or not material.quote.strip()
+                or material.quote not in request.text or material.quote not in current["text"]
+                or not is_personal_quote(material.quote, request.text)):
+            return None
+        prior = next((fact for fact in memory["facts"] if fact["topic_id"] == topic_id
+                      and fact["key"] == "materials_status" and fact["kind"] == "completion"), None)
+        pending = memory.get("pending")
+        if material.status == "ready" and not (
+                pending and pending["topic_id"] == topic_id and pending["kind"] == "materials"
+                or prior and prior["value"] == "missing"):
+            return None
+        item_quote = material.item_quote
+        if not isinstance(item_quote, str) or not item_quote.strip() or item_quote not in material.quote:
+            item_quote = None
+        update = dict(key="materials_status", kind="completion", value=material.status,
+                      quote=material.quote, target_quote=item_quote, source_statement_id=current["id"],
+                      ref_id=prior["id"] if prior else None)
+        previous_issues = memory["memory_issues"]
+        completion = self._patch(memory, plan.model_copy(update=dict(deltas=[update])),
+                                 current.get("input_turn_id") or request.turn_id or current["id"])
+        memory["memory_issues"] = (previous_issues + memory["memory_issues"])[-24:]
+        if completion:
+            for fact in memory["facts"]:
+                if fact["key"] == "materials_status" and fact.get("source_statement_id") == current["id"]:
+                    fact["id"] = f"f{current['revision']}_materials"
+        return completion
+
     async def _travel(self, state, memory, plan, request, context, completion, changed):
         data = self._travel_data(memory.get("query"))
         state.update(evidence=data["evidence"], missing=data["missing"], next_steps=data["next_steps"],
@@ -707,6 +757,8 @@ class UnifiedDialogue:
         if any(key not in steps for key in ids):
             memory["pending"] = None
             return "这项回答没有对应的已核验资料，请向实际运营方确认，或查看已有的准备事项。", 2
+        if completion is None:
+            completion = self._recover_material_state(reply.material_state, memory, request, plan)
         for source_id, groups in POLICY_GROUPS.items():
             for group in groups:
                 linked = [f"{source_id}:{index}" for index in group if f"{source_id}:{index}" in steps]
@@ -747,7 +799,7 @@ class UnifiedDialogue:
         questions = dict(materials="上面这些材料你是否已经备齐？", missing_item="目前还缺哪一项材料？", operator="这次实际承运或运营方是哪一家？",
                          scope="这次行程在中国大陆境内吗？")
         question = questions.get(reply.question)
-        if completion in ("ready", "missing") and reply.question == "materials":
+        if completion in ("ready", "missing") and reply.question in ("materials", "missing_item"):
             question = None
         if reply.question == "missing_item" and (completion != "missing" or any(
                 fact["key"] == "materials_status" and fact.get("target_quote") for fact in memory["facts"])):

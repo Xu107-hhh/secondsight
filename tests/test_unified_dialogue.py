@@ -757,3 +757,93 @@ class UnifiedDialogueTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(memory["current_statement_id"], "u3")
         self.assertEqual(memory["statements"][-1]["source_revision"], 3)
         self.assertEqual(second["state"]["revision"], 2)
+
+    async def test_travel_composer_recovers_missing_then_ready_in_two_calls_each(self):
+        self.setup_engine()
+        first = await self.turn("", scene="travel", action="travel_info", travel_info=dict(mode="rail", service="guide_dog"))
+        self.model.answers.extend([
+            plan(act="update", lane="travel", deltas=[dict(kind="completion", key="documents", value="免疫证明未取得", quote="免疫证明还没拿到")]),
+            json.dumps(dict(step_ids=[], question="missing_item", next_action="check_materials",
+                            material_state=dict(status="missing", quote="免疫证明还没拿到")), ensure_ascii=False),
+            plan(act="reply", lane="travel", deltas=[]),
+            json.dumps(dict(acknowledgement="ready", step_ids=[], question="materials", next_action="contact_operator",
+                            material_state=dict(status="ready", quote="补好了")), ensure_ascii=False)])
+        missing = await self.turn("免疫证明还没拿到", first["state"], scene="travel")
+        fact = missing["state"]["dialogue"]["facts"][0]
+        self.assertEqual((fact["key"], fact["kind"], fact["value"]), ("materials_status", "completion", "missing"))
+        self.assertIn("免疫证明还没拿到", missing["answer"])
+        self.assertNotIn("还缺哪一项", missing["answer"])
+        self.assertEqual(missing["meta"]["llm_calls"], 2)
+        ready = await self.turn("补好了", missing["state"], scene="travel")
+        self.assertEqual([item["value"] for item in ready["state"]["dialogue"]["facts"]], ["ready"])
+        self.assertIn("自述", ready["answer"])
+        self.assertIn("不代表", ready["answer"])
+        self.assertNotIn("是否已经备齐", ready["answer"])
+        self.assertEqual(ready["meta"]["llm_calls"], 2)
+
+    async def test_known_missing_item_is_not_reasked_when_planner_omits_item_quote(self):
+        self.setup_engine(plan(lane="travel", query=dict(mode="rail", service="guide_dog", operator="CR", scope="mainland_domestic", quote="高铁"),
+                               deltas=[dict(key="materials_status", kind="completion", value="missing", quote="还差免疫证明")]),
+                          json.dumps(dict(step_ids=[], question="missing_item", next_action="check_materials")))
+        result = await self.turn("高铁携犬，还差免疫证明", scene="travel")
+        self.assertIn("还差免疫证明", result["answer"])
+        self.assertNotIn("还缺哪一项", result["answer"])
+        self.assertIsNone(result["state"]["dialogue"]["pending"])
+
+    async def test_composer_cannot_use_old_quote_as_current_material_statement(self):
+        self.setup_engine(plan(lane="travel", query=dict(mode="rail", service="guide_dog", operator="CR", scope="mainland_domestic", quote="高铁")),
+                          json.dumps(dict(step_ids=[], question="none", material_state=dict(status="missing", quote="昨天还差免疫证明")), ensure_ascii=False))
+        result = await self.turn("高铁携犬要准备什么", scene="travel", conversation_context=[
+            dict(role="user", text="昨天还差免疫证明"), dict(role="assistant", text="明白了")])
+        self.assertEqual(result["state"]["dialogue"]["facts"], [])
+        self.assertNotIn("已记下你补充", result["answer"])
+
+    async def test_composer_ready_without_pending_or_known_missing_is_not_completion(self):
+        self.setup_engine(plan(lane="travel", query=dict(mode="rail", service="guide_dog", operator="CR", scope="mainland_domestic", quote="高铁")),
+                          json.dumps(dict(acknowledgement="ready", step_ids=[], question="none",
+                                          material_state=dict(status="ready", quote="好了")), ensure_ascii=False))
+        result = await self.turn("高铁，好了", scene="travel")
+        self.assertEqual(result["state"]["dialogue"]["facts"], [])
+        self.assertNotIn("材料已准备好", result["answer"])
+
+    async def test_composer_ready_does_not_reuse_missing_from_previous_scope(self):
+        self.setup_engine(plan(lane="travel", query=dict(mode="rail", service="guide_dog", operator="CR", scope="mainland_domestic", quote="高铁"),
+                               deltas=[dict(key="materials_status", kind="completion", value="missing", quote="还缺免疫证明")]),
+                          json.dumps(dict(step_ids=[], question="none")),
+                          plan(act="switch", lane="travel", topic=dict(label="国航", changed=True, quote="改坐国航"),
+                               query=dict(mode="air", service="guide_dog", operator="CA", scope="mainland_domestic", quote="改坐国航")),
+                          json.dumps(dict(acknowledgement="ready", step_ids=[], question="none",
+                                          material_state=dict(status="ready", quote="好了")), ensure_ascii=False))
+        first = await self.turn("高铁携犬，还缺免疫证明", scene="travel")
+        result = await self.turn("改坐国航，好了", first["state"], scene="travel")
+        self.assertEqual(result["state"]["dialogue"]["facts"], [])
+        self.assertNotIn("材料已准备好", result["answer"])
+
+    async def test_invalid_optional_composer_state_does_not_discard_registered_answer(self):
+        source = "rail-12306-guide-dog-boarding:0"
+        self.setup_engine(plan(lane="travel", query=dict(mode="rail", service="guide_dog", operator="CR", scope="mainland_domestic", quote="高铁")),
+                          json.dumps(dict(step_ids=[source], material_state=dict(status="approved", quote="高铁"))))
+        result = await self.turn("高铁携犬准备事项", scene="travel")
+        self.assertIn("残疾人证", result["answer"])
+        self.assertEqual(result["state"]["dialogue"]["facts"], [])
+
+    async def test_composer_ready_can_bind_an_explicit_material_pending(self):
+        self.setup_engine(plan(lane="travel", query=dict(mode="rail", service="guide_dog", operator="CR", scope="mainland_domestic", quote="高铁")),
+                          json.dumps(dict(step_ids=["rail-12306-guide-dog-boarding:0"], question="materials")),
+                          plan(act="reply", lane="travel", deltas=[]),
+                          json.dumps(dict(acknowledgement="ready", step_ids=[], material_state=dict(status="ready", quote="准备好了")), ensure_ascii=False))
+        first = await self.turn("高铁携犬准备事项", scene="travel")
+        result = await self.turn("准备好了", first["state"], scene="travel")
+        self.assertEqual([fact["value"] for fact in result["state"]["dialogue"]["facts"]], ["ready"])
+        self.assertIn("不代表", result["answer"])
+        self.assertEqual(result["meta"]["llm_calls"], 2)
+
+    async def test_composer_recovery_does_not_override_valid_current_missing(self):
+        self.setup_engine(plan(lane="travel", query=dict(mode="rail", service="guide_dog", operator="CR", scope="mainland_domestic", quote="高铁"),
+                               deltas=[dict(key="materials_status", kind="completion", value="missing", quote="还缺证明")]),
+                          json.dumps(dict(acknowledgement="ready", step_ids=[], question="materials",
+                                          material_state=dict(status="ready", quote="还缺证明")), ensure_ascii=False))
+        result = await self.turn("高铁携犬，还缺证明", scene="travel")
+        self.assertEqual([fact["value"] for fact in result["state"]["dialogue"]["facts"]], ["missing"])
+        self.assertNotIn("材料已准备好", result["answer"])
+        self.assertNotIn("是否已经备齐", result["answer"])

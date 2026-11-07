@@ -1281,7 +1281,8 @@ class TaskService:
         if category == 'unknown':
             category = state['shopping'].get('category', 'unknown')
         reported = semantic.get('object_ref')
-        if reported:
+        reported_this_turn = reported and reported['quote'] in request.text
+        if reported and not reported_this_turn:
             current = state['shopping']
             known = next((obj for obj in current['objects'] if _model_id((obj.get('identity') or {}).get('model', ''))
                           == _model_id(reported['model'])), None)
@@ -1310,6 +1311,10 @@ class TaskService:
         images = [dict(id=i.id, label=i.label,
                        digest=hashlib.sha256(base64.b64decode(i.data_url.split(',', 1)[1])).hexdigest()) for i in request.images]
         state['shopping'] = shopping.refresh_images(state['shopping'], images)
+        named = shopping._named_candidates(request.text)
+        explicit_id = next(iter(named)) if len(named) == 1 and query.get('intent') != 'compare' else None
+        if explicit_id and any(obj['id'] == explicit_id for obj in state['shopping']['objects']):
+            state['shopping']['current_object_id'] = explicit_id
         context = dict(current_text=request.text, category=category, current_question=semantic.get('question'),
                        goal=semantic.get('goal'), confirmed_personal_conditions=semantic.get('facts', []),
                        dialogue_history=semantic.get('history', []), shopping_context=state['shopping'],
@@ -1356,6 +1361,10 @@ class TaskService:
                 return value
             update = defaults(shopping.ShoppingUpdate, update)
             identity = update.get('identity')
+            if not identity and reported_this_turn and not images and len(reported['quote']) <= 300:
+                # Let apply_update create/select the candidate once. The semantic
+                # hint and the extractor can both describe the same new object.
+                identity = update['identity'] = dict(model=reported['model'], quote=reported['quote'], origin='user')
             if (isinstance(identity, dict) and identity.get('origin') != 'image'
                     and isinstance(identity.get('quote'), str) and identity['quote'] in request.text):
                 identity['origin'] = 'user'
@@ -1369,6 +1378,11 @@ class TaskService:
                 update['intent'] = query['intent']
             update = shopping.normalize_extraction(update, request.text, [])
             update = shopping.ShoppingUpdate.model_validate(update)
+            if explicit_id and update.intent != 'compare' and update.object_action in ('keep', 'select'):
+                current_id = state['shopping']['current_object_id'] or 'A'
+                target = update.object_id if update.object_action == 'select' else current_id
+                if target != explicit_id:
+                    raise ValueError('explicit candidate mismatch')
         except (ValueError, TypeError, KeyError, ValidationError):
             raise UnverifiedAnswer('本轮商品标注没有可靠提取，请补充对应型号或原文。') from None
         result = self._shopping_response(state, copy.deepcopy(state), request, update, images, started)
