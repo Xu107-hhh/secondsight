@@ -26,7 +26,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 from datetime import datetime, timedelta
-from typing import Any, Awaitable, Callable, Literal
+from typing import Any, Awaitable, Callable, Literal, get_args, get_origin
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from PIL import Image, ImageOps
@@ -152,6 +152,11 @@ class ConversationEntry(StrictModel):
     text: str = Field(min_length=1, max_length=1000)
 
 
+class UnansweredUserTurn(StrictModel):
+    turn_id: str = Field(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_-]+$")
+    text: str = Field(min_length=1, max_length=6000)
+
+
 class TaskTurnRequest(StrictModel):
     state: dict[str, Any] | None = None
     text: str = Field(default="", max_length=6000)
@@ -166,6 +171,7 @@ class TaskTurnRequest(StrictModel):
     dialogue_version: Literal[1] | None = None
     turn_id: str | None = Field(default=None, min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_-]+$")
     conversation_context: list[ConversationEntry] = Field(default_factory=list, max_length=6)
+    unanswered_user_turns: list[UnansweredUserTurn] = Field(default_factory=list, max_length=6)
 
 
 class Fact(StrictModel):
@@ -1303,6 +1309,7 @@ class TaskService:
             return result
         images = [dict(id=i.id, label=i.label,
                        digest=hashlib.sha256(base64.b64decode(i.data_url.split(',', 1)[1])).hexdigest()) for i in request.images]
+        state['shopping'] = shopping.refresh_images(state['shopping'], images)
         context = dict(current_text=request.text, category=category, current_question=semantic.get('question'),
                        goal=semantic.get('goal'), confirmed_personal_conditions=semantic.get('facts', []),
                        dialogue_history=semantic.get('history', []), shopping_context=state['shopping'],
@@ -1327,16 +1334,36 @@ class TaskService:
             update = parsed['shopping_update']
             if not isinstance(update, dict):
                 raise ValueError('product extraction')
-            for key, field in shopping.ShoppingUpdate.model_fields.items():
-                if key in update and update[key] is None and not field.is_required():
-                    update[key] = field.get_default(call_default_factory=True)
+            def defaults(model, value):
+                if not isinstance(value, dict):
+                    return value
+                value = copy.deepcopy(value)
+                for key, field in model.model_fields.items():
+                    if key not in value:
+                        continue
+                    if value[key] is None and not field.is_required():
+                        value[key] = field.get_default(call_default_factory=True)
+                    annotation = field.annotation
+                    many = get_origin(annotation) is list
+                    if many:
+                        annotation = get_args(annotation)[0]
+                    child = next((item for item in (annotation, *get_args(annotation))
+                                  if isinstance(item, type) and issubclass(item, BaseModel)), None)
+                    if child and many and isinstance(value[key], list):
+                        value[key] = [defaults(child, item) for item in value[key]]
+                    elif child:
+                        value[key] = defaults(child, value[key])
+                return value
+            update = defaults(shopping.ShoppingUpdate, update)
             identity = update.get('identity')
-            if (isinstance(identity, dict) and identity.get('origin') in ('seller_text', 'user_text')
+            if (isinstance(identity, dict) and identity.get('origin') != 'image'
                     and isinstance(identity.get('quote'), str) and identity['quote'] in request.text):
                 identity['origin'] = 'user'
             update.update(needs=[], clarifications=[], constraints=[])
-            if query.get('attributes'):
-                update['question_attributes'] = query['attributes']
+            requested = query.get('attributes')
+            valid_fields = [field for field in requested if field in get_args(shopping.Attribute)] if isinstance(requested, list) else []
+            if valid_fields:
+                update['question_attributes'] = valid_fields[:4]
                 update['question_attribute'] = None
             if query.get('intent') in ('attribute', 'compare'):
                 update['intent'] = query['intent']

@@ -40,7 +40,9 @@
   let realtimeDraft = '';
   let realtimeAskedQuestion = false;
   let realtimeCheckedTurn = false;
+  let realtimeDialogueOwned = false;
   let realtimeReply = null;
+  let realtimeInputId = null;
   let lastObjectQuestion = null; // Null outside a visual conversation, empty while waiting for a target.
   let labelRequest = null; let labelQuestion = ''; let presentation = 'none';
   let activeChatTurn = null; let retryChatTurn = null;
@@ -100,7 +102,7 @@
       realtimeChatTurn = null;
       cancelLabelCheck(); stopSpeech();
       realtimeTurnId = itemId || null; realtimeQuestion = ''; realtimeFrame = undefined;
-      realtimeCheckedTurn = false; realtimeReply = null;
+      realtimeCheckedTurn = false; realtimeReply = null; realtimeInputId = null;
       $('realtime-user').textContent = ''; $('realtime-answer').textContent = ''; $('realtime-handoff').hidden = true;
     },
     onSpeechEnd: ({ itemId } = {}) => { if (!realtimeTurnId || itemId === realtimeTurnId) realtimeFrame = captureRealtimeFrame(); },
@@ -119,6 +121,11 @@
         if (realtimeChatTurn === null) realtimeChatTurn = desktopChat.begin({ text, images: realtimeFrame ? [realtimeFrame] : [] });
         $('realtime-user').textContent = text ? `你：${text}` : '';
         if (!complete) return;
+        realtimeInputId = client.rememberUserTurn({ text, turn_id: realtimeInputId || undefined });
+        if (realtimeDialogueOwned) {
+          checkRealtimeVisual(text, realtimeFrame, 'task');
+          return false;
+        }
         const labelFollowUp = /^(?:(?:那)?(?:现在|这下|这样|这一面|这面)(?:呢|可以吗|看清了吗|能看清了吗|能看清吗)?|再看(?:一下|一眼)?|能看清(?:了吗|吗)|看清了吗|好了|我翻过来了)$/.test(text.replace(/[\s，。！？,.!?]/g, ''));
         if (needsLabelCheck(text) && !isShoppingRequest(text) || (labelQuestion && labelFollowUp)) {
           lastObjectQuestion = null;
@@ -150,14 +157,14 @@
           return false;
         }
       } else {
-        if (scene === 'aid' || realtimeCheckedTurn || realtimeReply) return;
+        if (scene === 'aid' || realtimeDialogueOwned || realtimeCheckedTurn || realtimeReply) return;
         if (complete) realtimeAskedQuestion = /[？?]\s*$/.test(text);
         if (complete) realtimeReply = Object.freeze({ text });
         $('realtime-answer').textContent = text;
         if (realtimeChatTurn !== null) {
           if (complete) {
             if (desktopChat.complete(realtimeChatTurn, { answer: text })) {
-              client.rememberExchange({ question: realtimeQuestion, answer: text, image: realtimeFrame, id: `native-${realtimeChatTurn}` });
+              client.rememberExchange({ question: realtimeQuestion, answer: text, image: realtimeFrame, id: `native-${realtimeChatTurn}`, user_turn_id: realtimeInputId });
             }
           }
           else desktopChat.update(realtimeChatTurn, text);
@@ -180,6 +187,7 @@
       desktopChat.cancel(realtimeChatTurn); realtimeChatTurn = null;
     }
     if (!active) {
+      realtimeDialogueOwned = false;
       if (scene === 'aid') {
         aidVoiceTurn++; client.cancel();
         if (activeChatTurn !== null) desktopChat.cancel(activeChatTurn);
@@ -257,15 +265,17 @@
   async function checkRealtimeVisual(question, image, kind = 'label', clarification = '') {
     cancelLabelCheck();
     realtimeCheckedTurn = true;
+    if (scene === 'look' && (image || kind === 'task')) realtimeDialogueOwned = true;
     const controller = new AbortController(); labelRequest = controller;
     const chatTurn = realtimeChatTurn;
+    const userTurnId = realtimeInputId;
     const requestScene = scene;
     retryChatTurn = null; draftChanged = false; keepDraftOnRetry = true;
     const current = () => labelRequest === controller && realtime.active && scene === requestScene;
     $('realtime-answer').textContent = '';
     status(kind === 'label' ? '正在看包装…' : '正在看…');
     try {
-      const result = image || kind === 'task' ? await client.submit({ scene: requestScene, text: question, images: image ? [image] : [], focus_image_id: image?.id })
+      const result = image || kind === 'task' ? await client.submit({ scene: requestScene, text: question, images: image ? [image] : [], focus_image_id: image?.id, turn_id: userTurnId || undefined })
         : { answer: clarification || (kind === 'label' ? '没取得这次画面，请把日期位置对准镜头，再问一次。' : '没取得这次画面，请稳住镜头再问一次。') };
       if (!current()) return;
       if (!result) throw new Error(client.snapshot().error);
@@ -274,7 +284,7 @@
       realtimeReply = Object.freeze({ text });
       $('realtime-answer').textContent = text;
       desktopChat.complete(chatTurn, result);
-      if (!image && kind !== 'task') client.rememberExchange({ question, answer: text, id: `checked-${chatTurn}` });
+      if (!image && kind !== 'task') client.rememberExchange({ question, answer: text, id: `checked-${chatTurn}`, user_turn_id: userTurnId });
       if (result.state?.status === 'ended') {
         realtime.stop({ keepCamera: true });
         showPresentation('task'); presentAnswer(result, false);
@@ -313,7 +323,7 @@
     // Shopping listens independently while the ordinary preview opens or awaits permission.
     if (scene !== 'aid') { cameraGeneration++; finishCameraWait(); }
     realtimeQuestion = ''; realtimeFrame = null; realtimeTurnId = null;
-    realtimeReply = null; realtimeCheckedTurn = false;
+    realtimeReply = null; realtimeCheckedTurn = false; realtimeInputId = null; realtimeDialogueOwned = false;
     realtimeAskedQuestion = false;
     $('realtime-user').textContent = ''; $('realtime-answer').textContent = '';
     $('realtime-handoff').hidden = true; $('realtime-play').hidden = true;
@@ -1601,6 +1611,7 @@
     voiceOriginal = saved?.voiceOriginal ?? ''; voicePrefix = saved?.voicePrefix ?? ''; voiceFrame = saved?.voiceFrame ?? null;
     followUp = saved?.followUp ?? null; pendingRealtimeFrame = saved?.pendingRealtimeFrame ?? null;
     realtimeDraft = saved?.realtimeDraft ?? ''; realtimeQuestion = ''; realtimeFrame = null; realtimeTurnId = null;
+    realtimeInputId = null; realtimeDialogueOwned = false;
     draftChanged = saved?.draftChanged ?? false; retryChatTurn = saved?.retryChatTurn ?? null;
     keepDraftOnRetry = saved?.keepDraftOnRetry ?? false; aidVoiceWelcomed = saved?.aidVoiceWelcomed ?? false;
     speechCache = null; document.body.classList.toggle('materials-open', false);

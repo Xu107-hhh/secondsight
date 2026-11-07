@@ -1,5 +1,6 @@
 """Offline protocol simulations, not measurements of live model accuracy."""
 import copy
+import asyncio
 import importlib.util
 import json
 import time
@@ -47,8 +48,10 @@ class UnifiedDialogueTests(unittest.IsolatedAsyncioTestCase):
     async def test_original_material_three_turns_retains_goal_and_pairs(self):
         self.setup_engine(
             plan(pending={"text": "主要用来走路指引还是支撑身体？", "kind": "clarification"}),
+            json.dumps(dict(answer="先按便携需求比较实际重量和折叠体积。", pending=None), ensure_ascii=False),
             plan(act="reply", deltas=[dict(key="usage", value="走路", quote="走路", kind="condition")],
                  pending={"text": "走路时主要需要方向指引还是支撑？", "kind": "clarification"}),
+            json.dumps(dict(answer="用于走路时，继续比较正常使用的手感和收纳体积。", pending=None), ensure_ascii=False),
             plan(act="reply", deltas=[dict(key="usage", value="走路", quote="走路", kind="condition"),
                                       dict(key="need", value="需要指引", quote="需要指引", kind="condition")],
                  answer="用于行走指引时，可优先试握碳纤维和铝合金盲杖，比较重量、反馈和折叠体积。"))
@@ -57,7 +60,7 @@ class UnifiedDialogueTests(unittest.IsolatedAsyncioTestCase):
         third = await self.turn("需要指引", second["state"], scene="aid")
         self.assertIn("材质", third["state"]["dialogue"]["goal"])
         self.assertEqual([f["value"] for f in third["state"]["dialogue"]["facts"]], ["走路", "需要指引"])
-        self.assertIn(first["answer"], [entry["text"] for entry in self.context(1)["history"] if entry["role"] == "assistant"])
+        self.assertIn(first["answer"], [entry["text"] for entry in self.context(2)["history"] if entry["role"] == "assistant"])
         self.assertEqual(third["answer"], third["speech"])
         self.assertEqual(third["meta"]["llm_calls"], 1)
         self.assertEqual(third["state"]["shopping"]["needs"], [])
@@ -237,7 +240,8 @@ class UnifiedDialogueTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(text, result["answer"])
 
     async def test_unasked_pending_question_does_not_create_an_extra_question(self):
-        self.setup_engine(plan(answer="先比较材质与折叠体积。", pending=dict(text="主要用于方向指引吗？", kind="clarification")))
+        self.setup_engine(plan(answer="先比较材质与折叠体积。", pending=dict(text="主要用于方向指引吗？", kind="clarification")),
+                          json.dumps(dict(answer="先比较材质与折叠体积。", pending=None), ensure_ascii=False))
         result = await self.turn("想要轻便盲杖", scene="aid")
         self.assertEqual(result["answer"], "先比较材质与折叠体积。")
         self.assertIsNone(result["state"]["dialogue"]["pending"])
@@ -372,7 +376,9 @@ class UnifiedDialogueTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_semantically_same_pending_question_is_not_appended_twice(self):
         self.setup_engine(plan(answer="你主要想用来指引方向，还是支撑身体？",
-                               pending=dict(text="是为方向引导还是身体支撑？", kind="clarification")))
+                               pending=dict(text="是为方向引导还是身体支撑？", kind="clarification")),
+                          json.dumps(dict(answer="你主要想用来指引方向，还是支撑身体？",
+                                          pending=dict(text="是为方向引导还是身体支撑？", kind="clarification")), ensure_ascii=False))
         result = await self.turn("怎么选盲杖", scene="aid")
         self.assertEqual(result["answer"].count("？"), 1)
         self.assertIn(result["state"]["dialogue"]["pending"]["text"], result["answer"])
@@ -447,8 +453,10 @@ class UnifiedDialogueTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(self.context()["verified_sources"])
 
     async def test_reported_object_survives_history_window_without_becoming_verified(self):
-        self.setup_engine(plan(object_ref=dict(model="Audio-R", quote="卖家说Audio-R有凸起按键", attribution="seller")),
-                          plan(), plan(), plan(), plan(lane="product", product_query=dict(attributes=["operation"], intent="attribute")))
+        reviewed = json.dumps(dict(answer="可以按说明正常试用，先看操作是否顺手。"), ensure_ascii=False)
+        self.setup_engine(plan(object_ref=dict(model="Audio-R", quote="卖家说Audio-R有凸起按键", attribution="seller")), reviewed,
+                          plan(), reviewed, plan(), reviewed, plan(), reviewed,
+                          plan(lane="product", product_query=dict(attributes=["operation"], intent="attribute")))
         result = await self.turn("卖家说Audio-R有凸起按键，这就一定好用吗", scene="aid")
         for text in ("先谈试用", "我想实际试试", "先关注操作"):
             result = await self.turn(text, result["state"], scene="aid")
@@ -541,7 +549,8 @@ class UnifiedDialogueTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_reported_product_statement_keeps_seller_attribution(self):
         self.setup_engine(plan(answer="Audio-B只能联网下载，所以先确认你能否接受这个使用方式。", answer_basis="reported_object",
-                               object_ref=dict(model="Audio-B", quote="卖家说Audio-B只能联网下载", attribution="seller")))
+                               object_ref=dict(model="Audio-B", quote="卖家说Audio-B只能联网下载", attribution="seller")),
+                          json.dumps(dict(answer="若你转述的卖家说明属实，先考虑是否接受这种获取内容的方式。"), ensure_ascii=False))
         result = await self.turn("卖家说Audio-B只能联网下载，适合我吗", scene="aid")
         self.assertIn("卖家", result["answer"])
         self.assertIn("转述", result["answer"])
@@ -604,13 +613,147 @@ class UnifiedDialogueTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_trial_advice_is_not_attributed_to_the_seller(self):
         self.setup_engine(plan(answer="建议先试找播放和音量键，再正常操作一次。", answer_basis="general",
-                               object_ref=dict(model="Audio-R", quote="卖家说Audio-R有凸起按键", attribution="seller")))
+                               object_ref=dict(model="Audio-R", quote="卖家说Audio-R有凸起按键", attribution="seller")),
+                          json.dumps(dict(answer="建议先试找播放和音量键，再正常操作一次。"), ensure_ascii=False))
         result = await self.turn("卖家说Audio-R有凸起按键，我怎么试", scene="aid")
         self.assertEqual(result["answer"], "建议先试找播放和音量键，再正常操作一次。")
 
     async def test_reported_capability_uses_a_separate_source_limit(self):
         self.setup_engine(plan(answer="如果只能联网下载，需要先判断你能否接受这一点；试用时可正常操作播放键。", answer_basis="reported_object",
-                               object_ref=dict(model="Audio-R", quote="卖家说Audio-R只能联网下载", attribution="seller")))
+                               object_ref=dict(model="Audio-R", quote="卖家说Audio-R只能联网下载", attribution="seller")),
+                          json.dumps(dict(answer="若卖家描述属实，先判断是否接受这种方式；试用时正常操作播放键。"), ensure_ascii=False))
         result = await self.turn("卖家说Audio-R只能联网下载，怎么考虑和试用", scene="aid")
         self.assertFalse(result["answer"].startswith("按你转述的卖家说明"))
         self.assertIn("仍待核实", result["answer"])
+
+    async def test_query_echo_and_topic_label_do_not_change_existing_scope(self):
+        self.setup_engine(plan(lane="travel", query=dict(mode="rail", service="guide_dog", operator="CR", scope="mainland_domestic", quote="国内高铁")),
+                          json.dumps(dict(step_ids=[], question="materials")),
+                          plan(act="reply", lane="travel", topic=dict(label="准备完成", changed=True, quote="国内高铁"),
+                               query=dict(mode="rail", service="guide_dog", operator=None, scope="unknown", quote="国内高铁"),
+                               deltas=[dict(kind="completion", key="materials_status", value="ready", quote="补好了")]),
+                          json.dumps(dict(acknowledgement="ready", step_ids=[], next_action="contact_operator")))
+        first = await self.turn("国内高铁带导盲犬", scene="travel")
+        second = await self.turn("补好了，接下来呢", first["state"], scene="travel")
+        self.assertNotIn("dialogue_issue", second["meta"])
+        self.assertEqual(second["state"]["dialogue"]["query"], first["state"]["dialogue"]["query"])
+        self.assertIn("自述", second["answer"])
+
+    async def test_explicit_scope_switch_without_current_source_still_requires_confirmation(self):
+        self.setup_engine()
+        first = await self.turn("", scene="travel", action="travel_info", travel_info=dict(mode="rail", service="guide_dog"))
+        self.model.answers.append(plan(act="switch", lane="travel", topic=dict(label="另一范围", changed=True, new_goal=True, quote="改查另一范围"),
+                                       query=dict(mode="air", service="guide_dog", operator="CA", scope="other", quote="")))
+        result = await self.turn("改查另一范围", first["state"], scene="travel")
+        self.assertEqual(result["meta"]["dialogue_issue"], "scope_patch")
+        self.assertEqual(result["evidence"], [])
+
+    async def test_reported_capability_inference_gets_one_evidence_review(self):
+        self.setup_engine(plan(answer="Audio-B没有U盘口，所以不能插U盘。", answer_basis="reported_object",
+                               object_ref=dict(model="Audio-B", quote="卖家说Audio-B只能联网下载", attribution="seller")),
+                          json.dumps(dict(answer="不能据此确认是否有接口；卖家描述的是下载方式，接口和播放能力仍需对应说明。", pending=None), ensure_ascii=False))
+        result = await self.turn("卖家说Audio-B只能联网下载，所以它没有U盘口，对吧", scene="aid")
+        self.assertNotIn("没有U盘口，所以", result["answer"])
+        self.assertEqual(result["meta"]["llm_calls"], 2)
+        review = self.context()
+        self.assertEqual(review["query"]["statement_id"], "u1")
+        self.assertEqual(review["statements"][0]["text"], review["query"]["text"])
+        self.assertEqual(review["reported_object"]["model"], "Audio-B")
+
+    async def test_reported_object_and_numeric_checks_share_one_review(self):
+        self.setup_engine(plan(answer="Audio-B仅有30cm，肯定适合这个用途。", answer_basis="reported_object",
+                               object_ref=dict(model="Audio-B", quote="卖家说型号Audio-B", attribution="seller")),
+                          json.dumps(dict(answer="当前转述不能确认这件商品的尺寸或适用性，需核对对应规格。"), ensure_ascii=False))
+        result = await self.turn("卖家说型号Audio-B，能判断是否适合吗", scene="aid")
+        self.assertNotIn("30cm", result["answer"])
+        self.assertEqual(result["meta"]["llm_calls"], 2)
+
+    async def test_contact_action_has_an_actionable_source_or_explicit_channel_gap(self):
+        self.setup_engine(plan(lane="travel", query=dict(mode="rail", service="guide_dog", operator="CR", scope="mainland_domestic", quote="高铁")),
+                          json.dumps(dict(step_ids=[], next_action="contact_operator", question="none")))
+        result = await self.turn("高铁怎么联系车站", scene="travel")
+        self.assertIn("官方来源", result["answer"])
+        self.assertIn("未收录", result["answer"])
+
+    async def test_independent_advice_excludes_draft_and_assistant_assertions(self):
+        self.setup_engine(plan(answer="DRAFT_FALSE_ASSERTION：第二台缺少这个接口。", answer_basis="reported_object",
+                               object_ref=dict(model="Audio-B", quote="卖家说Audio-B提供一种内容来源", attribution="seller")),
+                          json.dumps(dict(supported_quotes=[], unknowns=["接口情况"], answer="现有转述只说明内容来源，不能据此判断接口情况。"), ensure_ascii=False))
+        result = await self.turn("卖家说Audio-B提供一种内容来源，所以没有接口，对吗", scene="aid", conversation_context=[
+            dict(role="user", text="看看第二台"), dict(role="assistant", text="ASSISTANT_FALSE_ASSERTION：第二台缺少接口。")])
+        independent = self.context()
+        self.assertNotIn("DRAFT_FALSE_ASSERTION", json.dumps(independent, ensure_ascii=False))
+        self.assertNotIn("ASSISTANT_FALSE_ASSERTION", json.dumps(independent, ensure_ascii=False))
+        self.assertNotIn("draft_not_evidence", independent)
+        self.assertNotIn("dialogue_context", independent)
+        self.assertEqual(independent["query"]["text"], "卖家说Audio-B提供一种内容来源，所以没有接口，对吗")
+        self.assertEqual([entry["text"] for entry in independent["statements"]], [independent["query"]["text"]])
+        self.assertIn("background_goal", independent)
+        self.assertEqual(result["meta"]["llm_calls"], 2)
+
+    async def test_optional_clarification_gets_one_independent_answer_pass(self):
+        self.setup_engine(plan(answer="你具体还想问哪方面？", pending=dict(text="哪方面？", kind="clarification")),
+                          json.dumps(dict(supported_quotes=[], unknowns=[], answer="先按你希望便于携带的目标比较实际重量和折叠体积；材质本身不能替代这两项规格。", pending=None), ensure_ascii=False))
+        result = await self.turn("想要便于携带的盲杖，怎么选择", scene="aid")
+        self.assertNotIn("哪方面", result["answer"])
+        self.assertIsNone(result["state"]["dialogue"]["pending"])
+        self.assertEqual(result["meta"]["llm_calls"], 2)
+
+    async def test_question_punctuation_triggers_same_pass_without_pending(self):
+        self.setup_engine(plan(answer="预算和路程分别是多少？", pending=None),
+                          json.dumps(dict(answer="可以先按携带方便来筛选，比较实际重量和收纳体积。", pending=None), ensure_ascii=False))
+        result = await self.turn("我想携带方便", scene="aid")
+        self.assertEqual(result["meta"]["llm_calls"], 2)
+        self.assertNotIn("路程", result["answer"])
+
+    async def test_cancelled_input_is_recovered_as_a_user_statement_before_current_input(self):
+        started = asyncio.Event()
+        messages_seen = []
+
+        async def complete(messages):
+            messages_seen.append(copy.deepcopy(messages))
+            if len(messages_seen) == 1:
+                started.set()
+                await asyncio.Future()
+            return plan(topic=dict(label="盲杖材质", changed=True, quote="想选轻便盲杖材质", new_goal=False),
+                        deltas=[dict(key="priority", value="轻便", quote="轻便", source_statement_id="u1", kind="preference")],
+                        answer="按行走指引的用途，先比较实际重量、折叠体积和正常使用时的反馈。")
+
+        self.service = TaskService(complete)
+        self.engine = self.engine_type(self.service)
+        original = "我想选轻便盲杖材质"
+        cancelled = asyncio.create_task(self.turn(original, scene="aid", turn_id="input-first"))
+        await started.wait()
+        cancelled.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await cancelled
+        result = await self.turn("需要指引", scene="aid", turn_id="input-second",
+                                 unanswered_user_turns=[dict(turn_id="input-first", text=original)])
+        context = json.loads(messages_seen[-1][-1]["content"][0]["text"])
+        self.assertEqual([entry["text"] for entry in context["statements"]], [original, "需要指引"])
+        self.assertEqual(context["current_statement_id"], "u2")
+        self.assertEqual(context["history"], [])
+        memory = result["state"]["dialogue"]
+        self.assertEqual([entry["input_turn_id"] for entry in memory["statements"]], ["input-first", "input-second"])
+        self.assertTrue(all(entry["topic_id"] == memory["topic"]["id"] for entry in memory["statements"]))
+        self.assertEqual(memory["facts"][0]["source_statement_id"], "u1")
+        self.assertEqual(context["current_images"], [])
+
+    async def test_input_events_deduplicate_and_statement_sequence_is_not_response_revision(self):
+        self.setup_engine(plan(), plan())
+        original = dict(turn_id="input-first", text="想选轻便盲杖")
+        current = dict(turn_id="input-second", text="需要指引")
+        first = await self.turn(current["text"], scene="aid", turn_id=current["turn_id"],
+                                unanswered_user_turns=[original, original, current])
+        first_memory = first["state"]["dialogue"]
+        self.assertEqual([entry["id"] for entry in first_memory["statements"]], ["u1", "u2"])
+        self.assertEqual([entry["source_revision"] for entry in first_memory["statements"]], [1, 2])
+        self.assertEqual(first["state"]["revision"], 1)
+        second = await self.turn("接着比较", first["state"], scene="aid", turn_id="input-third",
+                                 unanswered_user_turns=[original, current])
+        memory = second["state"]["dialogue"]
+        self.assertEqual([entry["input_turn_id"] for entry in memory["statements"]], ["input-first", "input-second", "input-third"])
+        self.assertEqual([entry["id"] for entry in memory["statements"]], ["u1", "u2", "u3"])
+        self.assertEqual(memory["current_statement_id"], "u3")
+        self.assertEqual(memory["statements"][-1]["source_revision"], 3)
+        self.assertEqual(second["state"]["revision"], 2)

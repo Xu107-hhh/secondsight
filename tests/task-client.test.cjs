@@ -62,6 +62,52 @@ test('cancel suppresses a late response even when the transport ignores abort', 
   assert.equal(client.snapshot().busy, false);
 });
 
+test('an interrupted unanswered input reaches the next turn without its old image or a fabricated assistant', async () => {
+  const old = deferred(), sent = [];
+  const client = impl.createTaskClient({ turn: async body => { sent.push(body); return sent.length === 1 ? old.promise : response(); } });
+  const first = client.submit({ text: '我要一根轻便的盲杖', images: [{ id: 'old-image', data_url: 'data:image/png;base64,T0xE' }] });
+  client.cancel();
+  await client.submit({ text: '而且预算二百元', images: [{ id: 'new-image', data_url: 'data:image/png;base64,TkVX' }] });
+  assert.deepEqual(sent[1].unanswered_user_turns, [{ turn_id: sent[0].turn_id, text: '我要一根轻便的盲杖' }]);
+  assert.notEqual(sent[1].turn_id, sent[0].turn_id); assert.deepEqual(sent[1].conversation_context, []);
+  assert.deepEqual(sent[1].images.map(image => image.id), ['new-image']);
+  old.resolve(response(99)); await first;
+  await client.submit({ text: '继续' }); assert.deepEqual(sent[2].unanswered_user_turns, []);
+  assert.equal(sent[2].state.revision, 1);
+});
+
+test('failed unanswered turns survive exact retries and successful IDs are consumed once', async () => {
+  const sent = []; let fail = true;
+  const client = impl.createTaskClient({ turn: async body => { sent.push(body); if (fail) { fail = false; throw new Error('断线'); } return response(); } });
+  await client.submit({ text: '需要轻便' }); await client.retry(); await client.submit({ text: '需要折叠' });
+  assert.deepEqual(sent[1], sent[0]); assert.deepEqual(sent[2].unanswered_user_turns, []);
+  fail = true; await client.submit({ text: '预算二百' }); await client.submit({ text: '走路用' });
+  assert.deepEqual(sent[4].unanswered_user_turns, [{ turn_id: sent[3].turn_id, text: '预算二百' }]);
+  assert.equal(sent[4].unanswered_user_turns.some(turn => turn.turn_id === sent[4].turn_id), false);
+});
+
+test('unanswered inputs are bounded text only and follow saved scene ownership and new-task reset', async () => {
+  const sent = []; const client = impl.createTaskClient({ turn: async body => { sent.push(body); return response(); } });
+  for (let i = 0; i < 8; i++) client.rememberUserTurn({ turn_id: 'unanswered-' + i, text: String(i) + '字'.repeat(6500), images: ['must not be saved'] });
+  const aid = client.saveSession(); client.restoreSession(null);
+  await client.submit({ text: '铁路协助', scene: 'travel' }); assert.deepEqual(sent[0].unanswered_user_turns, []);
+  client.restoreSession(aid); await client.submit({ text: '补充条件', scene: 'aid' });
+  assert.deepEqual(sent[1].unanswered_user_turns.map(turn => turn.turn_id), Array.from({ length: 6 }, (_, i) => 'unanswered-' + (i + 2)));
+  assert.ok(sent[1].unanswered_user_turns.every(turn => turn.text.length === 6000 && Object.keys(turn).sort().join(',') === 'text,turn_id'));
+  client.restoreSession(aid); client.newTask(); await client.submit({ text: '新对话' }); assert.deepEqual(sent[2].unanswered_user_turns, []);
+});
+
+test('a recorded native input reuses its ID when checked and leaves the queue after a paired reply', async () => {
+  const sent = []; const client = impl.createTaskClient({ turn: async body => { sent.push(body); return response(); } });
+  const turn_id = client.rememberUserTurn({ text: '这是什么' });
+  await client.submit({ text: '这是什么', turn_id });
+  assert.equal(sent[0].turn_id, turn_id); assert.deepEqual(sent[0].unanswered_user_turns, []);
+  const native = client.rememberUserTurn({ text: '聊聊天' });
+  client.rememberExchange({ question: '聊聊天', answer: '想聊什么', user_turn_id: native });
+  await client.submit({ text: '读一下' }); assert.deepEqual(sent[1].unanswered_user_turns, []);
+  assert.deepEqual(sent[1].conversation_context, [{ role: 'user', text: '聊聊天' }, { role: 'assistant', text: '想聊什么' }]);
+});
+
 test('new task and input changes invalidate captured ASR and speech tokens', () => {
   assert.equal(typeof impl.createTaskClient, 'function');
   const client = impl.createTaskClient({ turn: async () => response() });

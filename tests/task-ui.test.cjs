@@ -1513,14 +1513,18 @@ test('object follow-ups check the new image, without inheriting a guessed object
   assert.equal(calls[2].question, '有吗？');
   assert.equal(calls[7].question, '有吗？');
   assert.doesNotMatch(calls.at(-1).question, /草莓/);
+  assert.equal(await say('你能听到我吗？', 'irrelevant'), false);
+  assert.equal(await say('你好', 'irrelevant'), false);
+  assert.equal(calls.length, sequence.length + 2); assert.equal(ui.realtime.active, true);
+  ui.get('realtime-end').click(); ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
   assert.notEqual(await say('你能听到我吗？', 'irrelevant'), false);
-  assert.notEqual(await say('你好', 'irrelevant'), false);
-  assert.equal(calls.length, sequence.length); assert.equal(ui.realtime.active, true);
   assert.equal(await say('有吗？', 'unrelated frame'), false);
   assert.match(ui.get('realtime-answer').textContent, /想.*(?:找|看|确认).*什么/);
-  assert.equal(calls.length, sequence.length, 'ask for the missing target before image inference');
+  assert.equal(calls.length, sequence.length + 2, 'a fresh interaction asks for the missing target before image inference');
   assert.equal(await say('有没有草莓？', '桌上'), false);
   assert.equal(calls.at(-1).question, '有没有草莓？');
+  assert.equal(await say('给我讲个笑话', 'irrelevant'), false);
+  ui.get('realtime-end').click(); ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
   assert.notEqual(await say('给我讲个笑话', 'irrelevant'), false);
   assert.equal(await say('有没有草莓？', '另一张图'), false, 'explicit presence query needs no preceding visual turns');
   ui.hide();
@@ -2732,4 +2736,94 @@ test('an ordinary look turn inferred as end closes the current interaction and d
   assert.equal(ui.realtime.active, false); assert.equal(ui.get('send').disabled, true);
   assert.ok(descendants(ui.get('desktop-chat')).some(e => e.textContent === final));
   assert.match(ui.get('status').textContent, /已结束/);
+});
+
+test('an interrupted aid input stays in its scene until the next request accepts it', async () => {
+  const pending = deferred(), sent = [];
+  const ui = page({ api: { turn: async body => { sent.push(body); return sent.length === 1 ? pending.promise : result(); } } });
+  ui.get('scene-aid').click(); ui.get('question').value = '我想要轻便的盲杖'; ui.get('task-form').dispatch('submit'); await tick();
+  ui.get('scene-travel').click(); ui.get('question').value = '铁路进站协助'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.deepEqual(sent[1].unanswered_user_turns, []); assert.equal(sent[1].state, null);
+  pending.resolve({ ...result(), answer: '不应提交的迟到答复' }); await tick();
+  ui.get('scene-aid').click(); ui.get('question').value = '预算二百元'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.deepEqual(sent[2].unanswered_user_turns, [{ turn_id: sent[0].turn_id, text: '我想要轻便的盲杖' }]);
+  assert.equal(sent[2].state, null); assert.deepEqual(sent[2].conversation_context, []);
+  assert.doesNotMatch(descendants(ui.get('desktop-chat')).map(e => e.textContent).join(' '), /不应提交的迟到答复/);
+  ui.get('question').value = '需要折叠'; ui.get('task-form').dispatch('submit'); await tick();
+  assert.deepEqual(sent[3].unanswered_user_turns, []);
+});
+
+test('an interrupted continuous aid request contributes its user input to the next turn once', async () => {
+  const pending = deferred(), sent = [];
+  const ui = page({ api: { turn: async body => { sent.push(body); return sent.length === 1 ? pending.promise : result(); } } });
+  ui.get('scene-aid').click(); ui.get('realtime-toggle').click(); await tick();
+  const rt = ui.realtimeOptions(); rt.onSpeechStart({ itemId: 'old' });
+  rt.onTranscript('user', '我想买轻便盲杖', true, { itemId: 'old' }); await tick();
+  rt.onSpeechStart({ itemId: 'new' }); rt.onTranscript('user', '平时走路用', true, { itemId: 'new' }); await tick();
+  assert.deepEqual(sent[1].unanswered_user_turns, [{ turn_id: sent[0].turn_id, text: '我想买轻便盲杖' }]);
+  pending.resolve({ ...result(), answer: '迟到内容' }); await tick();
+  rt.onSpeechStart({ itemId: 'third' }); rt.onTranscript('user', '预算二百元', true, { itemId: 'third' }); await tick();
+  assert.deepEqual(sent[2].unanswered_user_turns, []); ui.hide();
+});
+
+test('unfinished native replies retain only the user text while completed native replies become paired context', async () => {
+  const ui = page(); ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  Object.assign(ui.get('camera-video'), { videoWidth: 640, videoHeight: 480, readyState: 4 });
+  const rt = ui.realtimeOptions();
+  rt.onSpeechStart({ itemId: 'unfinished' }); rt.onSpeechEnd({ itemId: 'unfinished' });
+  rt.onTranscript('user', '先聊聊今天的计划', true, { itemId: 'unfinished' });
+  rt.onTranscript('assistant', '这段回答还未完成', false);
+  rt.onSpeechStart({ itemId: 'finished' }); rt.onSpeechEnd({ itemId: 'finished' });
+  rt.onTranscript('user', '你好', true, { itemId: 'finished' });
+  rt.onTranscript('assistant', '你好，有什么需要帮忙的？', true);
+  rt.onSpeechStart({ itemId: 'checked' }); rt.onSpeechEnd({ itemId: 'checked' });
+  rt.onTranscript('user', '这是什么颜色', true, { itemId: 'checked' }); await tick();
+  const request = ui.turns[0];
+  assert.equal(request.unanswered_user_turns.length, 1); assert.equal(request.unanswered_user_turns[0].text, '先聊聊今天的计划');
+  assert.notEqual(request.unanswered_user_turns[0].turn_id, request.turn_id);
+  assert.deepEqual(Object.keys(request.unanswered_user_turns[0]).sort(), ['text', 'turn_id']);
+  assert.equal(request.conversation_context.length, 2); assert.equal(request.conversation_context[1].text, '你好，有什么需要帮忙的？');
+  assert.doesNotMatch(JSON.stringify(request.conversation_context), /这段回答还未完成/); ui.hide();
+});
+
+test('a checked specification exchange keeps keyword-free follow-ups in the shared dialogue', async () => {
+  const sent = [];
+  const ui = page({ api: { turn: async body => {
+    sent.push(body); const answer = sent.length === 1 ? '现有资料未确认这款型号的重量。' : '依据仍然不足，需要该型号对应的说明书。';
+    return { ...result(), answer, state: { ...result().state, revision: sent.length,
+      dialogue: { pending: null, history: [{ role: 'user', text: body.text }, { role: 'assistant', text: answer }] } } };
+  } } });
+  ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+  Object.assign(ui.get('camera-video'), { videoWidth: 640, videoHeight: 480, readyState: 4 });
+  const rt = ui.realtimeOptions();
+  const say = async (text, itemId) => {
+    rt.onSpeechStart({ itemId }); rt.onSpeechEnd({ itemId });
+    const claimed = rt.onTranscript('user', text, true, { itemId }); await tick(); return claimed;
+  };
+  assert.notEqual(await say('你好', 'native'), false); rt.onTranscript('assistant', '你好。', true);
+  assert.equal(sent.length, 0); assert.equal(ui.audios.length, 0);
+  assert.equal(await say('这款型号的机身重量是多少', 'checked'), false);
+  assert.equal(await say('依据是什么', 'follow-up'), false);
+  assert.equal(sent[1].text, '依据是什么'); assert.equal(sent[1].state.dialogue.history[1].text, '现有资料未确认这款型号的重量。');
+  assert.equal(await say('为什么', 'why'), false); assert.equal(sent.length, 3);
+  rt.onTranscript('assistant', '不应接回的原生答复', true);
+  assert.equal(ui.get('realtime-answer').textContent, '依据仍然不足，需要该型号对应的说明书。'); ui.hide();
+});
+
+test('ending, resetting or changing scenes releases realtime dialogue ownership for the next interaction', async () => {
+  for (const reset of ['end', 'new-task', 'scene']) {
+    const ui = page(); ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+    Object.assign(ui.get('camera-video'), { videoWidth: 640, videoHeight: 480, readyState: 4 });
+    const rt = ui.realtimeOptions(); rt.onSpeechStart({ itemId: 'checked' }); rt.onSpeechEnd({ itemId: 'checked' });
+    rt.onTranscript('user', '这款型号的机身重量是多少', true, { itemId: 'checked' }); await tick();
+    assert.equal(ui.turns.length, 1);
+    if (reset === 'end') ui.get('realtime-end').click();
+    else if (reset === 'new-task') ui.get('new-task').click();
+    else { ui.get('scene-travel').click(); ui.get('scene-look').click(); }
+    ui.get('realtime-toggle').click(); ui.get('realtime-confirm').click(); await tick();
+    rt.onSpeechStart({ itemId: 'native' }); rt.onSpeechEnd({ itemId: 'native' });
+    assert.notEqual(rt.onTranscript('user', '为什么', true, { itemId: 'native' }), false, reset); await tick();
+    assert.equal(ui.turns.length, 1); rt.onTranscript('assistant', '你指的是哪件事？', true);
+    assert.equal(ui.get('realtime-answer').textContent, '你指的是哪件事？'); ui.hide();
+  }
 });
